@@ -158,6 +158,10 @@ left join (select child_id, count(distinct due_date) as missed from appointments
 left join (select child_id, (trend <> 'ok') as flagged from v_last_weigh_in) g on g.child_id = c.id
 left join (select child_id, count(*) as unlistened from messages
            where status in ('delivered','sent') and scheduled_for > now() - interval '60 days'
+             -- Une annonce de campagne ou un vocal d'orientation n'est pas un signe
+             -- d'abandon : sinon diffuser une annonce à 300 familles ferait bondir
+             -- le score de risque de tout le district.
+             and template_code not in ('annonce_vaccination','annonce_vitamine_a','annonce_journee_sante','orientation')
            group by child_id) u on u.child_id = c.id;
 
 -- Indicateurs clés en une ligne (cartes du haut du dashboard)

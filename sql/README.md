@@ -43,6 +43,15 @@ enfants qui ont déjà une alerte de stagnation, si bien que des enfants « à s
 ou « à orienter » n'avaient aucune alerte. À exécuter une fois dans le SQL Editor,
 après `07`. Rejouable.
 
+### Remise à zéro de la démo (avant une répétition)
+
+`09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux
+d'orientation de la garderie : les deux seules familles de messages créées en
+dehors du seed. Il ne touche ni aux enfants, ni aux rendez-vous, ni aux alertes.
+Rejouer ensuite `05_demo.sql` (`npm run db:sql -- ../sql/05_demo.sql`) pour
+recaler Kossi sur la date du jour : il le replace à 96 jours avec un
+rendez-vous à J+2 et efface ses messages.
+
 ## Référentiels validés par Gerson
 
 | Fichier | Table | Vue de compatibilité |
