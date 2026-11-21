@@ -275,9 +275,20 @@
   body {
     background: white;
   }
+  /* Sans ces deux lignes, le navigateur supprime les fonds colorés à l'impression :
+     le bleu de la carte de suivi disparaissait sur le papier. */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   .pas-imprime {
     display: none !important;
   }
+}
+
+@page {
+  size: A4;
+  margin: 12mm;
 }
 
 @media (prefers-reduced-motion: reduce) {
