@@ -1,11 +1,5 @@
 # ɖevi ƒe agbalẽ — Hack4Children 2026 (UNICEF Togo)
-## le lien et les identifiant pour la demo
-agent@example.com
-educatrice@example.com
-pilotage@example.com
-mot de passe:
-hackathon_children
-les trois compte on le meme mot de passe
+
 
 **Le carnet vivant de chaque enfant, de la naissance à 6 ans.**
 ## Le projet en bref
@@ -51,7 +45,7 @@ L'envoi réel est codé et prêt dans le backend, mais **Meta bloque encore notr
 
 En ligne :
 - application (agent, garderie, pilotage) : https://devi-fe-agbale.vercel.app
-- backend (envoi WhatsApp et réponses) : https://devi-backend-5r52.onrender.com
+
 
 Ce qui a changé depuis la fusion des branches : **`README_Cherif_Blaise.md`**.
 
@@ -77,8 +71,8 @@ Dépôt sur U-Events **le 22 novembre au plus tard** (clôture le 23 novembre à
 - ✅ Espace agent : liste priorisée, scan QR, vaccin prérempli, pesée
 - ✅ Backend FastAPI sur Render : envoi WhatsApp, boutons de réponse 1 / 2, webhook. Il tourne en simulation : les messages s'affichent dans le téléphone simulé de l'application
 - ✅ Comptes de démonstration
-- ⏳ Brancher le vrai WhatsApp (Meta) dès que Meta lève le blocage du compte (voir « WhatsApp réel : bloqué par Meta ») : identifiants et jeton sur Render, webhook, `DESTINATAIRES_AUTORISES` = numéros de l'équipe, `WHATSAPP_MODE=live`, puis un essai complet. En attendant, la démo reste en simulation
-- ⏳ Essai sur un vrai téléphone Android : installation de l'application, scan d'une carte imprimée avec la caméra (21 nov.)
+- ⏳ Brancher le vrai WhatsApp (Meta) dès que Meta lève le blocage du compte (voir « WhatsApp réel : bloqué par Meta ») : identifiants et jeton sur Render, webhook, `DESTINATAIRES_AUTORISES` = numéros de l'équipe, `WHATSAPP_MODE=live`, puis un essai complet. En attendant, la démo reste en simulation.Reporté à la finale 
+- ⏳ Essai sur un vrai téléphone Android : installation de l'application, scan d'une carte imprimée avec la caméra (Reporté à la finale .)
 
 ### Cherif Tenga — moteur de règles, données, tableau de bord
 - ✅ Modèle de données, 300 enfants fictifs, référentiels (calendrier PEV, OMS poids, taille et IMC, vitamine A)
@@ -89,12 +83,10 @@ Dépôt sur U-Events **le 22 novembre au plus tard** (clôture le 23 novembre à
 - ✅ Score de risque dans le Pilotage, sans aucun nom : carte « Enfants à risque élevé » et colonne « Risque élevé » par zone (vue `v_risk_by_zone`, ajoutée par Jérôme le 20 nov.)
 - ✅ Rapport de vérification pour Gerson : `docs/verification_gerson_20nov.md`
 - ⏳ Corriger les calculs si Gerson signale une erreur (21 nov.)
-- ⏳ Donner à Jérôme 3 ou 4 chiffres du tableau de bord et du score de risque pour le PDF (21 nov.)
 - ⏳ Supports du dépôt : 1 à 5 captures d'écran, courte vidéo facultative, notes du dépôt avec les liens et les comptes de démonstration (21 nov. au soir, issue #7)
 
 ### Gerson Akagbe — référent médical
 - ✅ Calendrier PEV du Togo, textes des messages en français, tables OMS, règle de stagnation (`donnees_sante/`)
-- ⏳ Répondre au rapport de vérification (Kosi, Ama, Yao) : « juste » ou l'erreur trouvée (21 nov. au matin)
 - ⏳ Relecture santé du PDF (21 nov.)
 
 ### Toute l'équipe
