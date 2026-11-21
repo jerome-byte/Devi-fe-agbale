@@ -26,6 +26,11 @@ export const CATALOGUE = index.messages as unknown as MessageCatalogue[];
 export const PRENOMS_DISPONIBLES = index.prenoms_disponibles as Record<string, string>;
 export const CENTRES = index.centres as Record<CentreId, string>;
 
+/** Nom réel du centre de l'enfant (pas seulement les deux centres qui ont de l'audio). */
+export function nomCentreEnfant(e: Pick<Enfant, "centre" | "centreNom">): string {
+  return e.centreNom ?? CENTRES[e.centre];
+}
+
 /** Les 10 prénoms qui ont leurs audios (clés canoniques). */
 export const PRENOMS_VOIX = [...new Set(Object.values(PRENOMS_DISPONIBLES))];
 
@@ -73,7 +78,7 @@ export function texteMessage(messageId: string, enfant?: Pick<Enfant, "prenom" |
   const remplir = (t: string) =>
     t
       .replaceAll("{prenom}", enfant?.prenom ?? "votre enfant")
-      .replaceAll("{centre}", enfant ? (enfant.centreNom ?? CENTRES[enfant.centre]) : "votre quartier");
+      .replaceAll("{centre}", enfant ? nomCentreEnfant(enfant) : "votre quartier");
   return { fr: remplir(m.texte_fr), ewe: remplir(m.modele_ewe) };
 }
 

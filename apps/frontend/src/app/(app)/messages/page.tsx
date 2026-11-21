@@ -2,14 +2,14 @@
 
 import { CheckCheck, Headphones, Megaphone, MessageCircle, Reply, SearchX } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LecteurAudio } from "@/components/lecteur-audio";
 import { Carte, EntetePage, Indicateur, Onglets, Pagination, Pastille, Recherche, Selecteur, Tableau, Vide, usePagination, type Ton } from "@/components/ui";
 import { dateCourte, heure } from "@/lib/dates";
 import { MODE_BASE } from "@/lib/base";
 import { useStore } from "@/lib/store";
 import { pourcent } from "@/lib/utils";
-import { audioPour, messageCatalogue, texteMessage } from "@/lib/voix";
+import { audioPour, messageCatalogue, nomCentreEnfant, texteMessage } from "@/lib/voix";
 
 type Filtre = "tous" | "Vaccination" | "reponses" | "Protection" | "Croissance" | "Annonce";
 
@@ -43,16 +43,23 @@ export default function Messages() {
   const [statut, setStatut] = useState("");
 
   const parId = useMemo(() => new Map(enfants.map((e) => [e.id, e])), [enfants]);
+  const duCentre = useCallback(
+    (enfantId: string | null) => {
+      const e = enfantId ? parId.get(enfantId) : undefined;
+      return !!e && nomCentreEnfant(e) === session.lieu;
+    },
+    [parId, session.lieu],
+  );
   const perimetre = useMemo(
     () =>
       messages.filter(
         (m) =>
-          (anonyme || m.enfantId === null || parId.get(m.enfantId)?.centre === "be_kpota") &&
+          (anonyme || m.enfantId === null || duCentre(m.enfantId)) &&
           // En mode base, une annonce devient un message par famille : la ligne de
           // campagne ne sert qu'à l'écran « Annonces envoyées ».
           !(MODE_BASE && m.enfantId === null),
       ),
-    [messages, anonyme, parId],
+    [messages, anonyme, duCentre],
   );
 
   const garde = (f: Filtre, m: (typeof perimetre)[number]) =>

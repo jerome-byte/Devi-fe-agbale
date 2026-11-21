@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { prioriser } from "@/lib/regles";
 import { useAuJour, useStore } from "@/lib/store";
+import { nomCentreEnfant } from "@/lib/voix";
 
 /** Enfants visibles selon le rôle : centre de l'agente, ou garderie de l'éducatrice. */
 export function useEnfantsDuPerimetre() {
@@ -11,7 +12,7 @@ export function useEnfantsDuPerimetre() {
   return useMemo(() => {
     if (!session) return [];
     if (session.role === "educatrice") return enfants.filter((e) => e.garderie === session.lieu);
-    if (session.role === "agent") return enfants.filter((e) => e.centre === "be_kpota");
+    if (session.role === "agent") return enfants.filter((e) => nomCentreEnfant(e) === session.lieu);
     return enfants;
   }, [enfants, session]);
 }
