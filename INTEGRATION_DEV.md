@@ -477,11 +477,20 @@ contacts 1 à 3 déjà faits, deux pesées avec stagnation.
 
 - `messages.audio_url` reste vide : le backend doit résoudre l'audio depuis le
   catalogue.
-- Le déparasitage n'a pas encore d'audio dédié dans le catalogue.
-- Les rappels J-1 / J0 ne sont disponibles que pour Bè-Kpota et Sylvanus Olympio
-  (les quatre autres centres n'ont pas de variante audio).
-- Le seed principal ne contient pas de taille ; les 3 enfants de test et les
-  mesures saisies dans l'application en ont.
-- Les politiques RLS par rôle restent à écrire pour les écritures agent.
-- Le token QR n'a pas encore de route serveur dédiée.
-- Le score de risque (`v_child_risk`) n'est pas détaillé dans l'interface.
+- Le déparasitage n'a pas encore d'audio dédié : le message est bien produit par la
+  règle R11, mais l'envoi échoue faute d'enregistrement. Reporté à la finale.
+- Les rappels J-1 / J0 ne sont disponibles que pour Bè-Kpota et Sylvanus Olympio.
+  C'est voulu : ce sont les deux seuls centres qui ont des vocaux enregistrés, les
+  quatre autres servent à peupler le tableau de bord.
+- **Le seed ne contient pas de taille.** Les 300 enfants fictifs n'ont qu'une courbe
+  de poids : ni z-score de taille, ni IMC. L'enfant de démonstration, lui, a deux
+  mesures avec taille (`sql/05_demo.sql`), et toute pesée saisie dans l'application
+  calcule les trois indicateurs. Générer une taille plausible par âge dans le seed
+  reste à faire, avant un pilote sur des données réelles.
+- Les écritures des agents ne sont pas régies par des politiques RLS : elles passent
+  toutes par le backend, qui vérifie la session et le rôle. Seules les **lectures**
+  sont filtrées, par les politiques de `06_securite_roles.sql`.
+- Le token QR n'a pas encore de route serveur dédiée : la recherche se fait parmi les
+  enfants que la RLS laisse voir au compte connecté.
+- `v_child_risk` (score par enfant) n'est pas exposée au navigateur ; le Pilotage ne
+  lit que `v_risk_by_zone`, agrégée par zone et sans aucun nom.
