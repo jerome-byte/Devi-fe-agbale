@@ -67,7 +67,7 @@ Dépôt sur U-Events **le 22 novembre au plus tard** (clôture le 23 novembre à
 - ✅ Pages de connexion par rôle, pages Structures et Comptes du pilotage, nouveau logo, application installable sur téléphone
 - ✅ Scan QR corrigé et testé en ligne (garderie et centre de santé), flèche « Retour » sur les pages
 - ✅ Score de risque dans le Pilotage : carte « Enfants à risque élevé » et colonne par zone
-- ⏳ Audio du déparasitage, le seul message sans enregistrement (21 nov.)
+- ⏳ Reporté à la finale : audio du déparasitage (le message est créé par la règle R11, l'envoi échoue sans audio). Chaîne complète dans `docs/Plan_prototype_repartition_taches.pdf`, partie « Pour la finale (10 décembre) ».
 - ⏳ Présentation PDF (21-22 nov.), à partir des captures, de la vidéo et des notes préparées par Cherif
 - ⏳ Dépôt officiel sur U-Events (22 nov.)
 
