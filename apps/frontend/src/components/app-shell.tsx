@@ -177,8 +177,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Le pilotage ne voit que ses pages (statistiques, structures, comptes, annonces) :
   // il n'inscrit pas d'enfant et n'ouvre aucun dossier. Les agents et éducatrices
-  // n'ont pas accès aux pages du pilotage.
-  const horsPerimetre = session && ((session.role === "pilotage") !== (pathname === "/pilotage" || pathname.startsWith("/pilotage/")));
+  // n'ont pas accès aux pages du pilotage. Le journal des messages est réservé à
+  // l'agent de santé : la garderie ne voit ni les relances ni les réponses des familles.
+  const dansPilotage = pathname === "/pilotage" || pathname.startsWith("/pilotage/");
+  const journalAgent = pathname === "/messages" || pathname.startsWith("/messages/");
+  const horsPerimetre = Boolean(
+    session &&
+      ((session.role === "pilotage" && !dansPilotage) ||
+        (session.role !== "pilotage" && dansPilotage) ||
+        (journalAgent && session.role !== "agent")),
+  );
   useEffect(() => {
     if (session && horsPerimetre) router.replace(ACCUEIL[session.role]);
   }, [session, horsPerimetre, router]);

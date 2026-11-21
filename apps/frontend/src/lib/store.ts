@@ -286,15 +286,27 @@ export const useStore = create<Etat & Actions>()(
         },
 
         depister: (id, age, resultat) => {
-          majEnfant(id, (e) => ({ ...e, depistages: { ...e.depistages, [String(age)]: resultat } }));
+          const cle = String(age);
+          majEnfant(id, (e) => ({ ...e, depistages: { ...e.depistages, [cle]: resultat } }));
           if (resultat !== "a_orienter") return;
-          if (MODE_BASE) {
-            // Le vocal d'orientation part par WhatsApp : il se voit dans le journal de
-            // l'agent et sur le téléphone de la mère.
-            ecrire(() => backend(`app/enfants/${id}/orientation`, "POST", {}));
+          if (!MODE_BASE) {
+            envoyer("orientation", id, { local: true });
             return;
           }
-          envoyer("orientation", id, { local: true });
+          // Le vocal part par le backend. S'il échoue, on efface la marque : l'écran ne
+          // doit pas afficher « Orienté » alors que la mère n'a rien reçu.
+          backend(`app/enfants/${id}/orientation`, "POST", {})
+            .then(() => get().rafraichir())
+            .catch((e: Error) => {
+              majEnfant(id, (x) => ({
+                ...x,
+                depistages: Object.fromEntries(Object.entries(x.depistages).filter(([k]) => k !== cle)) as Record<
+                  string,
+                  "ok" | "a_orienter"
+                >,
+              }));
+              set({ erreur: e.message });
+            });
         },
 
         envoyerAnnonce: async (messageId, cible, nbFamilles) => {
