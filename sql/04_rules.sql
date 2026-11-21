@@ -328,7 +328,10 @@ begin
   end if;
   if new.height_z is not null then
     if new.height_z < -3 then
-      new.status := 'a_orienter'; new.status_indicator := 'taille';
+      if new.status <> 'a_orienter' then
+        new.status := 'a_orienter';
+      end if;
+      new.status_indicator := coalesce(new.status_indicator, 'taille');
     elsif new.height_z < -2 and new.status <> 'a_orienter' then
       new.status := 'a_surveiller';
       new.status_indicator := coalesce(new.status_indicator, 'taille');
@@ -336,7 +339,10 @@ begin
   end if;
   if new.bmi_z is not null then
     if new.bmi_z < -3 then
-      new.status := 'a_orienter'; new.status_indicator := 'imc';
+      if new.status <> 'a_orienter' then
+        new.status := 'a_orienter';
+      end if;
+      new.status_indicator := coalesce(new.status_indicator, 'imc');
     elsif (new.bmi_z < -2 or new.bmi_z > 2) and new.status <> 'a_orienter' then
       new.status := 'a_surveiller';
       new.status_indicator := coalesce(new.status_indicator, 'imc');

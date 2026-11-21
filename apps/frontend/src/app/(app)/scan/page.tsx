@@ -60,7 +60,9 @@ export default function Scan() {
   const ouvrir = (brut: string) => {
     if (enCours.current) return; // la caméra lit le même QR plusieurs fois par seconde
     const code = extraireCode(brut);
-    const e = trouverEnfant(useStore.getState().enfants, code);
+    // Toujours chercher dans le périmètre (pas dans tous les enfants chargés) : en mode base
+    // c'est déjà le même ensemble grâce à la RLS, mais en mode local rien d'autre ne l'impose.
+    const e = trouverEnfant(perimetre, code);
     if (!e) {
       const ou = role === "educatrice" ? "votre garderie" : role === "agent" ? "votre centre" : "votre zone";
       setErreur(code ? `Aucun enfant de ${ou} avec le code ${code}.` : "Saisissez le code de la carte.");
