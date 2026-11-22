@@ -254,7 +254,7 @@ export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages
       mere: { nom: tuteur?.name ?? "", telephone: tuteur?.phone ?? "" },
       langue: LANGUES[tuteur?.language ?? "ewe"] ?? "ewe",
       centre,
-      ...(centreConnu ? {} : { centreNom: l.health_centers?.name ?? "" }),
+      centreNom: l.health_centers?.name ?? "",
       quartier: l.zones?.name ?? "",
       garderie: l.daycares?.name ?? null,
       acteNaissance: l.has_birth_certificate,
