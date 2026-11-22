@@ -16,8 +16,8 @@ Au Togo, le programme Wezou suit la mère et le nouveau-né jusqu'au 42e jour ap
 
 ## Le prototype
 
-**À déposer sur U-Events avant le 23 novembre 2026, 00 h (heure de Lomé).**
-Pièces à rendre : une présentation PDF, de 1 à 5 captures d'écran et une courte vidéo facultative. Chaque fichier fait 4 Mo au plus.
+**Dépôt envoyé sur U-Events** (avant la clôture du 23 novembre 2026, 00 h, heure de Lomé), relecture santé faite par Gerson.
+Pièces rendues : une présentation PDF, les captures d'écran et les notes du dépôt.
 
 Parcours de démonstration :
 
@@ -49,11 +49,11 @@ En ligne :
 
 Ce qui a changé depuis la fusion des branches : **`README_Cherif_Blaise.md`**.
 
-## Tâches par membre — état au 20 novembre
+## Tâches par membre — état au 22 novembre
 
 ✅ fait · ⏳ reste à faire pour le prototype
 
-Dépôt sur U-Events **le 22 novembre au plus tard** (clôture le 23 novembre à 00 h).
+**Dépôt envoyé sur U-Events.** Gerson a validé.
 
 ### Jérôme Akota — chef de projet, voix en éwé
 - ✅ 99 messages vocaux en éwé (Meta MMS), vérifiés à l'écoute et reliés au journal des messages et aux envois WhatsApp
@@ -62,8 +62,8 @@ Dépôt sur U-Events **le 22 novembre au plus tard** (clôture le 23 novembre à
 - ✅ Scan QR corrigé et testé en ligne (garderie et centre de santé), flèche « Retour » sur les pages
 - ✅ Score de risque dans le Pilotage : carte « Enfants à risque élevé » et colonne par zone
 - ⏳ Reporté à la finale : audio du déparasitage (le message est créé par la règle R11, l'envoi échoue sans audio). Chaîne complète dans `docs/Plan_prototype_repartition_taches.pdf`, partie « Pour la finale (10 décembre) ».
-- ⏳ Présentation PDF (21-22 nov.), à partir des captures, de la vidéo et des notes préparées par Cherif
-- ⏳ Dépôt officiel sur U-Events (22 nov.)
+- ✅ Présentation PDF, à partir des captures et des notes préparées par Cherif
+- ✅ Dépôt officiel sur U-Events
 
 ### Blaise Moune Tchoubou — applications
 - ✅ Projet Next.js + Supabase, comptes par rôle, mise en ligne sur Vercel
@@ -82,15 +82,15 @@ Dépôt sur U-Events **le 22 novembre au plus tard** (clôture le 23 novembre à
 - ✅ Score de risque d'abandon (vue `v_child_risk`) et taux d'abandon Penta 1 → Penta 3 par zone
 - ✅ Score de risque dans le Pilotage, sans aucun nom : carte « Enfants à risque élevé » et colonne « Risque élevé » par zone (vue `v_risk_by_zone`, ajoutée par Jérôme le 20 nov.)
 - ✅ Rapport de vérification pour Gerson : `docs/verification_gerson_20nov.md`
-- ⏳ Corriger les calculs si Gerson signale une erreur (21 nov.)
-- ⏳ Supports du dépôt : 1 à 5 captures d'écran, courte vidéo facultative, notes du dépôt avec les liens et les comptes de démonstration (21 nov. au soir, issue #7)
+- ✅ Corriger les calculs si Gerson signale une erreur
+- ✅ Supports du dépôt : captures d'écran, notes du dépôt avec les liens et les comptes de démonstration
 
 ### Gerson Akagbe — référent médical
 - ✅ Calendrier PEV du Togo, textes des messages en français, tables OMS, règle de stagnation (`donnees_sante/`)
-- ⏳ Relecture santé du PDF (21 nov.)
+- ✅ Relecture santé du PDF, validée
 
 ### Toute l'équipe
-- ⏳ Répétition du parcours de démonstration en ligne, puis « Réinitialiser la démo » dans le menu du compte (22 nov.)
+- ✅ Répétition du parcours de démonstration en ligne, puis « Réinitialiser la démo » dans le menu du compte
 
 ## Voix en éwé (Jérôme) : terminé
 
