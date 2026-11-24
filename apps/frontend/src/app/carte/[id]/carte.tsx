@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, Printer } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { LogoMarque } from "@/components/logo";
@@ -33,6 +34,11 @@ export function CarteImprimable({ id }: { id: string }) {
         {/* recto */}
         <div className="relative aspect-[1.586] overflow-hidden rounded-[22px] bg-primary-800 p-5 text-white shadow-lg print:shadow-none">
           <div className="bg-grille absolute inset-0" />
+          <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="relative h-[68%] w-[68%] opacity-[0.14]">
+              <Image src="/images/filigrane-clair.png" alt="" fill unoptimized className="object-contain" />
+            </div>
+          </div>
           <div className="relative flex h-full flex-col">
             <div className="flex items-center gap-2">
               <LogoMarque className="size-7" />
@@ -52,19 +58,26 @@ export function CarteImprimable({ id }: { id: string }) {
           </div>
         </div>
         {/* verso */}
-        <div className="aspect-[1.586] overflow-hidden rounded-[22px] border border-line bg-white p-5 text-[#1c1d1f] shadow-sm print:shadow-none">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#696a6e]">Rendez-vous de vaccination</p>
-          <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[12px]">
-            {cal.map((r) => (
-              <li key={r.numero} className="flex justify-between border-b border-dashed border-line py-0.5">
-                <span className="font-semibold">{r.libelle}</span>
-                <span className="text-muted">{dateCourte(r.date)}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-[11px] leading-snug text-muted">
-            {e.centreNom ?? CENTRES[e.centre]} · Montrez cette carte à chaque visite. Le code ne contient aucune donnée personnelle.
-          </p>
+        <div className="relative aspect-[1.586] overflow-hidden rounded-[22px] border border-line bg-white p-5 text-[#1c1d1f] shadow-sm print:shadow-none">
+          <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div className="relative h-[68%] w-[68%] opacity-[0.1]">
+              <Image src="/images/filigrane-sombre.png" alt="" fill unoptimized className="object-contain" />
+            </div>
+          </div>
+          <div className="relative">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#696a6e]">Rendez-vous de vaccination</p>
+            <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[12px]">
+              {cal.map((r) => (
+                <li key={r.numero} className="flex justify-between border-b border-dashed border-line py-0.5">
+                  <span className="font-semibold">{r.libelle}</span>
+                  <span className="text-muted">{dateCourte(r.date)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-[11px] leading-snug text-muted">
+              {e.centreNom ?? CENTRES[e.centre]} · Montrez cette carte à chaque visite. Le code ne contient aucune donnée personnelle.
+            </p>
+          </div>
         </div>
       </div>
     </div>
