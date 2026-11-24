@@ -35,7 +35,7 @@ export function CarteImprimable({ id }: { id: string }) {
         <div className="relative aspect-[1.586] overflow-hidden rounded-[22px] bg-primary-800 p-5 text-white shadow-lg print:shadow-none">
           <div className="bg-grille absolute inset-0" />
           <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="relative h-[68%] w-[68%] opacity-[0.14]">
+            <div className="relative h-[85%] w-[85%] opacity-[0.14]">
               <Image src="/images/filigrane-clair.png" alt="" fill unoptimized className="object-contain" />
             </div>
           </div>
@@ -60,7 +60,7 @@ export function CarteImprimable({ id }: { id: string }) {
         {/* verso */}
         <div className="relative aspect-[1.586] overflow-hidden rounded-[22px] border border-line bg-white p-5 text-[#1c1d1f] shadow-sm print:shadow-none">
           <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="relative h-[68%] w-[68%] opacity-[0.1]">
+            <div className="relative h-[85%] w-[85%] opacity-[0.1]">
               <Image src="/images/filigrane-sombre.png" alt="" fill unoptimized className="object-contain" />
             </div>
           </div>
