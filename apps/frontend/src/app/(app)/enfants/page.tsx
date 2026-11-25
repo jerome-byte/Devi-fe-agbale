@@ -70,7 +70,8 @@ export default function Enfants() {
   const quartiers = [...new Set(base.map((e) => e.quartier))].sort();
   const aDesFiltres = !!(q || quartier || tranche);
 
-  const onglets = (educ ? (["tous", "presents", "croissance", "acte"] as Filtre[]) : (["tous", "urgent", "jour", "vaccin", "croissance", "acte"] as Filtre[])).map((f) => ({
+  // L'acte de naissance reste du ressort de l'agent de santé : pas d'onglet ni de colonne pour la garderie.
+  const onglets = (educ ? (["tous", "presents", "croissance"] as Filtre[]) : (["tous", "urgent", "jour", "vaccin", "croissance", "acte"] as Filtre[])).map((f) => ({
     valeur: f,
     libelle: { tous: "Tous", urgent: "À appeler", jour: "Vaccin aujourd'hui", vaccin: "Vaccins en retard", croissance: "Croissance", acte: "Sans acte", presents: "Présents aujourd'hui" }[f],
     compte: liste.filter((x) => correspond(f, x)).length,
@@ -180,7 +181,7 @@ export default function Enfants() {
             </thead>
             <tbody>
               {elements.map(({ enfant: e, alertes, prochain }) => {
-                const visibles = educ ? alertes.filter((a) => ["acte", "pesee", "depistage", "croissance"].includes(a.type)) : alertes;
+                const visibles = educ ? alertes.filter((a) => ["pesee", "depistage", "croissance"].includes(a.type)) : alertes;
                 const present = e.presences.includes(auJour);
                 return (
                   <tr key={e.id} className="cursor-pointer" onClick={() => router.push(`/enfant/${e.id}`)}>
