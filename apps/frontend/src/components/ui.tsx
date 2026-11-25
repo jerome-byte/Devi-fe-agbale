@@ -207,9 +207,24 @@ export function EntetePage({
   const role = useStore((s) => s.session?.role);
   // Pas de retour sur la page d'accueil de chaque rôle.
   const accueil = Object.values(ACCUEIL).includes(pathname);
+  // « Retour » remonte toujours vers la page parente, jamais via l'historique du navigateur :
+  // router.back() faisait des allers-retours (scan → fiche → scan → fiche…).
   const retour = () => {
-    if (window.history.length > 1) router.back();
-    else router.push(role ? ACCUEIL[role] : "/");
+    const accueilRole = role ? ACCUEIL[role] : "/";
+    const segments = pathname.split("/").filter(Boolean);
+    let cible = accueilRole;
+    if (segments[0] === "enfant") {
+      // Fiche enfant : retour au tableau de bord ou à la liste d'où l'on vient, sinon la liste.
+      cible = "/enfants";
+      try {
+        const avant = sessionStorage.getItem("page-precedente");
+        const chemin = avant?.split("?")[0];
+        if (avant && (chemin === accueilRole || chemin === "/enfants")) cible = avant;
+      } catch {}
+    } else if (segments.length > 1) {
+      cible = "/" + segments.slice(0, -1).join("/");
+    }
+    router.push(cible);
   };
   return (
     <header className="mb-4">
@@ -441,7 +456,9 @@ export function Aide({ children, libelle = "Comment ce chiffre est calculé" }: 
 
 export function Tableau({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("overflow-x-auto", className)}>
+    // `relative` : sans lui, les textes `sr-only` (en absolu) des en-têtes s'échappent du
+    // défilement du tableau et élargissent toute la page sur mobile.
+    <div className={cn("relative overflow-x-auto", className)}>
       <table className="w-full text-left text-[0.9rem] [&_tbody_tr]:border-t [&_tbody_tr]:border-line [&_tbody_tr:hover]:bg-card-muted [&_td]:px-3 [&_td]:py-2 [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2 [&_th]:text-[0.8rem] [&_th]:font-medium [&_th]:text-muted [&_th:first-child]:pl-4 [&_th:last-child]:pr-4 [&_thead]:border-b [&_thead]:border-line [&_thead]:bg-card-muted">
         {children}
       </table>

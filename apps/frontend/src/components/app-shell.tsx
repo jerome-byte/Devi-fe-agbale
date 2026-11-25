@@ -158,6 +158,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMobile(false);
   }
 
+  // Mémorise la page d'où l'on vient (avec ses filtres) pour le bouton « Retour » de la fiche
+  // enfant : on y revient si c'est le tableau de bord ou la liste, sans passer par l'historique.
+  useEffect(() => {
+    try {
+      const ici = pathname + window.location.search;
+      const avant = sessionStorage.getItem("page-courante");
+      if (avant && avant.split("?")[0] !== pathname) sessionStorage.setItem("page-precedente", avant);
+      sessionStorage.setItem("page-courante", ici);
+    } catch {}
+  }, [pathname]);
+
   // Page à rouvrir après une reconnexion forcée (session refusée par le serveur).
   const retourApres = useRef<string | null>(null);
   useEffect(() => {
@@ -213,7 +224,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       <a href="#contenu" className="sr-only z-[100] rounded-md bg-primary-600 px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
         Aller au contenu
       </a>
@@ -237,7 +248,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className={cn("flex min-h-screen flex-col transition-[padding] duration-150", replie ? "lg:pl-15" : "lg:pl-58")}>
         <Topbar onMenu={() => setMobile(true)} onRecherche={() => setPalette(true)} onGuide={() => setGuide(true)} />
         <BandeauSimulation />
-        <main id="contenu" className="w-full flex-1 px-4 py-4 sm:px-5 lg:px-6">
+        {/* pb-24 sur mobile : le bouton de scan flottant ne recouvre plus la pagination ni la dernière ligne. */}
+        <main id="contenu" className="w-full min-w-0 flex-1 px-4 pb-24 pt-4 sm:px-5 lg:px-6 lg:pb-4">
           <BandeauErreur />
           <div key={pathname} className="animate-fade-in">
             {children}
