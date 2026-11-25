@@ -37,7 +37,7 @@ export const NAV: SectionNav[] = [
     liens: [
       { href: "/enfants", libelle: "Enfants", icone: Users, roles: ["agent", "educatrice"], compteur: "urgents", motsCles: "liste carnet retard" },
       { href: "/scan", libelle: "Scanner une carte", icone: ScanLine, roles: ["agent", "educatrice"], motsCles: "qr code caméra" },
-      { href: "/inscription", libelle: "Inscrire un enfant", icone: Baby, roles: ["agent"], motsCles: "nouveau naissance" },
+      { href: "/inscription", libelle: "Inscrire un enfant", icone: Baby, roles: ["agent", "educatrice"], motsCles: "nouveau naissance" },
     ],
   },
   {

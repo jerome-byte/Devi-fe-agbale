@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronRight, FileX2, Ruler, ScanLine, Sparkles, UserCheck, Users } from "lucide-react";
+import { Baby, Check, ChevronRight, FileX2, Ruler, ScanLine, Sparkles, UserCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Personne } from "@/components/enfant-ui";
@@ -39,9 +39,14 @@ export default function Garderie() {
             {session.lieu} · {presents.length} enfant{presents.length > 1 ? "s" : ""} arrivé{presents.length > 1 ? "s" : ""} sur {inscrits.length}.
           </p>
         </div>
-        <LienBouton href="/scan" icone={ScanLine}>
-          Scanner une arrivée
-        </LienBouton>
+        <div className="flex flex-wrap gap-2">
+          <LienBouton href="/scan" variante="secondaire" icone={ScanLine}>
+            Scanner une arrivée
+          </LienBouton>
+          <LienBouton href="/inscription" icone={Baby}>
+            Inscrire un enfant
+          </LienBouton>
+        </div>
       </header>
 
       <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
