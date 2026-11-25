@@ -9,7 +9,7 @@ import { Bouton, Carte, EntetePage, LienBouton, MenuActions, Onglets, Pagination
 import { ageMois, dateSansAnnee, libelleAge, relatif } from "@/lib/dates";
 import { prioriser, type TypeAlerte } from "@/lib/regles";
 import { useAuJour, useStore } from "@/lib/store";
-import { cn } from "@/lib/utils";
+import { cn, codeCarte } from "@/lib/utils";
 
 type Filtre = "tous" | "urgent" | "vaccin" | "croissance" | "acte" | "jour" | "presents";
 
@@ -185,7 +185,7 @@ export default function Enfants() {
                 return (
                   <tr key={e.id} className="cursor-pointer" onClick={() => router.push(`/enfant/${e.id}`)}>
                     <td className="min-w-56">
-                      <Personne enfant={e} sous={`${libelleAge(e.naissance, auJour)} · ${e.id}`} />
+                      <Personne enfant={e} sous={`${libelleAge(e.naissance, auJour)} · ${codeCarte(e.id)}`} />
                     </td>
                     <td className="hidden whitespace-nowrap text-fg-soft lg:table-cell">{e.quartier}</td>
                     {educ ? (

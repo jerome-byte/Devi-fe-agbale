@@ -50,15 +50,16 @@ export function CarteImprimable({ id }: { id: string }) {
         <Link href={`/enfant/${e.id}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-fg">
           <ArrowLeft className="size-4" /> Retour au carnet
         </Link>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 rounded-md border border-line-strong p-1">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="flex flex-wrap items-center gap-1 rounded-md border border-line-strong p-1">
             <Bouton
               type="button"
               taille="sm"
               variante={mode === "cote-a-cote" ? "secondaire" : "fantome"}
               onClick={() => setMode("cote-a-cote")}
             >
-              Côte à côte (feuille A4)
+              <span className="sm:hidden">Côte à côte</span>
+              <span className="hidden sm:inline">Côte à côte (feuille A4)</span>
             </Bouton>
             <Bouton
               type="button"
@@ -66,7 +67,8 @@ export function CarteImprimable({ id }: { id: string }) {
               variante={mode === "recto-verso" ? "secondaire" : "fantome"}
               onClick={() => setMode("recto-verso")}
             >
-              Recto-verso (format carte)
+              <span className="sm:hidden">Recto-verso</span>
+              <span className="hidden sm:inline">Recto-verso (format carte)</span>
             </Bouton>
           </div>
           <Bouton onClick={() => window.print()} icone={Printer}>
