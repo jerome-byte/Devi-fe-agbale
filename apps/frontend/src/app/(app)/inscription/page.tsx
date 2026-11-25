@@ -119,15 +119,16 @@ export default function Inscription() {
 
   const chiffres = f.telephone.replace(/\D/g, "");
   const ageJours = ecartJours(f.naissance, auJour);
-  const valide = [
-    !!f.prenom && f.nom.trim().length > 1 && !!f.sexe && !!f.naissance && ageJours >= 0 && ageJours <= 6 * 365,
-    f.mere.trim().length > 2 && chiffres.length === 8,
-    isEducatrice ? !!f.quartier : f.acte !== null && !!f.quartier,
-  ];
+  // L'éducatrice n'a que deux écrans : le suivi médical (acte de naissance, vaccins) n'est
+  // pas de son ressort, donc le quartier se valide dès l'écran « La famille ».
+  const etapes = isEducatrice ? ETAPES.slice(0, 2) : ETAPES;
+  const enfantValide = !!f.prenom && f.nom.trim().length > 1 && !!f.sexe && !!f.naissance && ageJours >= 0 && ageJours <= 6 * 365;
+  const familleValide = f.mere.trim().length > 2 && chiffres.length === 8;
+  const valide = isEducatrice ? [enfantValide, familleValide && !!f.quartier] : [enfantValide, familleValide, f.acte !== null && !!f.quartier];
 
   const exemple = () => {
     setF({ ...vide, prenom: "Kossi", nom: "Amouzou", sexe: "M", poids: "3,2", mere: "Enyonam Amouzou", telephone: "90 12 34 56", acte: false, quartier: "Bè-Kpota" });
-    setEtape(2);
+    setEtape(etapes.length - 1);
   };
 
   // Contacts dont la date est passée : l'agent coche ceux notés sur le carnet papier.
@@ -196,7 +197,7 @@ export default function Inscription() {
     <>
       <EntetePage
         titre="Inscrire un enfant"
-        description="Trois écrans, moins d'une minute. La carte QR et le calendrier sont créés à la fin."
+        description={isEducatrice ? "Deux écrans, moins d'une minute." : "Trois écrans, moins d'une minute. La carte QR et le calendrier sont créés à la fin."}
         ariane={[{ libelle: "Suivi des enfants" }, { libelle: "Inscrire un enfant" }]}
         actions={
           <Bouton variante="secondaire" icone={Sparkles} onClick={exemple}>
@@ -207,8 +208,8 @@ export default function Inscription() {
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Carte className="xl:col-span-2">
-          <ol className="grid grid-cols-3 border-b border-line">
-            {ETAPES.map((e, i) => {
+          <ol className={cn("grid border-b border-line", etapes.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
+            {etapes.map((e, i) => {
               const fait = i < etape;
               const actif = i === etape;
               const accessible = i <= etape || valide.slice(0, i).every(Boolean);
@@ -329,10 +330,54 @@ export default function Inscription() {
                     ))}
                   </div>
                 </div>
+                {/* L'éducatrice n'a pas d'écran « Le suivi » séparé : le centre de santé et le
+                    quartier se règlent ici, en même temps que la famille. */}
+                {isEducatrice && (
+                  <>
+                    <div>
+                      <p className="label">Centre de santé de suivi</p>
+                      {centreFixe ? (
+                        <p className="rounded-md border border-line bg-card-muted px-3 py-2.5">
+                          <span className="block font-medium">{centreFixe}</span>
+                          <span className="block text-xs text-muted">L&apos;enfant est inscrit dans votre structure.</span>
+                        </p>
+                      ) : (
+                        <div className="grid gap-1.5 sm:grid-cols-2">
+                          {(Object.keys(CENTRES) as CentreId[]).map((c) => (
+                            <Choix key={c} actif={f.centre === c} className="py-2.5" onClick={() => setF((x) => ({ ...x, centre: c, quartier: QUARTIERS[c][0] }))}>
+                              <span className="block font-medium">{CENTRES[c]}</span>
+                              <span className="block text-xs text-muted">{c === "be_kpota" ? "Unité de soins périphérique" : "Centre hospitalier, Tokoin"}</span>
+                            </Choix>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Champ label="Quartier">
+                        <Selecteur value={f.quartier} onChange={(e) => maj("quartier", e.target.value)}>
+                          {QUARTIERS[f.centre].map((q) => (
+                            <option key={q}>{q}</option>
+                          ))}
+                        </Selecteur>
+                      </Champ>
+                      {garderieFixe && (
+                        <Champ label="Garderie">
+                          <p className="rounded-md border border-line bg-card-muted px-3 py-2.5">
+                            <span className="block font-medium">{garderieFixe}</span>
+                            <span className="block text-xs text-muted">L&apos;enfant est inscrit dans votre garderie.</span>
+                          </p>
+                        </Champ>
+                      )}
+                    </div>
+                    <p className="flex items-start gap-2 rounded-md bg-card-muted px-3 py-2.5 text-[0.85rem] text-muted">
+                      <Info size={15} className="mt-0.5 shrink-0" /> L&apos;acte de naissance et le suivi vaccinal seront complétés par l&apos;agent de santé du centre.
+                    </p>
+                  </>
+                )}
               </>
             )}
 
-            {etape === 2 && (
+            {etape === 2 && !isEducatrice && (
               <>
                 <div>
                   <p className="label">Centre de santé de suivi</p>
@@ -352,92 +397,71 @@ export default function Inscription() {
                   </div>
                   )}
                 </div>
-                <div className={garderieFixe ? "grid gap-4 sm:grid-cols-2" : ""}>
-                  <Champ label="Quartier">
-                    <Selecteur value={f.quartier} onChange={(e) => maj("quartier", e.target.value)}>
-                      {QUARTIERS[f.centre].map((q) => (
-                        <option key={q}>{q}</option>
-                      ))}
-                    </Selecteur>
-                  </Champ>
-                  {/* Seule l'éducatrice inscrit un enfant dans une garderie, et toujours la sienne :
-                      l'agent de santé n'a pas à choisir une garderie au moment de l'inscription. */}
-                  {garderieFixe && (
-                    <Champ label="Garderie">
-                      <p className="rounded-md border border-line bg-card-muted px-3 py-2.5">
-                        <span className="block font-medium">{garderieFixe}</span>
-                        <span className="block text-xs text-muted">L&apos;enfant est inscrit dans votre garderie.</span>
-                      </p>
-                    </Champ>
+                <Champ label="Quartier">
+                  <Selecteur value={f.quartier} onChange={(e) => maj("quartier", e.target.value)}>
+                    {QUARTIERS[f.centre].map((q) => (
+                      <option key={q}>{q}</option>
+                    ))}
+                  </Selecteur>
+                </Champ>
+                <div>
+                  <p className="label">L&apos;enfant a-t-il un acte de naissance ?</p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Choix actif={f.acte === true} className="flex h-10 items-center gap-2" onClick={() => maj("acte", true)}>
+                      <FileCheck2 size={16} /> Oui
+                    </Choix>
+                    <Choix actif={f.acte === false} className="flex h-10 items-center gap-2" onClick={() => maj("acte", false)}>
+                      <FileX2 size={16} /> Non, pas encore
+                    </Choix>
+                  </div>
+                  {f.acte === false && (
+                    <p className="mt-2 flex items-start gap-2 rounded-md bg-warn-soft px-3 py-2 text-[0.88rem] text-warn">
+                      <Info size={15} className="mt-0.5 shrink-0" /> La famille recevra un vocal qui explique la démarche. La déclaration est gratuite.
+                    </p>
                   )}
                 </div>
-                {!isEducatrice && (
-                  <>
-                    <div>
-                      <p className="label">L&apos;enfant a-t-il un acte de naissance ?</p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <Choix actif={f.acte === true} className="flex h-10 items-center gap-2" onClick={() => maj("acte", true)}>
-                          <FileCheck2 size={16} /> Oui
-                        </Choix>
-                        <Choix actif={f.acte === false} className="flex h-10 items-center gap-2" onClick={() => maj("acte", false)}>
-                          <FileX2 size={16} /> Non, pas encore
-                        </Choix>
-                      </div>
-                      {f.acte === false && (
-                        <p className="mt-2 flex items-start gap-2 rounded-md bg-warn-soft px-3 py-2 text-[0.88rem] text-warn">
-                          <Info size={15} className="mt-0.5 shrink-0" /> La famille recevra un vocal qui explique la démarche. La déclaration est gratuite.
-                        </p>
-                      )}
-                    </div>
-                    {ageJours <= 14 && (
-                      <label className="flex cursor-pointer items-center gap-3 rounded-md border border-line p-3">
-                        <input type="checkbox" checked={f.vaccinsNaissance} onChange={(e) => maj("vaccinsNaissance", e.target.checked)} className="size-4 accent-primary-600" />
-                        <span className="text-[0.9rem]">
-                          <span className="block font-medium">BCG et VPO 0 faits aujourd&apos;hui</span>
-                          <span className="text-muted">Les vaccins de la naissance seront notés dans le carnet.</span>
-                        </span>
-                      </label>
-                    )}
-                    {ageJours > 14 && contactsPasses.length > 0 && (
-                      <fieldset className="rounded-md border border-line p-3">
-                        <legend className="label px-1">Vaccins déjà faits (carnet papier)</legend>
-                        <p className="mb-2 text-[0.85rem] text-muted">
-                          Cochez les rendez-vous déjà honorés et corrigez la date si besoin. Les autres apparaîtront en retard.
-                        </p>
-                        <ul className="space-y-1.5">
-                          {contactsPasses.map((c) => {
-                            const prevue = dateContact(f.naissance, c);
-                            const fait = c.numero in f.faits;
-                            return (
-                              <li key={c.numero} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-[0.9rem]">
-                                  <input type="checkbox" checked={fait} onChange={() => basculerContact(c.numero, prevue)} className="size-4 accent-primary-600" />
-                                  <span className="font-medium">{c.libelle}</span>
-                                  <span className="truncate text-muted">{c.doses.map((d) => d.nom).join(", ")}</span>
-                                </label>
-                                {fait && (
-                                  <input
-                                    type="date"
-                                    aria-label={`Date du contact ${c.libelle}`}
-                                    value={f.faits[c.numero]}
-                                    min={f.naissance}
-                                    max={auJour}
-                                    onChange={(e) => e.target.value && setF((x) => ({ ...x, faits: { ...x.faits, [c.numero]: e.target.value } }))}
-                                    className="h-8 rounded-md border border-line-strong bg-card px-2 text-[0.85rem]"
-                                  />
-                                )}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </fieldset>
-                    )}
-                  </>
+                {ageJours <= 14 && (
+                  <label className="flex cursor-pointer items-center gap-3 rounded-md border border-line p-3">
+                    <input type="checkbox" checked={f.vaccinsNaissance} onChange={(e) => maj("vaccinsNaissance", e.target.checked)} className="size-4 accent-primary-600" />
+                    <span className="text-[0.9rem]">
+                      <span className="block font-medium">BCG et VPO 0 faits aujourd&apos;hui</span>
+                      <span className="text-muted">Les vaccins de la naissance seront notés dans le carnet.</span>
+                    </span>
+                  </label>
                 )}
-                {isEducatrice && (
-                  <p className="flex items-start gap-2 rounded-md bg-card-muted px-3 py-2.5 text-[0.85rem] text-muted">
-                    <Info size={15} className="mt-0.5 shrink-0" /> L&apos;acte de naissance et le suivi vaccinal seront complétés par l&apos;agent de santé du centre.
-                  </p>
+                {ageJours > 14 && contactsPasses.length > 0 && (
+                  <fieldset className="rounded-md border border-line p-3">
+                    <legend className="label px-1">Vaccins déjà faits (carnet papier)</legend>
+                    <p className="mb-2 text-[0.85rem] text-muted">
+                      Cochez les rendez-vous déjà honorés et corrigez la date si besoin. Les autres apparaîtront en retard.
+                    </p>
+                    <ul className="space-y-1.5">
+                      {contactsPasses.map((c) => {
+                        const prevue = dateContact(f.naissance, c);
+                        const fait = c.numero in f.faits;
+                        return (
+                          <li key={c.numero} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-[0.9rem]">
+                              <input type="checkbox" checked={fait} onChange={() => basculerContact(c.numero, prevue)} className="size-4 accent-primary-600" />
+                              <span className="font-medium">{c.libelle}</span>
+                              <span className="truncate text-muted">{c.doses.map((d) => d.nom).join(", ")}</span>
+                            </label>
+                            {fait && (
+                              <input
+                                type="date"
+                                aria-label={`Date du contact ${c.libelle}`}
+                                value={f.faits[c.numero]}
+                                min={f.naissance}
+                                max={auJour}
+                                onChange={(e) => e.target.value && setF((x) => ({ ...x, faits: { ...x.faits, [c.numero]: e.target.value } }))}
+                                className="h-8 rounded-md border border-line-strong bg-card px-2 text-[0.85rem]"
+                              />
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </fieldset>
                 )}
               </>
             )}
@@ -452,7 +476,7 @@ export default function Inscription() {
             <Bouton variante="fantome" icone={ArrowLeft} onClick={() => setEtape(etape - 1)} disabled={etape === 0}>
               Retour
             </Bouton>
-            {etape < 2 ? (
+            {etape < etapes.length - 1 ? (
               <Bouton onClick={() => setEtape(etape + 1)} disabled={!valide[etape]} iconeDroite={ArrowRight}>
                 Continuer
               </Bouton>
