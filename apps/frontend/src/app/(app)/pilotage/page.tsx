@@ -5,12 +5,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Aide, Carte, CarteEntete, EntetePage, Indicateur, Onglets, Pastille, Selecteur, Tableau } from "@/components/ui";
-import { MODE_BASE } from "@/lib/base";
 import { dateLongue } from "@/lib/dates";
-import { ZONES_LOCALES, chargerVuesPilotage, pilotageBase, pilotageLocal, zonesBase, type DonneesPilotage, type VuesPilotage } from "@/lib/pilotage";
+import { chargerVuesPilotage, pilotageBase, zonesBase, type DonneesPilotage, type VuesPilotage } from "@/lib/pilotage";
 import { couleursGraphe, useSombre } from "@/lib/prefs";
-import { useAuJour, useStore } from "@/lib/store";
-import type { CentreId } from "@/lib/types";
+import { useAuJour } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const CIBLE = 90;
@@ -27,17 +25,12 @@ const AIDE_RISQUE = (
 );
 const RAFRAICHIR_MS = 30_000;
 
-/**
- * Mode base : les vues agrégées de Cherif, relues toutes les 30 secondes.
- * Mode local : les calculs dans le navigateur, sur les enfants fictifs.
- */
+/** Les vues agrégées de Cherif, relues toutes les 30 secondes. */
 function useDonneesPilotage(zone: string) {
-  const enfants = useStore((s) => s.enfants);
-  const messages = useStore((s) => s.messages);
   const auJour = useAuJour();
   const [vues, setVues] = useState<VuesPilotage | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
-  const [chargement, setChargement] = useState(MODE_BASE);
+  const [chargement, setChargement] = useState(true);
 
   // Lecture des vues : l'état n'est modifié qu'après la réponse de la base.
   const lireVues = useCallback(async () => {
@@ -53,7 +46,6 @@ function useDonneesPilotage(zone: string) {
   }, []);
 
   useEffect(() => {
-    if (!MODE_BASE) return;
     const premier = window.setTimeout(() => void lireVues(), 0);
     const t = window.setInterval(() => void lireVues(), RAFRAICHIR_MS);
     return () => {
@@ -67,12 +59,9 @@ function useDonneesPilotage(zone: string) {
     void lireVues();
   }, [lireVues]);
 
-  const donnees: DonneesPilotage | null = useMemo(() => {
-    if (!MODE_BASE) return pilotageLocal(enfants, messages, zone as "tout" | CentreId, auJour);
-    return vues ? pilotageBase(vues, Number(zone)) : null;
-  }, [vues, enfants, messages, zone, auJour]);
+  const donnees: DonneesPilotage | null = useMemo(() => (vues ? pilotageBase(vues, Number(zone)) : null), [vues, zone]);
 
-  const options = MODE_BASE ? (vues ? zonesBase(vues) : [{ valeur: "0", libelle: "Toutes les zones" }]) : ZONES_LOCALES;
+  const options = vues ? zonesBase(vues) : [{ valeur: "0", libelle: "Toutes les zones" }];
   return { donnees, options, erreur, chargement, recharger, auJour };
 }
 
@@ -88,7 +77,7 @@ function Infobulle({ titre, valeur, detail }: { titre: string; valeur: string; d
 
 export default function Pilotage() {
   const c = couleursGraphe(useSombre());
-  const [zone, setZone] = useState<string>(MODE_BASE ? "0" : "tout");
+  const [zone, setZone] = useState<string>("0");
   const [vue, setVue] = useState<"graphe" | "tableau">("graphe");
   const { donnees: d, options, erreur, chargement, recharger, auJour } = useDonneesPilotage(zone);
 

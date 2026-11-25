@@ -18,7 +18,6 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { MODE_BASE } from "@/lib/base";
 import { heure } from "@/lib/dates";
 import { usePrefs, type Theme } from "@/lib/prefs";
 import { COMPTES_DEMO, useStore } from "@/lib/store";
@@ -152,7 +151,6 @@ function Notifications() {
 
 function MenuCompte() {
   const session = useStore((s) => s.session)!;
-  const connecter = useStore((s) => s.connecter);
   const deconnecter = useStore((s) => s.deconnecter);
   const reinitialiser = useStore((s) => s.reinitialiser);
   const [ouvert, setOuvert] = useState(false);
@@ -165,15 +163,10 @@ function MenuCompte() {
 
   const changer = (r: Role) => {
     setOuvert(false);
-    if (MODE_BASE) {
-      // Avec de vrais comptes, changer de rôle veut dire se reconnecter avec l'autre compte.
-      if (r === session.role) return;
-      deconnecter();
-      router.push(`/connexion?role=${r}&suite=${encodeURIComponent(ACCUEIL[r])}`);
-      return;
-    }
-    connecter(r);
-    router.push(ACCUEIL[r]);
+    // Avec de vrais comptes, changer de rôle veut dire se reconnecter avec l'autre compte.
+    if (r === session.role) return;
+    deconnecter();
+    router.push(`/connexion?role=${r}&suite=${encodeURIComponent(ACCUEIL[r])}`);
   };
 
   return (
@@ -215,7 +208,7 @@ function MenuCompte() {
         <div className="my-1 h-px bg-line" />
         {confirme ? (
           <div className="flex items-center gap-2 px-3 py-2">
-            <span className="flex-1 text-sm text-muted">{MODE_BASE ? "Remettre la démo à zéro ?" : "Recharger les données fictives ?"}</span>
+            <span className="flex-1 text-sm text-muted">Remettre la démo à zéro ?</span>
             <button
               onClick={() => {
                 reinitialiser();

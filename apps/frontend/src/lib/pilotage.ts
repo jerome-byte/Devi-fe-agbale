@@ -1,15 +1,11 @@
 // Données du tableau de bord de pilotage.
 //
-// - Mode base (Supabase configuré) : lecture des VUES agrégées de Cherif (sql/02_views.sql).
-//   Les chiffres sont ceux du moteur de règles, identiques au tableau de bord de Cherif,
-//   et aucune donnée nominative ne quitte la base.
-// - Mode local (sans Supabase) : calculs dans le navigateur sur les enfants fictifs, comme avant.
+// Lecture des VUES agrégées de Cherif (sql/02_views.sql) dans Supabase. Les chiffres sont
+// ceux du moteur de règles, identiques au tableau de bord de Cherif, et aucune donnée
+// nominative ne quitte la base.
 
 import { clientSupabase } from "./base";
-import { ANTIGENES, abandon, couverture, indicateurs, parAntigene, risqueEleve, tendance } from "./indicateurs";
-import { calendrierEnfant } from "./pev";
-import { QUARTIERS } from "./seed";
-import type { CentreId, Enfant, MessageEnvoye } from "./types";
+import { ANTIGENES } from "./indicateurs";
 
 export type LigneZone = { q: string; n: number; penta3: number; abandon: number; sansActe: number; retards: number; risque: number; choisie?: boolean };
 
@@ -34,64 +30,7 @@ export type DonneesPilotage = {
 const arrondi = (v: number | null | undefined) => Math.round(Number(v ?? 0));
 const nombre = (v: number | string | null | undefined) => Number(v ?? 0);
 
-// ---------------------------------------------------------------- mode local
-
-export const ZONES_LOCALES: { valeur: "tout" | CentreId; libelle: string }[] = [
-  { valeur: "tout", libelle: "District du Golfe" },
-  { valeur: "be_kpota", libelle: "Aire de santé de Bè-Kpota" },
-  { valeur: "sylvanus_olympio", libelle: "Aire du CHU Sylvanus Olympio" },
-];
-
-export function pilotageLocal(enfants: Enfant[], messages: MessageEnvoye[], zone: "tout" | CentreId, auJour: string): DonneesPilotage {
-  const dansZone = zone === "tout" ? enfants : enfants.filter((e) => e.centre === zone);
-  const ids = new Set(dansZone.map((e) => e.id));
-  const ind = indicateurs(dansZone, messages.filter((m) => m.enfantId && ids.has(m.enfantId)), auJour);
-  const noms = zone === "tout" ? [...QUARTIERS.be_kpota, ...QUARTIERS.sylvanus_olympio] : QUARTIERS[zone];
-  const zones = noms
-    .map((q) => {
-      const l = dansZone.filter((e) => e.quartier === q);
-      return {
-        q,
-        n: l.length,
-        penta3: Math.round(couverture(l, "PENTA_3", 4, auJour).taux),
-        abandon: Math.round(abandon(l, auJour).taux),
-        sansActe: l.length ? Math.round((l.filter((e) => !e.acteNaissance).length / l.length) * 100) : 0,
-        retards: l.filter((e) => calendrierEnfant(e, auJour).some((r) => r.joursRetard >= 7)).length,
-        risque: risqueEleve(l, messages, auJour),
-      };
-    })
-    .sort((a, b) => a.penta3 - b.penta3);
-  return {
-    source: "local",
-    total: ind.total,
-    penta3: ind.penta3,
-    abandon: { taux: ind.abandon.taux, perdus: ind.abandon.p1 - ind.abandon.p3 },
-    sansActe: { taux: ind.tauxSansActe, n: ind.sansActe },
-    risque: (() => {
-      const n = risqueEleve(dansZone, messages, auJour);
-      return { n, taux: dansZone.length ? (n / dansZone.length) * 100 : 0 };
-    })(),
-    ecoute: { taux: ind.tauxEcoute, detail: `${ind.messages30} messages sur 30 jours` },
-    zones,
-    antigenes: parAntigene(dansZone, auJour),
-    courbe: tendance(dansZone, auJour),
-    signaux: {
-      enRetard: ind.enRetard,
-      croissance: ind.croissance,
-      reponses: `${Math.round(ind.tauxReponse)} %`,
-      reponsesDetail: `des relances ont reçu une réponse 1 ou 2 (${ind.relances})`,
-    },
-    alertes: ind.enRetard + ind.croissance,
-    textes: {
-      zones: "Couverture Penta 3 par quartier",
-      vaccins: "Enfants en âge d'avoir reçu la dose depuis au moins 4 semaines",
-      courbe: "Penta 3 à jour, par mois de naissance",
-      enRetard: "enfants avec un vaccin manqué depuis plus de 7 jours",
-    },
-  };
-}
-
-// ---------------------------------------------------------------- mode base (vues de Cherif)
+// ---------------------------------------------------------------- vues de Cherif
 
 type VueZone = { zone_id: number; zone: string; children: number; missed_count: number };
 type VueCouverture = { zone_id: number; zone: string; vaccine_code: string; dose: number; due_count: number; done_count: number };

@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { LogoMarque } from "@/components/logo";
 import { ACCUEIL, LIBELLE_ROLE } from "@/components/shell/nav";
-import { EMAILS_DEMO, MODE_BASE, seConnecter, seDeconnecter } from "@/lib/base";
+import { EMAILS_DEMO, seConnecter, seDeconnecter } from "@/lib/base";
 import { COMPTES_DEMO, useStore } from "@/lib/store";
 import type { Role } from "@/lib/types";
 
@@ -24,10 +24,7 @@ const LIEUX_BASE: Record<Role, string> = {
   pilotage: "District sanitaire du Golfe",
 };
 
-/**
- * Mode base : même écran que la démo (choix de l'espace), puis connexion
- * par e-mail et mot de passe pour l'espace choisi (Supabase Auth).
- */
+/** Choix de l'espace, puis connexion par e-mail et mot de passe (Supabase Auth). */
 function ConnexionParEspace() {
   const ouvrirSession = useStore((s) => s.ouvrirSession);
   const router = useRouter();
@@ -167,12 +164,11 @@ function ConnexionParEspace() {
 }
 
 export default function Connexion() {
-  const connecter = useStore((s) => s.connecter);
   const session = useStore((s) => s.session);
   const hydrate = useStore((s) => s.hydrate);
   const router = useRouter();
 
-  // Déjà connecté (session vérifiée auprès de Supabase en mode base) : on ouvre directement
+  // Déjà connecté (session vérifiée auprès de Supabase) : on ouvre directement
   // son espace. C'est le cas à chaque ouverture de l'application installée.
   useEffect(() => {
     if (!hydrate || !session) return;
@@ -180,11 +176,6 @@ export default function Connexion() {
     router.replace(suite && suite.startsWith("/") ? suite : ACCUEIL[session.role]);
   }, [hydrate, session, router]);
   const verification = !hydrate || Boolean(session);
-
-  const entrer = (r: Role) => {
-    connecter(r);
-    router.push(ACCUEIL[r]);
-  };
 
   return (
     <div className="grid min-h-screen bg-card lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
@@ -216,43 +207,10 @@ export default function Connexion() {
             <p className="flex items-center gap-2 text-muted">
               <Loader2 size={16} className="animate-spin" /> {session ? "Ouverture de votre espace…" : "Chargement…"}
             </p>
-          ) : MODE_BASE ? (
+          ) : (
             <Suspense fallback={null}>
               <ConnexionParEspace />
             </Suspense>
-          ) : (
-          <>
-          <h1 className="text-2xl font-semibold">Choisir un compte de démonstration</h1>
-          <p className="mt-1 text-muted">Chaque compte voit uniquement ce dont il a besoin. Vous pourrez en changer à tout moment depuis le menu du compte.</p>
-
-          <ul className="mt-6 divide-y divide-line overflow-hidden rounded-lg border border-line">
-            {ROLES.map((r) => {
-              const c = COMPTES_DEMO[r.role];
-              return (
-                <li key={r.role}>
-                  <button onClick={() => entrer(r.role)} className="group flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors hover:bg-card-muted">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-md bg-brand-soft text-brand-fg">
-                      <r.icone size={19} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{LIBELLE_ROLE[r.role]}</span>
-                      <span className="block text-[0.85rem] text-muted">
-                        {c.nom} · {c.lieu}
-                      </span>
-                      <span className="mt-0.5 block text-[0.85rem] text-fg-soft">{r.texte}</span>
-                    </span>
-                    <ChevronRight size={18} className="shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-brand-fg" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-
-          <p className="mt-5 flex items-start gap-2 text-[0.85rem] text-muted">
-            <Info size={15} className="mt-0.5 shrink-0" />
-            Enfants, mères et numéros sont fictifs. Vos actions restent dans ce navigateur.
-          </p>
-          </>
           )}
         </div>
       </main>

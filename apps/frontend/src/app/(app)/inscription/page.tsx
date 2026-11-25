@@ -23,7 +23,6 @@ import { QRCodeSVG } from "qrcode.react";
 import { useMemo, useState } from "react";
 import { TelephoneWhatsApp } from "@/components/telephone-whatsapp";
 import { Bouton, Carte, CarteCorps, CarteEntete, Champ, EntetePage, LienBouton, LigneInfo, Pastille, Selecteur, Tableau } from "@/components/ui";
-import { MODE_BASE } from "@/lib/base";
 import { ajouterJours, dateCourte, ecartJours, libelleAge } from "@/lib/dates";
 import { CONTACTS, calendrierEnfant, dateContact } from "@/lib/pev";
 import { QUARTIERS } from "@/lib/seed";
@@ -85,12 +84,12 @@ function Choix({ actif, onClick, children, className, disabled }: { actif: boole
 export default function Inscription() {
   const auJour = useAuJour();
   const inscrire = useStore((s) => s.inscrire);
-  // Mode base : l'agent inscrit toujours dans sa propre structure (le backend l'impose aussi).
+  // L'agent inscrit toujours dans sa propre structure (le backend l'impose aussi).
   const session = useStore((s) => s.session);
-  const centreFixe = MODE_BASE && session?.role === "agent" ? session.lieu : null;
+  const centreFixe = session?.role === "agent" ? session.lieu : null;
   // Une éducatrice inscrit toujours dans sa propre garderie : l'agent de santé n'a pas à
   // choisir une garderie au moment de l'inscription (ce n'est pas son rôle).
-  const garderieFixe = MODE_BASE && session?.role === "educatrice" ? session.lieu : null;
+  const garderieFixe = session?.role === "educatrice" ? session.lieu : null;
   // L'éducatrice inscrit l'enfant dans sa garderie mais n'a pas la main sur le suivi médical :
   // acte de naissance et vaccins restent du ressort de l'agent de santé.
   const isEducatrice = session?.role === "educatrice";

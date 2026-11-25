@@ -6,8 +6,8 @@
 // - Écriture : toujours par le backend, via la route serveur /api/backend, qui vérifie la
 //   session avant de relayer (le jeton du backend ne quitte jamais le serveur Next).
 //
-// Sans NEXT_PUBLIC_SUPABASE_URL ni NEXT_PUBLIC_SUPABASE_ANON_KEY, l'application
-// reste en mode local (données fictives dans le navigateur).
+// L'application fonctionne toujours avec Supabase : sans NEXT_PUBLIC_SUPABASE_URL et
+// NEXT_PUBLIC_SUPABASE_ANON_KEY, elle affiche une erreur de configuration (pas de données fictives).
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { TOUTES_DOSES } from "./pev";
@@ -17,7 +17,8 @@ import { CENTRES } from "./voix";
 const URL_SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const CLE_SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-export const MODE_BASE = Boolean(URL_SUPABASE && CLE_SUPABASE);
+/** Faux si les variables Supabase manquent (.env.local absent) : l'application ne peut pas démarrer. */
+export const CONFIG_SUPABASE_OK = Boolean(URL_SUPABASE && CLE_SUPABASE);
 
 let client: SupabaseClient | null = null;
 function supabase() {

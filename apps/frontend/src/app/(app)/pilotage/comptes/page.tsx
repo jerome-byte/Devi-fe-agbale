@@ -20,7 +20,6 @@ import {
   type Compte,
   type RoleGere,
 } from "@/lib/administration";
-import { MODE_BASE } from "@/lib/base";
 import { dateCourte, heure } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
@@ -67,8 +66,8 @@ function MotDePasseUnique({ email, nom, motDePasse, fermer }: { email: string; n
 
 function PageComptes() {
   const parametres = useSearchParams();
-  const comptes = useChargement(chargerComptes, MODE_BASE);
-  const structures = useChargement(chargerStructures, MODE_BASE);
+  const comptes = useChargement(chargerComptes);
+  const structures = useChargement(chargerStructures);
   const liste = useMemo(() => comptes.donnees ?? [], [comptes.donnees]);
   const toutesStructures = useMemo(() => structures.donnees?.structures ?? [], [structures.donnees]);
   const [filtre, setFiltre] = useState<Filtre>("actifs");
@@ -133,17 +132,6 @@ function PageComptes() {
     } finally {
       setActionEnCours(false);
     }
-  }
-
-  if (!MODE_BASE) {
-    return (
-      <>
-        <EntetePage titre="Comptes" ariane={[{ libelle: "Administration" }, { libelle: "Comptes" }]} />
-        <Carte>
-          <Vide icone={Users} titre="Disponible avec la base de données" description="Les comptes sont créés dans Supabase. Cette page fonctionne sur la version en ligne." />
-        </Carte>
-      </>
-    );
   }
 
   return (

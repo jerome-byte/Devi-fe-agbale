@@ -10,7 +10,6 @@ export const SEUIL_RISQUE = 10;
  * Score de risque d'abandon d'un enfant, mêmes règles que la vue v_child_risk de Cherif :
  * 3 points par rendez-vous manqué, 2 sans acte de naissance, 2 si la courbe de poids
  * stagne ou chute, 1 par message non écouté (3 au plus) sur 60 jours.
- * (La distance au centre n'existe pas en mode local.)
  */
 export function scoreRisque(e: Enfant, messages: MessageEnvoye[], auJour: string) {
   const manques = calendrierEnfant(e, auJour).filter((r) => r.joursRetard > 0).length;

@@ -13,7 +13,6 @@ import {
   useChargement,
   type TypeStructure,
 } from "@/lib/administration";
-import { MODE_BASE } from "@/lib/base";
 import { cn } from "@/lib/utils";
 
 const TON_TYPE: Record<TypeStructure, Ton> = { hopital: "violet", centre: "brand", garderie: "warn" };
@@ -22,7 +21,7 @@ const ICONE_TYPE = { hopital: Hospital, centre: Building2, garderie: Store };
 type Filtre = "tout" | TypeStructure;
 
 export default function Structures() {
-  const { donnees, erreur, recharger } = useChargement(chargerStructures, MODE_BASE);
+  const { donnees, erreur, recharger } = useChargement(chargerStructures);
   const [filtre, setFiltre] = useState<Filtre>("tout");
 
   const structures = useMemo(() => donnees?.structures ?? [], [donnees]);
@@ -67,17 +66,6 @@ export default function Structures() {
     } finally {
       setEnvoi(false);
     }
-  }
-
-  if (!MODE_BASE) {
-    return (
-      <>
-        <EntetePage titre="Structures" ariane={[{ libelle: "Administration" }, { libelle: "Structures" }]} />
-        <Carte>
-          <Vide icone={Building2} titre="Disponible avec la base de données" description="Les structures et les comptes sont enregistrés dans Supabase. Cette page fonctionne sur la version en ligne." />
-        </Carte>
-      </>
-    );
   }
 
   return (

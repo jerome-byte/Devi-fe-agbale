@@ -6,7 +6,6 @@ import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
 import { useEnfantsDuPerimetre } from "@/components/shell/compteurs";
 import { Bouton, Carte, CarteEntete, EntetePage, Pastille } from "@/components/ui";
-import { MODE_BASE } from "@/lib/base";
 import { libelleAge } from "@/lib/dates";
 import { useAuJour, useStore } from "@/lib/store";
 import { cn, codeCarte } from "@/lib/utils";
@@ -60,8 +59,8 @@ export default function Scan() {
   const ouvrir = (brut: string) => {
     if (enCours.current) return; // la caméra lit le même QR plusieurs fois par seconde
     const code = extraireCode(brut);
-    // Toujours chercher dans le périmètre (pas dans tous les enfants chargés) : en mode base
-    // c'est déjà le même ensemble grâce à la RLS, mais en mode local rien d'autre ne l'impose.
+    // Toujours chercher dans le périmètre (pas dans tous les enfants chargés) : c'est déjà
+    // le même ensemble grâce à la RLS, mais on ne s'en remet pas qu'à elle.
     const e = trouverEnfant(perimetre, code);
     if (!e) {
       const ou = role === "educatrice" ? "votre garderie" : role === "agent" ? "votre centre" : "votre zone";
@@ -169,7 +168,7 @@ export default function Scan() {
                 ouvrir(code);
               }}
             >
-              <input value={code} onChange={(e) => setCode(e.target.value)} placeholder={MODE_BASE ? "Code sous le QR, ex. 0D49633F" : "DV-XXXXXX"} className="input font-mono tracking-wider" aria-label="Code de la carte" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+              <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Code sous le QR, ex. 0D49633F" className="input font-mono tracking-wider" aria-label="Code de la carte" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
               <Bouton type="submit" disabled={code.length < 4}>
                 Ouvrir
               </Bouton>

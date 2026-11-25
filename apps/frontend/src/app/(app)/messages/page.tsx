@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { LecteurAudio } from "@/components/lecteur-audio";
 import { Carte, EntetePage, Indicateur, Onglets, Pagination, Pastille, Recherche, Selecteur, Tableau, Vide, usePagination, type Ton } from "@/components/ui";
 import { dateCourte, heure } from "@/lib/dates";
-import { MODE_BASE } from "@/lib/base";
 import { useStore } from "@/lib/store";
 import { pourcent } from "@/lib/utils";
 import { audioPour, messageCatalogue, nomCentreEnfant, texteMessage } from "@/lib/voix";
@@ -53,11 +52,9 @@ export default function Messages() {
   const perimetre = useMemo(
     () =>
       messages.filter(
-        (m) =>
-          (anonyme || m.enfantId === null || duCentre(m.enfantId)) &&
-          // En mode base, une annonce devient un message par famille : la ligne de
-          // campagne ne sert qu'à l'écran « Annonces envoyées ».
-          !(MODE_BASE && m.enfantId === null),
+        // Une annonce devient un message par famille : la ligne de campagne (sans enfant)
+        // ne sert qu'à l'écran « Annonces envoyées ».
+        (m) => m.enfantId !== null && (anonyme || duCentre(m.enfantId)),
       ),
     [messages, anonyme, duCentre],
   );

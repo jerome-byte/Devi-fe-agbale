@@ -6,9 +6,12 @@ Application web (Next.js 16, installable en PWA) du prototype : espace agent de 
 
 ```bash
 cd apps/frontend
+cp .env.example .env.local   # puis renseigner les clés Supabase
 npm install
 npm run dev        # http://localhost:3000
 ```
+
+L'application fonctionne uniquement avec Supabase : sans `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY`, elle affiche un écran « Configuration manquante ».
 
 `npm run dev` et `npm run build` lancent d'abord `scripts/sync-voix.mjs`, qui copie depuis la racine du dépôt :
 
@@ -51,18 +54,13 @@ src/
     ├── regles.ts        alertes et score de priorité
     ├── voix.ts          choix de l'audio selon message, prénom et centre
     ├── indicateurs.ts   chiffres du tableau de bord
-    ├── seed.ts          environ 300 enfants fictifs, calculés à partir de la date du jour
-    └── store.ts         état de la démo (zustand, sauvegardé dans le navigateur)
+    ├── seed.ts          quartiers proposés à l'inscription
+    └── store.ts         état de l'application (zustand), relu depuis Supabase
 ```
 
-## Deux modes de données
+## Données
 
-| Mode | Quand | Données |
-|---|---|---|
-| **Local** | aucune variable Supabase | Enfants fictifs dans le navigateur (`localStorage`). « Réinitialiser la démo » recharge le jeu de données. |
-| **Base** | `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` définies (voir `.env.example`) | Les tables de Cherif dans Supabase, relues toutes les 15 secondes. |
-
-En mode base :
+Les données viennent des tables de Cherif dans Supabase, relues toutes les 15 secondes :
 
 - **lecture** directe dans Supabase avec la clé publique (`lib/base.ts`) ; seuls les enfants des deux centres qui ont des audios (Bè-Kpota, Sylvanus Olympio) sont affichés ;
 - **écriture** par le backend FastAPI, via la route serveur `app/api/backend/[...chemin]/route.ts` qui ajoute le jeton `BACKEND_TOKEN` : inscription, vaccins, pesées, acte de naissance, boutons de démo, réponse « 1 » / « 2 » du téléphone simulé ;
@@ -71,7 +69,7 @@ En mode base :
 
 À l'inscription d'un enfant de plus de 14 jours, l'agent coche les vaccins déjà faits d'après le carnet papier. Sans cela, l'enfant apparaîtrait en retard et recevrait des relances par erreur.
 
-Les calculs de référence (dates, z-scores, alertes) sont ceux de la base. `lib/oms.ts` et `lib/regles.ts` appliquent les mêmes règles (`donnees_sante/regles_croissance.md`) pour l'affichage et le mode local.
+Les calculs de référence (dates, z-scores, alertes) sont ceux de la base. `lib/oms.ts` et `lib/regles.ts` appliquent les mêmes règles (`donnees_sante/regles_croissance.md`) pour l'affichage.
 
 Déploiement : `apps/docs/`.
 

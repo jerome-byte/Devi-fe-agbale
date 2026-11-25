@@ -125,7 +125,7 @@ function ContenuMenu({ replie, onNaviguer, onBasculer }: { replie?: boolean; onN
   );
 }
 
-/** Erreur de la base ou du backend (mode base uniquement). */
+/** Erreur de la base ou du backend. */
 function BandeauErreur() {
   const erreur = useStore((s) => s.erreur);
   const effacer = useStore((s) => s.effacerErreur);
