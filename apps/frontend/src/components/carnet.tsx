@@ -235,13 +235,11 @@ function Apercu({ enfant, auJour, educ, scanne, versOnglet }: { enfant: Enfant; 
           <CarteEntete titre="Informations" icone={Info} />
           <dl className="divide-y divide-line px-4 py-1">
             <LigneInfo libelle="Mère">{enfant.mere.nom}</LigneInfo>
-            {!educ && (
-              <LigneInfo libelle="Téléphone">
-                <a href={`tel:${enfant.mere.telephone.replaceAll(" ", "")}`} className="text-brand-fg hover:underline">
-                  {enfant.mere.telephone}
-                </a>
-              </LigneInfo>
-            )}
+            <LigneInfo libelle="Téléphone">
+              <a href={`tel:${enfant.mere.telephone.replaceAll(" ", "")}`} className="text-brand-fg hover:underline">
+                {enfant.mere.telephone}
+              </a>
+            </LigneInfo>
             <LigneInfo libelle="Langue des messages">{LANGUE[enfant.langue]}</LigneInfo>
             <LigneInfo libelle="Centre de santé">{enfant.centreNom ?? CENTRES[enfant.centre]}</LigneInfo>
             <LigneInfo libelle="Quartier">{enfant.quartier}</LigneInfo>
