@@ -3,7 +3,6 @@
 import {
   Activity,
   Baby,
-  Bell,
   CalendarClock,
   Check,
   CheckCircle2,
@@ -85,7 +84,8 @@ export function Carnet({ id }: { id: string }) {
     );
   }
 
-  const alertes = alertesEnfant(enfant, auJour).filter((a) => !educ || ["acte", "pesee", "depistage", "croissance"].includes(a.type));
+  // L'acte de naissance reste du ressort de l'agent de santé : jamais affiché côté garderie.
+  const alertes = alertesEnfant(enfant, auJour).filter((a) => !educ || ["pesee", "depistage", "croissance"].includes(a.type));
 
   const onglets: { valeur: Onglet; libelle: string; icone: typeof LayoutGrid; compte?: number }[] = educ
     ? [
@@ -211,18 +211,6 @@ function Apercu({ enfant, auJour, educ, scanne, versOnglet }: { enfant: Enfant; 
               </p>
             </CarteCorps>
           </Carte>
-          {educ && (
-            <Carte>
-              <CarteEntete titre="Vaccins" icone={Syringe} />
-              <CarteCorps className="flex items-center gap-3 text-[0.9rem]">
-                {cv.aJour ? <CheckCircle2 size={20} className="text-ok" /> : <Bell size={20} className="text-warn" />}
-                <span>
-                  <span className="block font-medium">{cv.aJour ? "À jour" : "À vérifier au centre de santé"}</span>
-                  <span className="text-muted">Le détail est visible par l&apos;agent de santé.</span>
-                </span>
-              </CarteCorps>
-            </Carte>
-          )}
         </div>
 
         {!educ && prochains.length > 0 && (
@@ -258,16 +246,18 @@ function Apercu({ enfant, auJour, educ, scanne, versOnglet }: { enfant: Enfant; 
             <LigneInfo libelle="Centre de santé">{enfant.centreNom ?? CENTRES[enfant.centre]}</LigneInfo>
             <LigneInfo libelle="Quartier">{enfant.quartier}</LigneInfo>
             <LigneInfo libelle="Garderie">{enfant.garderie ?? "Aucune"}</LigneInfo>
-            <LigneInfo libelle="Acte de naissance">
-              <button
-                onClick={() => basculerActe(enfant.id, !enfant.acteNaissance)}
-                className={cn("inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[0.85rem] font-medium", enfant.acteNaissance ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn")}
-                title="Modifier"
-              >
-                {enfant.acteNaissance ? <FileCheck2 size={14} /> : <FileX2 size={14} />}
-                {enfant.acteNaissance ? "Oui" : "Pas encore"}
-              </button>
-            </LigneInfo>
+            {!educ && (
+              <LigneInfo libelle="Acte de naissance">
+                <button
+                  onClick={() => basculerActe(enfant.id, !enfant.acteNaissance)}
+                  className={cn("inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[0.85rem] font-medium", enfant.acteNaissance ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn")}
+                  title="Modifier"
+                >
+                  {enfant.acteNaissance ? <FileCheck2 size={14} /> : <FileX2 size={14} />}
+                  {enfant.acteNaissance ? "Oui" : "Pas encore"}
+                </button>
+              </LigneInfo>
+            )}
             <LigneInfo libelle="Inscrit le">{dateCourte(enfant.inscritLe)}</LigneInfo>
           </dl>
         </Carte>

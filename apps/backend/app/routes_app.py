@@ -33,7 +33,9 @@ class Inscription(BaseModel):
     prenom: str = Field(min_length=1)
     sexe: Literal["F", "M"]
     naissance: date
-    centre: str  # clé du catalogue audio : be_kpota | sylvanus_olympio
+    # Clé du catalogue audio : be_kpota | sylvanus_olympio. Facultatif : une éducatrice qui
+    # inscrit un enfant depuis sa garderie n'a pas à choisir de centre de santé.
+    centre: str | None = None
     tuteur_nom: str
     telephone: str
     langue: str = "ewe"
@@ -73,7 +75,9 @@ where s.id = a.schedule_id and a.child_id = %(enfant)s
 """
 
 
-async def _id_centre(conn, catalogue, cle: str) -> int:
+async def _id_centre(conn, catalogue, cle: str | None) -> int | None:
+    if not cle:
+        return None
     lignes = await (await conn.execute("select id, name from health_centers order by id")).fetchall()
     for ligne in lignes:
         if catalogue.centre_cle(ligne["name"]) == cle:
@@ -101,6 +105,8 @@ async def inscrire(
     s = request.app.state
     async with s.pool.connection() as conn, conn.transaction():
         # Un agent inscrit toujours dans son propre centre, y compris un centre créé par le pilotage.
+        # Une éducatrice qui n'envoie pas de centre (inscription depuis sa garderie) donne
+        # un enfant sans center_id : il sera rattaché plus tard, au premier passage au centre.
         centre_id = await _centre_de(conn, utilisateur) or await _id_centre(conn, s.catalogue, corps.centre)
         # Le déclencheur de la base crée le calendrier vaccinal de l'enfant.
         enfant = await (

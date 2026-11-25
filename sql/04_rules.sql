@@ -126,9 +126,11 @@ begin
   select count(*) into v_n from ins;
   rule := 'messages acte de naissance'; n := v_n; return next;
 
+  -- L'acte de naissance reste du ressort de l'agent de santé, pas de la garderie,
+  -- même pour un enfant inscrit via une garderie.
   with ins as (
     insert into alerts (child_id, type, target_role, center_id)
-    select c.id, 'birth_cert_missing', case when c.daycare_id is not null then 'educatrice' else 'agent' end, c.center_id
+    select c.id, 'birth_cert_missing', 'agent', c.center_id
     from children c
     where not c.has_birth_certificate
       and (p_child_id is null or c.id = p_child_id)
