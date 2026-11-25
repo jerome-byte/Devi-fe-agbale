@@ -28,10 +28,17 @@ export function CarteImprimable({ id }: { id: string }) {
       {mode === "recto-verso" && (
         <style>{`
           @media print {
-            /* Chaque face garde exactement son rendu et ses proportions normales
-               (comme à l'écran) ; on se contente de les empiler une par page. */
+            /* Chaque face garde exactement la même largeur qu'à l'écran (celle qu'elle a
+               dans la grille à deux colonnes), pour que le texte et le QR code gardent
+               la même taille et remplissent la carte de la même façon ; sans cette
+               largeur fixe, la face s'étire sur toute la largeur de la feuille et le
+               contenu paraît minuscule et perdu dedans. On se contente de les empiler,
+               une face par page. */
             .carte-grille { display: block !important; }
             .carte-face {
+              width: 372px !important;
+              max-width: 372px !important;
+              margin: 0 auto !important;
               -webkit-print-color-adjust: exact !important;
               print-color-adjust: exact !important;
             }
