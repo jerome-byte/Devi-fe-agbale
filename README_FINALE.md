@@ -40,7 +40,7 @@ git pull origin master
   - Reste : « Envoyer un vocal » (même chaîne audio que les vocaux du pilotage), et les signes d'urgence et le délai de Gerson.
 - [x] **Afficher le téléphone des parents à l'éducatrice**, et toujours jamais les vaccins ni l'acte de naissance, y compris dans la base.
   - Fait le 2 décembre : bouton « Appeler les parents » en haut de la fiche, numéro dans la liste des enfants.
-  - Fait le 2 décembre : la base ne laisse plus l'éducatrice lire les vaccins, les messages, les alertes qui ne lui sont pas destinées, ni l'acte de naissance (vue `v_actes_naissance`, réservée à l'agent). Règles dans `sql/10_garderie.sql` et `sql/06_securite_roles.sql`.
+  - Fait le 2 décembre : la base ne laisse plus l'éducatrice lire les vaccins, les messages, les alertes qui ne lui sont pas destinées, ni l'acte de naissance (vue `v_actes_naissance`, réservée à l'agent). Règles dans `sql/10_garderie.sql` (vaccins, messages, alertes), `sql/11_acte_naissance.sql` (acte, à exécuter après le déploiement) et `sql/06_securite_roles.sql`.
 - [x] **Présences dans la base.** Fait le 2 décembre : table `attendances`, enregistrée par le backend ; l'arrivée reste après une déconnexion et se voit sur tous les appareils.
 - [x] **Dépistage partagé avec les parents.** Fait le 2 décembre : table `screenings` ; « À orienter » envoie le vocal d'orientation aux parents dans la même opération.
 - [ ] **Maquette du questionnaire de dépistage.** Aujourd'hui l'éducatrice n'a que deux boutons, sans aucune question. Les questions par âge viennent de Gerson.

@@ -55,9 +55,16 @@ par le backend :
   L'agent ne voit que les signalements transmis à son centre.
 
 Il cache aussi à l'éducatrice, dans la base et plus seulement à l'écran, les vaccins,
-les messages, les alertes qui ne lui sont pas destinées et l'acte de naissance. L'agent
-lit l'acte de naissance par la vue `v_actes_naissance`. `06_securite_roles.sql` contient
-les mêmes règles : le rejouer ne rouvre rien.
+les messages et les alertes qui ne lui sont pas destinées. Il peut être exécuté avant
+le déploiement de l'application.
+
+`11_acte_naissance.sql` cache aussi l'acte de naissance à l'éducatrice : la colonne
+n'est plus lisible dans `children`, et l'agent la lit par la vue `v_actes_naissance`.
+À exécuter **après** le déploiement de la version du 2 décembre (une version plus
+ancienne lit la colonne directement et ne chargerait plus les enfants).
+
+`06_securite_roles.sql` contient les mêmes règles : le rejouer ne rouvre rien, mais
+seulement avec la version du 2 décembre de l'application.
 
 Le script rattache aussi à leur garderie les enfants inscrits par une éducatrice avant
 le 2 décembre (le backend ne remplissait pas `daycare_id`). À exécuter une fois dans le

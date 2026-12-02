@@ -1,13 +1,17 @@
 -- =====================================================================
 -- 10_garderie.sql : présences, dépistages et signalements de la garderie
 -- À exécuter après 06_securite_roles.sql et 07_comptes_structures.sql. Rejouable.
+-- Peut être exécuté avant le déploiement de la nouvelle version de l'application.
 --
 -- - attendances : l'arrivée d'un enfant à la garderie (une ligne par enfant et par jour) ;
 -- - screenings : le résultat d'un dépistage aux âges clés ;
 -- - daycare_incidents : un problème signalé par l'éducatrice, et la chaîne qui suit
 --   (secours si la vie de l'enfant est en danger, parents d'abord, puis agent de santé) ;
 -- - l'éducatrice ne lit plus dans la base ni les vaccins, ni les messages, ni les alertes
---   qui ne lui sont pas destinées, ni l'acte de naissance (avant, seul l'écran les cachait).
+--   qui ne lui sont pas destinées (avant, seul l'écran les cachait).
+--
+-- Sans danger pour la version en ligne de l'application : peut être exécuté avant le
+-- déploiement. L'acte de naissance est dans 11_acte_naissance.sql, à exécuter APRÈS.
 --
 -- Comme pour les autres tables, personne n'écrit directement : les écritures passent
 -- par le backend (apps/backend/app/routes_app.py).
@@ -133,25 +137,9 @@ create policy lecture_par_role on public.alerts for select to authenticated
     and exists (select 1 from public.children c where c.id = alerts.child_id)
   );
 
--- ---------- 6. Acte de naissance caché à l'éducatrice ------------------
--- Une règle de ligne (RLS) ne peut pas cacher une seule colonne. On retire donc la colonne
--- aux utilisateurs connectés, et l'agent la lit par une vue filtrée sur son centre.
-revoke select on public.children from authenticated;
-grant select (id, qr_token, first_name, birth_date, sex, center_id, daycare_id, zone_id,
-              distance_km, is_demo, created_by, created_at)
-  on public.children to authenticated;
-
-create or replace view public.v_actes_naissance with (security_barrier = true) as
-select c.id as child_id, c.has_birth_certificate, c.birth_cert_resolved_at
-  from public.children c
- where public.mon_role() = 'admin'
-    or (public.mon_role() = 'agent' and c.center_id = public.mon_centre());
-revoke all on public.v_actes_naissance from anon;
-grant select on public.v_actes_naissance to authenticated;
-
 -- Supabase : l'API relit le schéma pour voir les nouvelles tables tout de suite.
 notify pgrst, 'reload schema';
 
--- ---------- 7. Vérification -------------------------------------------
+-- ---------- 6. Vérification -------------------------------------------
 -- select count(*) from public.children where created_by is not null and daycare_id is null;
 -- select * from public.daycare_incidents order by created_at desc limit 5;

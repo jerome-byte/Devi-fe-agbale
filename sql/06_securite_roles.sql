@@ -74,7 +74,8 @@ revoke select on public.profiles, public.children, public.guardians, public.appo
 grant select on public.profiles, public.guardians, public.appointments,
                 public.weigh_ins, public.messages, public.alerts to authenticated;
 -- Enfants : toutes les colonnes sauf l'acte de naissance, que l'agent lit par la vue
--- v_actes_naissance (sql/10_garderie.sql). Une règle de ligne ne peut pas cacher une colonne.
+-- v_actes_naissance (sql/11_acte_naissance.sql). Une règle de ligne ne peut pas cacher une colonne.
+-- Comme 11 : à rejouer seulement avec la version de l'application du 2 décembre ou plus récente.
 revoke select on public.children from authenticated;
 grant select (id, qr_token, first_name, birth_date, sex, center_id, daycare_id, zone_id,
               distance_km, is_demo, created_by, created_at)
