@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, CircleAlert, PanelLeftClose, PanelLeftOpen, Plus, ScanLine, X } from "lucide-react";
+import { CalendarClock, CircleAlert, CloudOff, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, ScanLine, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -141,6 +141,71 @@ function BandeauErreur() {
   );
 }
 
+/**
+ * Hors connexion : l'écran garde les données du dernier chargement, et les actions de la
+ * garderie (arrivées, mesures, dépistages) attendent le retour du réseau.
+ */
+function BandeauHorsLigne() {
+  const horsLigne = useStore((s) => s.horsLigne);
+  const enAttente = useStore((s) => s.enAttente);
+  const synchroniser = useStore((s) => s.synchroniser);
+  const rafraichir = useStore((s) => s.rafraichir);
+  const [essai, setEssai] = useState(false);
+
+  // Retour du réseau, et nouvel essai toutes les 30 s tant qu'il reste des actions :
+  // le téléphone peut se croire connecté (Wi-Fi sans Internet) sans l'être.
+  useEffect(() => {
+    const reprendre = () => void synchroniser().then(() => rafraichir());
+    const couper = () => useStore.setState({ horsLigne: true });
+    window.addEventListener("online", reprendre);
+    window.addEventListener("offline", couper);
+    const minuteur = window.setInterval(() => {
+      if (useStore.getState().enAttente.length || useStore.getState().horsLigne) reprendre();
+    }, 30_000);
+    return () => {
+      window.removeEventListener("online", reprendre);
+      window.removeEventListener("offline", couper);
+      window.clearInterval(minuteur);
+    };
+  }, [synchroniser, rafraichir]);
+
+  if (!horsLigne && !enAttente.length) return null;
+  const n = enAttente.length;
+  return (
+    <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-[0.9rem] text-warn">
+      <CloudOff size={17} className="shrink-0" />
+      <p className="min-w-0 flex-1">
+        {horsLigne ? "Pas de réseau : vous voyez les données du dernier chargement." : "Envoi des actions en attente..."}
+        {n > 0 && (
+          <>
+            {" "}
+            <strong>
+              {n} action{n > 1 ? "s" : ""} en attente
+            </strong>{" "}
+            ({enAttente
+              .slice(0, 2)
+              .map((a) => a.libelle.charAt(0).toLowerCase() + a.libelle.slice(1))
+              .join(", ")}
+            {n > 2 ? "..." : ""}), envoyée{n > 1 ? "s" : ""} dès le retour du réseau. Ne vous déconnectez pas avant.
+          </>
+        )}
+      </p>
+      <button
+        onClick={async () => {
+          setEssai(true);
+          await synchroniser();
+          await rafraichir();
+          setEssai(false);
+        }}
+        disabled={essai}
+        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-warn/40 px-2.5 font-medium hover:bg-warn/10 disabled:opacity-60"
+      >
+        <RefreshCw size={14} className={essai ? "animate-spin" : undefined} /> Réessayer
+      </button>
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const hydrate = useStore((s) => s.hydrate);
   const session = useStore((s) => s.session);
@@ -250,6 +315,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <BandeauSimulation />
         {/* pb-24 sur mobile : le bouton de scan flottant ne recouvre plus la pagination ni la dernière ligne. */}
         <main id="contenu" className="w-full min-w-0 flex-1 px-4 pb-24 pt-4 sm:px-5 lg:px-6 lg:pb-4">
+          <BandeauHorsLigne />
           <BandeauErreur />
           <div key={pathname} className="animate-fade-in">
             {children}

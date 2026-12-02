@@ -80,6 +80,9 @@ create table if not exists public.daycare_incidents (
   created_by           uuid references public.profiles(id) on delete set null
 );
 create index if not exists idx_incidents_daycare on public.daycare_incidents (daycare_id, created_at desc);
+-- Cas grave (urgence vitale) : alerte à l'UNICEF, espace de pilotage (voir 13_alertes_unicef.sql).
+alter table public.daycare_incidents add column if not exists unicef_alerted_at timestamptz;
+alter table public.daycare_incidents add column if not exists unicef_seen_at timestamptz;
 create index if not exists idx_incidents_center on public.daycare_incidents (center_id, created_at desc)
   where agent_alerted_at is not null;
 
@@ -100,14 +103,15 @@ drop policy if exists lecture_par_role on public.screenings;
 create policy lecture_par_role on public.screenings for select to authenticated
   using (exists (select 1 from public.children c where c.id = screenings.child_id));
 
--- Signalements : l'éducatrice voit ceux de sa garderie ; l'agent ne voit que ceux
--- qui ont été transmis à son centre ; le pilotage n'en voit aucun.
+-- Signalements : l'éducatrice voit ceux de sa garderie ; le pilotage (UNICEF) seulement les
+-- urgences vitales ; l'agent de santé aucun (décision du 2 décembre : les parents d'abord,
+-- jamais l'agent).
 drop policy if exists lecture_par_role on public.daycare_incidents;
 create policy lecture_par_role on public.daycare_incidents for select to authenticated
   using (
     public.mon_role() = 'admin'
     or (public.mon_role() = 'educatrice' and daycare_id = public.ma_garderie())
-    or (public.mon_role() = 'agent' and center_id = public.mon_centre() and agent_alerted_at is not null)
+    or (public.mon_role() = 'pilotage' and unicef_alerted_at is not null)
   );
 
 -- ---------- 5. Vaccins, messages et alertes cachés à l'éducatrice -------

@@ -37,6 +37,8 @@ import { CourbeCroissance, LegendeCroissance } from "./courbe-croissance";
 import { PastilleAlerte } from "./enfant-ui";
 import { LecteurAudio } from "./lecteur-audio";
 import { TelephoneWhatsApp } from "./telephone-whatsapp";
+import { BoutonProtection } from "./protection";
+import { FenetreQuestionnaire, PastilleDepistage } from "./questionnaire";
 import { BoutonSignaler } from "./signalement";
 import {
   Anneau,
@@ -132,6 +134,7 @@ export function Carnet({ id }: { id: string }) {
               </a>
             )}
             {educ && <BoutonSignaler enfant={enfant} />}
+            <BoutonProtection enfant={enfant} />
           </>
         }
       >
@@ -581,8 +584,8 @@ function Journal({ enfant }: { enfant: Enfant }) {
 /* ------------------------------------------------------------- développement */
 
 function Developpement({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
-  const depister = useStore((s) => s.depister);
   const m = ageMois(enfant.naissance, auJour);
+  const [age, setAge] = useState<number | null>(null);
   return (
     <Carte>
       <CarteEntete titre="Dépistage aux âges clés" description="Motricité, langage, audition, vision : quelques questions simples à la famille" icone={Baby} />
@@ -598,14 +601,14 @@ function Developpement({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
           {AGES_DEPISTAGE.map((a) => {
             const r = enfant.depistages[String(a)];
             const du = m >= a && !r;
+            // « À surveiller » : on repose les questions plus tard.
+            const refaire = r === "a_surveiller";
             return (
               <tr key={a}>
                 <td className="font-medium">{a} mois</td>
                 <td>
-                  {r === "ok" ? (
-                    <Pastille ton="ok" point>Rien à signaler</Pastille>
-                  ) : r === "a_orienter" ? (
-                    <Pastille ton="danger" point>Orienté vers un spécialiste</Pastille>
+                  {r ? (
+                    <PastilleDepistage r={r} />
                   ) : du ? (
                     <Pastille ton="info" point>À faire maintenant</Pastille>
                   ) : (
@@ -613,15 +616,10 @@ function Developpement({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
                   )}
                 </td>
                 <td className="text-right">
-                  {du && (
-                    <span className="inline-flex gap-1.5">
-                      <Bouton taille="sm" onClick={() => depister(enfant.id, a, "ok")}>
-                        Tout va bien
-                      </Bouton>
-                      <Bouton taille="sm" variante="secondaire" onClick={() => depister(enfant.id, a, "a_orienter")}>
-                        À orienter
-                      </Bouton>
-                    </span>
+                  {(du || refaire) && (
+                    <Bouton taille="sm" variante={du ? "primaire" : "secondaire"} onClick={() => setAge(a)}>
+                      {du ? "Questionnaire" : "Refaire"}
+                    </Bouton>
                   )}
                 </td>
               </tr>
@@ -629,6 +627,7 @@ function Developpement({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
           })}
         </tbody>
       </Tableau>
+      {age !== null && <FenetreQuestionnaire enfant={enfant} age={age} onFermer={() => setAge(null)} />}
     </Carte>
   );
 }

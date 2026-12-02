@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
+from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .envoi import envoyer_lot
@@ -67,8 +68,18 @@ class Presence(BaseModel):
 
 class Depistage(BaseModel):
     age_mois: int = Field(ge=0, le=72)
-    resultat: Literal["ok", "a_orienter"]
+    resultat: Literal["ok", "a_surveiller", "a_orienter"]
     date: date
+    # Réponses au questionnaire : { id de la question : oui / non }. Absent si saisi sans questionnaire.
+    reponses: dict[str, bool] | None = Field(default=None, max_length=40)
+
+
+class SignalementProtection(BaseModel):
+    """Enfant en danger : signalement confidentiel (dossier, partie 2.10)."""
+
+    categorie: Literal["violence_physique", "negligence", "violence_sexuelle", "exploitation", "autre"]
+    note: str | None = Field(default=None, max_length=1000)
+    appel_1011: bool = False
 
 
 TypeProbleme = Literal["fievre", "chute", "digestif", "alimentation", "respiration", "comportement", "autre"]
@@ -82,12 +93,16 @@ class NouveauSignalement(BaseModel):
 
 
 class SuiteSignalement(BaseModel):
-    """Une étape de la chaîne : secours, parents prévenus, réponse des parents, agent alerté, clôture."""
+    """Une étape de la chaîne : secours (cas grave), parents prévenus, réponse des parents, clôture.
 
-    action: Literal["secours", "parents", "reponse", "alerter_agent", "clore"]
+    L'éducatrice prévient les parents, jamais l'agent de santé ; un cas grave alerte l'UNICEF.
+    """
+
+    # grave : le problème est devenu une urgence vitale (UNICEF alerté, secours à appeler) ;
+    # secours : les secours ont été appelés.
+    action: Literal["grave", "secours", "parents", "reponse", "clore"]
     canal: Literal["appel", "vocal"] | None = None
     reponse: Literal["viennent", "evacuation", "pas_de_reponse"] | None = None
-    motif: Literal["pas_de_reponse", "evacuation", "persiste", "urgence"] | None = None
 
 
 class Annonce(BaseModel):
@@ -167,6 +182,28 @@ async def _enfant_accessible(conn, utilisateur: UUID | None, enfant_id: UUID, ro
     if p["role"] == "agent" and (p["center_id"] is None or enfant["center_id"] != p["center_id"]):
         raise HTTPException(403, "cet enfant n'est pas suivi dans votre centre")
     return enfant
+
+
+async def _role(conn, utilisateur: UUID | None) -> str | None:
+    if utilisateur is None:
+        return None
+    p = await (
+        await conn.execute("select role from profiles where id = %s and coalesce(active, true)", (utilisateur,))
+    ).fetchone()
+    return p["role"] if p else None
+
+
+# Cas grave (urgence vitale) : alerte à l'UNICEF (pilotage), avec le prénom et le numéro des
+# parents copiés pour pouvoir agir. L'UNICEF ne lit pas le dossier de l'enfant.
+SQL_ALERTE_UNICEF = """
+update daycare_incidents i
+   set life_threatening = true,
+       unicef_alerted_at = coalesce(i.unicef_alerted_at, now()),
+       child_first_name = c.first_name,
+       parent_phone = (select g.phone from guardians g where g.child_id = c.id order by g.is_primary desc limit 1)
+  from children c
+ where c.id = i.child_id and i.id = %s
+"""
 
 
 SQL_ORIENTATION = """
@@ -344,12 +381,20 @@ async def depistage(
     async with s.pool.connection() as conn, conn.transaction():
         enfant = await _enfant_accessible(conn, utilisateur, enfant_id, ("educatrice", "agent"))
         await conn.execute(
-            """insert into screenings (child_id, age_months, result, screened_at, daycare_id, recorded_by)
-               values (%s, %s, %s, %s, %s, (select id from profiles where id = %s))
+            """insert into screenings (child_id, age_months, result, screened_at, daycare_id, recorded_by, answers)
+               values (%s, %s, %s, %s, %s, (select id from profiles where id = %s), %s)
                on conflict (child_id, age_months) do update
                  set result = excluded.result, screened_at = excluded.screened_at,
-                     recorded_by = excluded.recorded_by""",
-            (enfant_id, corps.age_mois, corps.resultat, corps.date, enfant["daycare_id"], utilisateur),
+                     recorded_by = excluded.recorded_by, answers = excluded.answers""",
+            (
+                enfant_id,
+                corps.age_mois,
+                corps.resultat,
+                corps.date,
+                enfant["daycare_id"],
+                utilisateur,
+                Jsonb(corps.reponses) if corps.reponses is not None else None,
+            ),
         )
         message = None
         if corps.resultat == "a_orienter":
@@ -362,6 +407,48 @@ async def depistage(
     return {"ok": True, "message": str(message["id"]) if message else None}
 
 
+@router.post("/enfants/{enfant_id}/protection", status_code=201)
+async def proteger(
+    request: Request,
+    enfant_id: UUID,
+    corps: SignalementProtection,
+    utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
+):
+    """Signalement confidentiel d'un enfant en danger, transmis à l'UNICEF (pilotage).
+
+    Ni la famille, ni l'auteur, ni les autres utilisateurs ne peuvent le relire ; la
+    réponse ne renvoie rien d'autre qu'un accusé de réception.
+    """
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        enfant = await _enfant_accessible(conn, utilisateur, enfant_id, ("educatrice", "agent"))
+        role = await _role(conn, utilisateur)
+        # Prénom, numéro des parents et garderie copiés : l'UNICEF (pilotage) doit pouvoir agir
+        # sans lire le dossier de l'enfant.
+        await conn.execute(
+            """insert into child_protection_reports (child_id, daycare_id, center_id, category, note, called_1011,
+                                                     reporter_role, created_by,
+                                                     child_first_name, parent_phone, daycare_name)
+               values (%s, %s, %s, %s, %s, %s, %s, (select id from profiles where id = %s),
+                       (select first_name from children where id = %s),
+                       (select g.phone from guardians g where g.child_id = %s order by g.is_primary desc limit 1),
+                       (select name from daycares where id = %s))""",
+            (
+                enfant_id,
+                enfant["daycare_id"],
+                enfant["center_id"] or enfant["centre_garderie"],
+                corps.categorie,
+                (corps.note or "").strip() or None,
+                corps.appel_1011,
+                role,
+                utilisateur,
+                enfant_id,
+                enfant_id,
+                enfant["daycare_id"],
+            ),
+        )
+    return {"ok": True}
+
+
 @router.post("/enfants/{enfant_id}/signalements", status_code=201)
 async def signaler(
     request: Request,
@@ -369,7 +456,8 @@ async def signaler(
     corps: NouveauSignalement,
     utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
 ):
-    """Problème signalé par l'éducatrice. La suite (parents, agent) passe par PATCH /signalements/{id}."""
+    """Problème signalé par l'éducatrice. Urgence vitale : l'UNICEF est alerté tout de suite.
+    La suite (secours, parents, clôture) passe par PATCH /signalements/{id}."""
     async with request.app.state.pool.connection() as conn, conn.transaction():
         enfant = await _enfant_accessible(conn, utilisateur, enfant_id, ("educatrice",))
         ligne = await (
@@ -391,6 +479,8 @@ async def signaler(
                 ),
             )
         ).fetchone()
+        if corps.danger_vital:
+            await conn.execute(SQL_ALERTE_UNICEF, (ligne["id"],))
     return {"id": str(ligne["id"])}
 
 
@@ -401,11 +491,11 @@ async def suite_signalement(
     corps: SuiteSignalement,
     utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
 ):
-    """Étape suivante d'un signalement : l'éducatrice fait avancer la chaîne ; l'agent alerté peut le clore."""
+    """Étape suivante d'un signalement, par l'éducatrice de la garderie de l'enfant."""
     async with request.app.state.pool.connection() as conn, conn.transaction():
         sig = await (
             await conn.execute(
-                "select id, child_id, center_id, agent_alerted_at, closed_at from daycare_incidents where id = %s for update",
+                "select id, child_id, closed_at from daycare_incidents where id = %s for update",
                 (signalement_id,),
             )
         ).fetchone()
@@ -413,30 +503,18 @@ async def suite_signalement(
             raise HTTPException(404, "signalement introuvable")
         if sig["closed_at"] is not None:
             raise HTTPException(409, "ce signalement est déjà clos")
-        if utilisateur is not None:
-            p = await (
-                await conn.execute(
-                    "select role, center_id from profiles where id = %s and coalesce(active, true)", (utilisateur,)
-                )
-            ).fetchone()
-            agent_du_centre = (
-                p is not None
-                and p["role"] == "agent"
-                and sig["agent_alerted_at"] is not None
-                and p["center_id"] == sig["center_id"]
-            )
-            if agent_du_centre:
-                if corps.action != "clore":
-                    raise HTTPException(403, "l'agent peut seulement clore un signalement")
-            else:
-                await _enfant_accessible(conn, utilisateur, sig["child_id"], ("educatrice",))
+        await _enfant_accessible(conn, utilisateur, sig["child_id"], ("educatrice",))
 
-        if corps.action == "secours":
+        if corps.action == "grave":
+            # Le problème est devenu grave : l'UNICEF est alerté ; l'écran propose d'appeler les secours.
+            await conn.execute(SQL_ALERTE_UNICEF, (signalement_id,))
+        elif corps.action == "secours":
+            # Secours appelés (un cas grave est toujours alerté à l'UNICEF).
             await conn.execute(
-                """update daycare_incidents set life_threatening = true,
-                          emergency_called_at = coalesce(emergency_called_at, now()) where id = %s""",
+                "update daycare_incidents set emergency_called_at = coalesce(emergency_called_at, now()) where id = %s",
                 (signalement_id,),
             )
+            await conn.execute(SQL_ALERTE_UNICEF, (signalement_id,))
         elif corps.action == "parents":
             if corps.canal is None:
                 raise HTTPException(422, "préciser le canal : appel ou vocal")
@@ -453,26 +531,51 @@ async def suite_signalement(
                    where id = %s""",
                 (corps.reponse, signalement_id),
             )
-        elif corps.action == "alerter_agent":
-            if corps.motif is None:
-                raise HTTPException(422, "préciser pourquoi l'agent est alerté")
-            if sig["center_id"] is None:
-                raise HTTPException(422, "ni l'enfant ni la garderie ne sont rattachés à un centre de santé")
-            # Prénom et numéro des parents copiés : l'agent doit pouvoir rappeler la famille
-            # même si l'enfant n'est pas encore suivi dans son centre.
-            await conn.execute(
-                """update daycare_incidents i
-                      set agent_alerted_at = coalesce(i.agent_alerted_at, now()),
-                          agent_alert_reason = %s,
-                          child_first_name = c.first_name,
-                          parent_phone = (select g.phone from guardians g
-                                           where g.child_id = c.id order by g.is_primary desc limit 1)
-                     from children c
-                    where c.id = i.child_id and i.id = %s""",
-                (corps.motif, signalement_id),
-            )
         else:
             await conn.execute("update daycare_incidents set closed_at = now() where id = %s", (signalement_id,))
+    return {"ok": True}
+
+
+@router.post("/signalements/{signalement_id}/vu")
+async def signalement_vu(
+    request: Request,
+    signalement_id: UUID,
+    utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
+):
+    """L'UNICEF (pilotage) a pris en charge une urgence vitale signalée par une garderie."""
+    async with request.app.state.pool.connection() as conn:
+        if utilisateur is not None and await _role(conn, utilisateur) not in ("pilotage", "admin"):
+            raise HTTPException(403, "réservé au pilotage")
+        ligne = await (
+            await conn.execute(
+                """update daycare_incidents set unicef_seen_at = coalesce(unicef_seen_at, now())
+                   where id = %s and unicef_alerted_at is not null returning id""",
+                (signalement_id,),
+            )
+        ).fetchone()
+    if ligne is None:
+        raise HTTPException(404, "alerte introuvable")
+    return {"ok": True}
+
+
+@router.post("/protection/{signalement_id}/vu")
+async def protection_vu(
+    request: Request,
+    signalement_id: UUID,
+    utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
+):
+    """L'UNICEF (pilotage) a pris en charge un signalement d'enfant en danger."""
+    async with request.app.state.pool.connection() as conn:
+        if utilisateur is not None and await _role(conn, utilisateur) not in ("pilotage", "admin"):
+            raise HTTPException(403, "réservé au pilotage")
+        ligne = await (
+            await conn.execute(
+                "update child_protection_reports set seen_at = coalesce(seen_at, now()) where id = %s returning id",
+                (signalement_id,),
+            )
+        ).fetchone()
+    if ligne is None:
+        raise HTTPException(404, "signalement introuvable")
     return {"ok": True}
 
 

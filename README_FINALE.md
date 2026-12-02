@@ -19,9 +19,10 @@ git pull origin master
 ## 2. Décisions déjà prises
 
 - **Langue** : on reste sur l'éwé seul pour le moment. Pas de mina ni de kabiyè pour la finale.
-- **Garderie : les parents d'abord.** En cas de problème, l'éducatrice appelle d'abord les parents, ou leur envoie un vocal qu'elle enregistre. L'agent de santé n'est alerté que si les parents ne répondent pas, s'ils sont d'accord pour l'évacuation de l'enfant vers le centre de santé, ou si le problème continue.
+- **Garderie : l'éducatrice prévient les parents, jamais l'agent de santé.** En cas de problème, elle appelle les parents, ou leur envoie un vocal qu'elle enregistre.
+- **Cas graves (urgence vitale, enfant en danger) : les secours et l'UNICEF.** L'éducatrice appelle les secours (118 sapeurs-pompiers, 8200 numéro vert) et l'UNICEF (espace de pilotage) est alerté avec le prénom de l'enfant et le numéro des parents. C'est la seule exception à la règle « le pilotage ne voit aucun nom ».
 - **Urgence médicale** : si la vie de l'enfant est en danger (il ne respire plus, fait des convulsions ou perd connaissance), l'éducatrice appelle d'abord les secours, puis les parents. Dans tous les autres cas, les parents d'abord.
-- **Suspicion de maltraitance** : elle passe par les parents ; si c'est grave, elle va directement au signalement confidentiel aux services de protection de l'enfance.
+- **Suspicion de maltraitance** : elle passe par les parents ; si c'est grave, bouton « Enfant en danger » : signalement confidentiel transmis à l'UNICEF.
 - **L'éducatrice voit le téléphone des parents**, pour pouvoir les appeler. Elle ne voit jamais les vaccins ni l'acte de naissance.
 - **Dépistage « à orienter »** : le résultat est enregistré dans la base et une alerte part vers les parents.
 
@@ -30,22 +31,22 @@ git pull origin master
 1. **Cherif** : corriger la faille des cinq fonctions SQL (voir sa partie). Le jury utilise les comptes de démo.
 2. **Blaise** : vérifier comment part l'envoi WhatsApp et demander tout de suite l'approbation du modèle de message à Meta. Le délai ne dépend pas de nous.
 3. **Blaise** : brancher le vrai numéro WhatsApp de Meta.
-4. **Gerson** : donner les signes d'urgence et le délai avant d'alerter l'agent, pour que Jérôme puisse construire l'écran « Signaler un problème ».
+4. **Gerson** : valider les signes d'urgence vitale, et donner des exemples concrets de ce qui est « grave » pour une suspicion de maltraitance.
 
 ## 4. Jérôme : garderie, voix et langues
 
 ### Garderie
-- [ ] **Prévenir d'abord les parents.** Bouton « Signaler un problème » sur la fiche de l'enfant ; boutons « Appeler les parents » et « Envoyer un vocal » ; suivi de la chaîne à l'écran (parents prévenus, réponse reçue, agent alerté) ; cas d'urgence (secours d'abord). Les signes d'urgence et le délai viennent de Gerson.
-  - Fait le 2 décembre : le bouton, l'urgence vitale (appel du 118, sapeurs-pompiers, ou du 8200, numéro vert : numéros confirmés le 2 décembre), l'appel des parents, leur réponse, l'alerte à l'agent du centre (carte « Signalements des garderies » sur son tableau de bord) et la clôture. Table `daycare_incidents` (`sql/10_garderie.sql`).
-  - Reste : « Envoyer un vocal » (même chaîne audio que les vocaux du pilotage), et les signes d'urgence et le délai de Gerson.
+- [ ] **Prévenir les parents.** Bouton « Signaler un problème » sur la fiche de l'enfant ; boutons « Appeler les parents » et « Envoyer un vocal » ; suivi à l'écran (parents prévenus, réponse reçue) ; cas grave (secours et UNICEF).
+  - Fait le 2 décembre : le bouton, l'appel des parents, leur réponse, la clôture ; l'urgence vitale (appel du 118 ou du 8200) et le bouton « C'est devenu grave », qui alertent l'UNICEF (carte « Alertes graves » sur le tableau de bord du pilotage). Aucune alerte à l'agent de santé. `sql/10_garderie.sql` et `sql/13_alertes_unicef.sql`.
+  - Reste : « Envoyer un vocal » (même chaîne audio que les vocaux du pilotage), et les signes d'urgence validés par Gerson.
 - [x] **Afficher le téléphone des parents à l'éducatrice**, et toujours jamais les vaccins ni l'acte de naissance, y compris dans la base.
   - Fait le 2 décembre : bouton « Appeler les parents » en haut de la fiche, numéro dans la liste des enfants.
   - Fait le 2 décembre : la base ne laisse plus l'éducatrice lire les vaccins, les messages, les alertes qui ne lui sont pas destinées, ni l'acte de naissance (vue `v_actes_naissance`, réservée à l'agent). Règles dans `sql/10_garderie.sql` (vaccins, messages, alertes), `sql/11_acte_naissance.sql` (acte, à exécuter après le déploiement) et `sql/06_securite_roles.sql`.
 - [x] **Présences dans la base.** Fait le 2 décembre : table `attendances`, enregistrée par le backend ; l'arrivée reste après une déconnexion et se voit sur tous les appareils.
 - [x] **Dépistage partagé avec les parents.** Fait le 2 décembre : table `screenings` ; « À orienter » envoie le vocal d'orientation aux parents dans la même opération.
-- [ ] **Maquette du questionnaire de dépistage.** Aujourd'hui l'éducatrice n'a que deux boutons, sans aucune question. Les questions par âge viennent de Gerson.
-- [ ] **Signalement d'un enfant en danger** (dossier). Un geste depuis l'application, transmis de façon confidentielle aux services de protection, invisible pour la famille et les autres utilisateurs. Le circuit (qui reçoit le signalement) vient de Gerson.
-- [ ] **Application hors connexion**, en commençant par les écrans de la garderie : les garderies sont dans des marchés, où le réseau est faible.
+- [x] **Maquette du questionnaire de dépistage.** Fait le 2 décembre : 6 questions par âge clé (9, 18, 24, 36 et 48 mois) et une question sur la perte d'acquis, réponses Oui / Non, résultat suggéré (rien à signaler, à surveiller, à orienter) que l'éducatrice peut changer. Les réponses sont gardées (`sql/12_garderie_protection.sql`). Questions et règle rédigées par l'équipe dans `apps/frontend/src/lib/depistage.ts` : Gerson doit les relire et les remplacer au besoin.
+- [x] **Signalement d'un enfant en danger** (dossier). Fait le 2 décembre : bouton « Enfant en danger » sur la fiche (éducatrice et agent), appel d'Allô 1011, catégorie et faits. Transmis à l'UNICEF (carte « Alertes graves » du pilotage, avec prénom, numéro des parents et garderie) ; ni la famille, ni l'auteur, ni les autres utilisateurs ne peuvent le relire. `sql/12_garderie_protection.sql` et `sql/13_alertes_unicef.sql`.
+- [x] **Application hors connexion**, en commençant par les écrans de la garderie. Fait le 2 décembre : une page déjà ouverte avec le réseau se rouvre sans réseau ; les arrivées, mesures et dépistages attendent le retour du réseau puis partent seuls ; un bandeau indique les actions en attente. Un signalement de problème demande le réseau : sans réseau, l'écran donne les numéros des secours et des parents.
 - [ ] **Essai sur un vrai téléphone Android** : carte imprimée scannée à l'arrivée en garderie. Blaise aide pour l'installation.
 
 ### Voix et langues (NLP)
@@ -100,9 +101,9 @@ git pull origin master
 
 Rien à coder : Gerson fournit les contenus et valide. Envoyez vos textes à Jérôme (voix) ou à la personne indiquée.
 
-- [ ] **Urgences à la garderie** : la liste des signes qui imposent d'appeler les secours d'abord, et le délai avant d'alerter l'agent si les parents ne répondent pas. Pour Jérôme, en priorité. Les numéros sont confirmés (118 sapeurs-pompiers, 8200 numéro vert) ; il reste les signes et le délai.
-- [ ] **Signalement d'un enfant en danger** : qui doit recevoir le signalement (services sociaux, protection de l'enfance, ligne Allô 1011) et ce que l'éducatrice doit noter. Pour Jérôme.
-- [ ] **Questionnaire de dépistage** : les questions simples par âge clé (9 mois, 18 mois, 24-30 mois, 3-4 ans) sur la motricité, le langage, l'audition, la vision et l'interaction sociale, avec des formulations bienveillantes. Pour la maquette de Jérôme.
+- [ ] **Urgences à la garderie** : valider la liste des signes d'urgence vitale (aujourd'hui : ne respire plus ou respire très mal, convulsions, perte de connaissance). Les numéros sont confirmés (118 sapeurs-pompiers, 8200 numéro vert). Pour Jérôme, en priorité.
+- [ ] **Enfant en danger** : le signalement va à l'UNICEF (décidé le 2 décembre). Donner des exemples concrets de ce qui est « grave » (signalement) et de ce qui se discute d'abord avec les parents, et ce que l'éducatrice doit noter. Pour Jérôme.
+- [ ] **Questionnaire de dépistage** : relire les questions de la maquette (`apps/frontend/src/lib/depistage.ts`, une liste par âge clé) et la règle de résultat, les corriger ou les remplacer, avec des formulations bienveillantes.
 - [ ] **Textes des messages** à valider : vocal de la garderie vers les parents, conseils de nutrition par âge (aliments locaux), déparasitage, exemples d'annonces du pilotage (polio, vitamine A, paludisme, chaleur).
 - [ ] **Scénario des 3 vidéos d'éveil** : activités de 5 minutes adaptées à l'âge.
 - [ ] **Réponses validées** pour l'assistant WhatsApp : les questions fréquentes des mères et la bonne réponse.

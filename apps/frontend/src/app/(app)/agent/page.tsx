@@ -23,7 +23,6 @@ import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { Alertes, Personne } from "@/components/enfant-ui";
 import { useCompteurs, useEnfantsDuPerimetre } from "@/components/shell/compteurs";
-import { SignalementsPourAgent } from "@/components/signalement";
 import { Carte, CarteEntete, Indicateur, LienBouton, MenuActions, Tableau, Vide } from "@/components/ui";
 import { ajouterJours, dateLongue, dateSansAnnee, ecartJours, heure, libelleAge, parse, relatif } from "@/lib/dates";
 import { calendrierEnfant } from "@/lib/pev";
@@ -89,7 +88,6 @@ export default function EspaceAgent() {
 
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
-          <SignalementsPourAgent />
           <Carte>
             <CarteEntete
               titre="À appeler en priorité"

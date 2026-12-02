@@ -1,17 +1,16 @@
 "use client";
 
-// Problème d'un enfant à la garderie : les parents d'abord, l'agent de santé ensuite.
+// Problème d'un enfant à la garderie : l'éducatrice prévient les parents.
 //
 // Règle décidée par l'équipe (README_FINALE.md, 2 décembre) :
-// - si la vie de l'enfant est en danger (il ne respire plus, fait des convulsions ou perd
-//   connaissance), l'éducatrice appelle d'abord les secours, puis les parents ;
-// - dans tous les autres cas, elle appelle d'abord les parents ;
-// - l'agent de santé n'est alerté que si les parents ne répondent pas, s'ils sont d'accord
-//   pour l'évacuation vers le centre de santé, ou si le problème continue.
+// - l'éducatrice prévient les parents, jamais l'agent de santé ;
+// - si c'est grave (la vie de l'enfant est en danger : il ne respire plus, fait des
+//   convulsions ou perd connaissance), elle appelle d'abord les secours, puis les parents,
+//   et l'UNICEF (espace de pilotage) est alerté automatiquement.
 
-import { AlertTriangle, BellRing, Check, CheckCircle2, Mic, Phone, PhoneCall, Siren, Stethoscope } from "lucide-react";
-import Link from "next/link";
+import { AlertTriangle, BellRing, Check, CheckCircle2, Mic, Phone, PhoneCall, Siren } from "lucide-react";
 import { useMemo, useState } from "react";
+import { estErreurReseau } from "@/lib/base";
 import { heure } from "@/lib/dates";
 import { useStore, type SuiteSignalement } from "@/lib/store";
 import type { Enfant, Signalement, TypeProbleme } from "@/lib/types";
@@ -38,13 +37,6 @@ const LIBELLE_REPONSE: Record<NonNullable<Signalement["reponseParents"]>, string
   viennent: "Les parents viennent chercher l'enfant",
   evacuation: "Les parents sont d'accord pour le centre de santé",
   pas_de_reponse: "Les parents ne répondent pas",
-};
-
-const LIBELLE_MOTIF: Record<NonNullable<Signalement["motifAgent"]>, string> = {
-  pas_de_reponse: "parents injoignables",
-  evacuation: "évacuation vers le centre",
-  persiste: "le problème continue",
-  urgence: "urgence vitale",
 };
 
 const tel = (numero: string) => `tel:${numero.replace(/[^\d+]/g, "")}`;
@@ -81,13 +73,16 @@ export function FenetreSignalement({ enfant, signalementId, onFermer }: { enfant
   const [type, setType] = useState<TypeProbleme | null>(null);
   const [note, setNote] = useState("");
   const [enCours, setEnCours] = useState(false);
+  // Sans réseau, le signalement ne peut pas être enregistré : on donne quand même les numéros.
+  const [sansReseau, setSansReseau] = useState<null | { dangerVital: boolean }>(null);
 
   const creer = async (probleme: { type: TypeProbleme; note?: string; dangerVital: boolean }) => {
     setEnCours(true);
     try {
       setId(await signaler(enfant.id, probleme));
-    } catch {
-      // Le bandeau d'erreur de l'application explique l'échec.
+    } catch (e) {
+      // Erreur de la base : le bandeau de l'application l'explique.
+      if (estErreurReseau(e)) setSansReseau({ dangerVital: probleme.dangerVital });
     } finally {
       setEnCours(false);
     }
@@ -96,7 +91,26 @@ export function FenetreSignalement({ enfant, signalementId, onFermer }: { enfant
   return (
     <Fenetre titre={`${enfant.prenom} : problème à la garderie`} onFermer={onFermer}>
       {sig ? (
-        <SuiviSignalement sig={sig} enfant={enfant} role="educatrice" />
+        <SuiviSignalement sig={sig} enfant={enfant} />
+      ) : sansReseau ? (
+        <div className="space-y-3 p-4">
+          <p className="rounded-md bg-warn-soft px-3 py-2 text-[0.9rem] text-warn">
+            Pas de réseau : le signalement n&apos;est pas enregistré. Appelez directement, puis signalez-le à nouveau quand le réseau revient.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {sansReseau.dangerVital &&
+              NUMEROS_SECOURS.map((n) => (
+                <a key={n.numero} href={tel(n.numero)} className="inline-flex h-11 items-center gap-2 rounded-md bg-red-700 px-4 text-[0.95rem] font-semibold text-white hover:bg-red-800">
+                  <Siren size={18} /> {n.numero} <span className="font-normal opacity-90">{n.libelle.toLowerCase()}</span>
+                </a>
+              ))}
+            {enfant.mere.telephone && (
+              <a href={tel(enfant.mere.telephone)} className="inline-flex h-11 items-center gap-2 rounded-md bg-primary-600 px-4 text-[0.95rem] font-medium text-white hover:bg-primary-700">
+                <PhoneCall size={17} /> Appeler les parents ({enfant.mere.telephone})
+              </a>
+            )}
+          </div>
+        </div>
       ) : etape === "danger" ? (
         <div className="space-y-4 p-4">
           <div>
@@ -191,7 +205,7 @@ function Etape({ fait, actif, titre, detail, children }: { fait: boolean; actif:
   );
 }
 
-export function SuiviSignalement({ sig, enfant, role }: { sig: Signalement; enfant?: Enfant; role: "educatrice" | "agent" }) {
+export function SuiviSignalement({ sig, enfant }: { sig: Signalement; enfant?: Enfant }) {
   const suivre = useStore((s) => s.suivreSignalement);
   const [enCours, setEnCours] = useState<string | null>(null);
   const telephone = enfant?.mere.telephone || sig.telephoneParents || "";
@@ -213,19 +227,6 @@ export function SuiviSignalement({ sig, enfant, role }: { sig: Signalement; enfa
   const secoursOk = !sig.dangerVital || Boolean(sig.secoursAppelesLe);
   const parentsOk = Boolean(sig.parentsPrevenusLe);
   const reponseOk = Boolean(sig.reponseParents);
-  const agentOk = Boolean(sig.agentAlerteLe);
-  const educ = role === "educatrice";
-
-  // L'agent n'est alerté qu'après les parents, sauf urgence vitale (secours déjà appelés).
-  const motifAgent: NonNullable<Signalement["motifAgent"]> | null = sig.dangerVital
-    ? "urgence"
-    : sig.reponseParents === "evacuation"
-      ? "evacuation"
-      : sig.reponseParents === "pas_de_reponse"
-        ? "pas_de_reponse"
-        : sig.reponseParents === "viennent"
-          ? "persiste"
-          : null;
 
   const appelerParents = telephone ? (
     <a
@@ -252,12 +253,18 @@ export function SuiviSignalement({ sig, enfant, role }: { sig: Signalement; enfa
         {clos && <Pastille ton="ok">Clos à {heure(sig.closLe!)}</Pastille>}
       </div>
       {sig.note && sig.note !== "Urgence vitale" && <p className="rounded-md bg-card-muted px-3 py-2 text-[0.9rem]">{sig.note}</p>}
+      {sig.unicefAlerteLe && (
+        <p className="flex items-center gap-2 rounded-md bg-danger-soft px-3 py-2 text-[0.88rem] text-danger">
+          <BellRing size={16} className="shrink-0" /> UNICEF alerté à {heure(sig.unicefAlerteLe)}
+          {sig.unicefVuLe ? `, pris en charge à ${heure(sig.unicefVuLe)}` : ""}.
+        </p>
+      )}
 
       <ol className="pt-1">
         {sig.dangerVital && (
           <Etape
             fait={secoursOk}
-            actif={educ && !clos && !secoursOk}
+            actif={!clos && !secoursOk}
             titre="Appeler les secours"
             detail={sig.secoursAppelesLe ? `Secours prévenus à ${heure(sig.secoursAppelesLe)}` : NUMEROS_SECOURS.map((n) => `${n.libelle} : ${n.numero}`).join(" · ")}
           >
@@ -274,8 +281,8 @@ export function SuiviSignalement({ sig, enfant, role }: { sig: Signalement; enfa
 
         <Etape
           fait={parentsOk}
-          actif={educ && !clos && secoursOk && !parentsOk}
-          titre={sig.dangerVital ? "Prévenir les parents" : "Prévenir les parents d'abord"}
+          actif={!clos && secoursOk && !parentsOk}
+          titre="Prévenir les parents"
           detail={
             sig.parentsPrevenusLe
               ? `${sig.canalParents === "vocal" ? "Vocal envoyé" : "Appelés"} à ${heure(sig.parentsPrevenusLe)}${telephone ? ` · ${telephone}` : ""}`
@@ -290,63 +297,50 @@ export function SuiviSignalement({ sig, enfant, role }: { sig: Signalement; enfa
 
         <Etape
           fait={reponseOk}
-          actif={educ && !clos && parentsOk && !reponseOk}
+          actif={!clos && parentsOk && (!reponseOk || sig.reponseParents === "pas_de_reponse")}
           titre="Réponse des parents"
           detail={sig.reponseParents ? `${LIBELLE_REPONSE[sig.reponseParents]}${sig.reponseLe ? ` (${heure(sig.reponseLe)})` : ""}` : undefined}
         >
-          {(Object.keys(LIBELLE_REPONSE) as NonNullable<Signalement["reponseParents"]>[]).map((r) => (
-            <Bouton
-              key={r}
-              variante="secondaire"
-              taille="sm"
-              disabled={occupe}
-              onClick={() => void agir({ action: "reponse", reponse: r })}
-              className="h-auto min-h-8 whitespace-normal py-1.5 text-left"
-            >
-              {LIBELLE_REPONSE[r]}
-            </Bouton>
-          ))}
-        </Etape>
-
-        <Etape
-          fait={agentOk}
-          actif={educ && !clos && !agentOk && motifAgent !== null && (sig.dangerVital ? secoursOk : reponseOk)}
-          titre="Alerter l'agent de santé"
-          detail={
-            sig.agentAlerteLe
-              ? `Agent alerté à ${heure(sig.agentAlerteLe)}${sig.motifAgent ? ` : ${LIBELLE_MOTIF[sig.motifAgent]}` : ""}`
-              : sig.reponseParents === "viennent"
-                ? "Seulement si le problème continue."
-                : "Seulement si les parents ne répondent pas ou acceptent le centre de santé."
-          }
-        >
-          {motifAgent && (
-            <Bouton
-              variante={motifAgent === "persiste" ? "secondaire" : "primaire"}
-              icone={Stethoscope}
-              chargement={charge("alerter_agent")}
-              disabled={occupe}
-              onClick={() => void agir({ action: "alerter_agent", motif: motifAgent })}
-            >
-              {motifAgent === "persiste" ? "Le problème continue : alerter l'agent" : "Alerter l'agent de santé"}
-            </Bouton>
-          )}
+          {(Object.keys(LIBELLE_REPONSE) as NonNullable<Signalement["reponseParents"]>[])
+            .filter((r) => r !== sig.reponseParents)
+            .map((r) => (
+              <Bouton
+                key={r}
+                variante="secondaire"
+                taille="sm"
+                disabled={occupe}
+                onClick={() => void agir({ action: "reponse", reponse: r })}
+                className="h-auto min-h-8 whitespace-normal py-1.5 text-left"
+              >
+                {LIBELLE_REPONSE[r]}
+              </Bouton>
+            ))}
           {sig.reponseParents === "pas_de_reponse" && appelerParents}
         </Etape>
       </ol>
 
-      {!clos && (educ ? reponseOk || agentOk : agentOk) && (
-        <div className="flex justify-end border-t border-line pt-3">
-          <Bouton variante="secondaire" icone={CheckCircle2} chargement={charge("clore")} disabled={occupe} onClick={() => void agir({ action: "clore" })}>
-            {educ ? "Clore : l'enfant est pris en charge" : "Clore : pris en charge"}
-          </Bouton>
+      {!clos && (
+        <div className="flex flex-wrap justify-between gap-2 border-t border-line pt-3">
+          {!sig.dangerVital ? (
+            // Le problème s'aggrave : on bascule en cas grave (secours, et l'UNICEF est alerté).
+            <Bouton variante="fantome" icone={Siren} chargement={charge("grave")} disabled={occupe} onClick={() => void agir({ action: "grave" })} className="text-danger">
+              C&apos;est devenu grave
+            </Bouton>
+          ) : (
+            <span />
+          )}
+          {reponseOk && (
+            <Bouton variante="secondaire" icone={CheckCircle2} chargement={charge("clore")} disabled={occupe} onClick={() => void agir({ action: "clore" })}>
+              Clore : l&apos;enfant est pris en charge
+            </Bouton>
+          )}
         </div>
       )}
     </div>
   );
 }
 
-/* --------------------------------------------------- listes (garderie, agent) */
+/* -------------------------------------------------------- liste (garderie) */
 
 /** Accueil de la garderie : les problèmes signalés aujourd'hui et encore ouverts. */
 export function SignalementsGarderie({ enfants }: { enfants: Enfant[] }) {
@@ -356,7 +350,7 @@ export function SignalementsGarderie({ enfants }: { enfants: Enfant[] }) {
   if (!ouverts.length) return null;
   return (
     <Carte className="border-warn/40">
-      <CarteEntete titre={`Problèmes signalés (${ouverts.length})`} description="Parents d'abord, agent de santé ensuite" icone={AlertTriangle} />
+      <CarteEntete titre={`Problèmes signalés (${ouverts.length})`} description="Les parents d'abord ; si c'est grave, les secours" icone={AlertTriangle} />
       <ul className="divide-y divide-line">
         {ouverts.map((s) => {
           const e = enfantDe(s);
@@ -385,65 +379,8 @@ export function SignalementsGarderie({ enfants }: { enfants: Enfant[] }) {
 /** Où en est la chaîne, en quelques mots. */
 export function etatCourt(s: Signalement): string {
   if (s.closLe) return "clos";
-  if (s.agentAlerteLe) return "agent alerté";
   if (s.reponseParents) return LIBELLE_REPONSE[s.reponseParents].toLowerCase();
   if (s.parentsPrevenusLe) return "parents prévenus, réponse attendue";
   if (s.dangerVital && !s.secoursAppelesLe) return "secours à appeler";
   return "parents à prévenir";
 }
-
-/** Tableau de bord de l'agent : les signalements transmis à son centre et encore ouverts. */
-export function SignalementsPourAgent() {
-  const ouverts = useSignalementsOuverts();
-  const enfants = useStore((s) => s.enfants);
-  const [ouvertId, setOuvertId] = useState<string | null>(null);
-  // Lu dans le store à chaque rendu : la fenêtre montre l'état à jour après une action.
-  const ouvert = useStore((s) => s.signalements.find((x) => x.id === ouvertId)) ?? null;
-  if (!ouverts.length && !ouvert) return null;
-  return (
-    <Carte className="border-danger/40">
-      <CarteEntete titre={`Signalements des garderies (${ouverts.length})`} description="Transmis par l'éducatrice de la garderie" icone={BellRing} />
-      <ul className="divide-y divide-line">
-        {ouverts.map((s) => {
-          const e = enfants.find((x) => x.id === s.enfantId);
-          const numero = s.telephoneParents || e?.mere.telephone;
-          return (
-            <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">
-                  {e ? (
-                    <Link href={`/enfant/${e.id}`} className="hover:underline">
-                      {e.prenom}
-                    </Link>
-                  ) : (
-                    (s.prenomEnfant ?? "Enfant")
-                  )}
-                  {s.garderie ? <span className="font-normal text-muted"> · {s.garderie}</span> : null}
-                </span>
-                <span className="block text-xs text-muted">
-                  {s.dangerVital ? "Urgence vitale" : LIBELLE_PROBLEME[s.type]}
-                  {s.motifAgent ? ` · ${LIBELLE_MOTIF[s.motifAgent]}` : ""}
-                  {s.agentAlerteLe ? ` · ${heure(s.agentAlerteLe)}` : ""}
-                </span>
-              </span>
-              {numero && (
-                <a href={tel(numero)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong px-2.5 text-[0.85rem] font-medium hover:bg-card-muted">
-                  <Phone size={15} /> Parents
-                </a>
-              )}
-              <Bouton taille="sm" variante="secondaire" onClick={() => setOuvertId(s.id)}>
-                Détails
-              </Bouton>
-            </li>
-          );
-        })}
-      </ul>
-      {ouvert && (
-        <Fenetre titre={`${ouvert.prenomEnfant ?? "Enfant"} : signalement de la garderie`} onFermer={() => setOuvertId(null)}>
-          <SuiviSignalement sig={ouvert} role="agent" />
-        </Fenetre>
-      )}
-    </Carte>
-  );
-}
-

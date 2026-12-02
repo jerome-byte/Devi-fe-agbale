@@ -51,8 +51,7 @@ par le backend :
 - `attendances` : l'arrivée d'un enfant à la garderie (une ligne par enfant et par jour) ;
 - `screenings` : le résultat d'un dépistage aux âges clés ;
 - `daycare_incidents` : un problème signalé par l'éducatrice et la chaîne qui suit
-  (secours si la vie de l'enfant est en danger, parents d'abord, puis agent de santé).
-  L'agent ne voit que les signalements transmis à son centre.
+  (parents ; secours si la vie de l'enfant est en danger). L'agent de santé n'en voit aucun.
 
 Il cache aussi à l'éducatrice, dans la base et plus seulement à l'écran, les vaccins,
 les messages et les alertes qui ne lui sont pas destinées. Il peut être exécuté avant
@@ -69,6 +68,26 @@ seulement avec la version du 2 décembre de l'application.
 Le script rattache aussi à leur garderie les enfants inscrits par une éducatrice avant
 le 2 décembre (le backend ne remplissait pas `daycare_id`). À exécuter une fois dans le
 SQL Editor, après `07` et `08`. Rejouable.
+
+### Questionnaire de dépistage et enfant en danger (2 déc.)
+
+`12_garderie_protection.sql`, après `10` :
+
+- `screenings` accepte aussi le résultat « à surveiller » et garde les réponses au
+  questionnaire (`answers`) ;
+- `child_protection_reports` reçoit les signalements confidentiels d'un enfant en danger.
+  Ni la famille, ni l'auteur, ni les autres utilisateurs ne peuvent les lire ; ils sont
+  transmis à l'UNICEF par `13_alertes_unicef.sql`.
+
+Sans danger pour la version en ligne : peut être exécuté avant le déploiement. Rejouable.
+
+### Cas graves vers l'UNICEF (2 déc.)
+
+`13_alertes_unicef.sql`, après `12` : l'éducatrice prévient les parents, jamais l'agent de
+santé. Les cas graves (urgence vitale signalée par la garderie, enfant en danger) sont
+lisibles par le pilotage (UNICEF), avec le prénom de l'enfant, le numéro des parents et la
+garderie : seule exception à la règle « le pilotage ne voit aucun nom ». Sans danger pour
+la version en ligne. Rejouable.
 
 ### Remise à zéro de la démo (avant une répétition)
 

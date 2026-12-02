@@ -11,7 +11,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { TOUTES_DOSES } from "./pev";
-import type { CentreId, Enfant, Langue, MessageEnvoye, Reponse, Role, Session, Sexe, Signalement } from "./types";
+import type { AlerteProtection, CentreId, Enfant, Langue, MessageEnvoye, Reponse, Role, Session, Sexe, Signalement } from "./types";
 import { CENTRES } from "./voix";
 
 const URL_SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -93,14 +93,37 @@ export async function seConnecter(email: string, motDePasse: string): Promise<Se
   }
 }
 
-/** Session Supabase encore valide au chargement de la page (null sinon). */
+/** Pas de réseau (ou backend endormi) : l'action peut être rejouée plus tard. */
+export class ErreurReseau extends Error {
+  constructor(message = "Pas de connexion au réseau.") {
+    super(message);
+    this.name = "ErreurReseau";
+  }
+}
+
+export function estErreurReseau(e: unknown): boolean {
+  if (e instanceof ErreurReseau || e instanceof TypeError) return true;
+  const m = e instanceof Error ? e.message : String(e);
+  return /failed to fetch|networkerror|load failed|fetch failed|injoignable/i.test(m);
+}
+
+const horsLigne = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
+/**
+ * Session Supabase encore valide au chargement de la page (null sinon).
+ * Lève ErreurReseau sans réseau : l'application garde alors la session déjà ouverte.
+ */
 export async function sessionActuelle(): Promise<Session | null> {
-  const { data } = await supabase().auth.getSession();
+  const { data, error } = await supabase().auth.getSession();
   const u = data.session?.user;
-  if (!u) return null;
+  if (!u) {
+    if (horsLigne() || (error && estErreurReseau(error))) throw new ErreurReseau();
+    return null;
+  }
   try {
     return await profilDe(u.id, u.email);
-  } catch {
+  } catch (e) {
+    if (horsLigne() || estErreurReseau(e)) throw new ErreurReseau();
     return null;
   }
 }
@@ -182,6 +205,18 @@ type LigneMessage = {
   responded_at: string | null;
 };
 
+type LigneProtection = {
+  id: string;
+  category: AlerteProtection["categorie"];
+  note: string | null;
+  called_1011: boolean;
+  child_first_name?: string | null;
+  parent_phone?: string | null;
+  daycare_name?: string | null;
+  created_at: string;
+  seen_at?: string | null;
+};
+
 type LigneSignalement = {
   id: string;
   child_id: string;
@@ -193,8 +228,8 @@ type LigneSignalement = {
   parents_channel: Signalement["canalParents"];
   parents_answer: Signalement["reponseParents"];
   parents_answered_at: string | null;
-  agent_alerted_at: string | null;
-  agent_alert_reason: Signalement["motifAgent"];
+  unicef_alerted_at?: string | null;
+  unicef_seen_at?: string | null;
   child_first_name: string | null;
   parent_phone: string | null;
   closed_at: string | null;
@@ -236,11 +271,16 @@ function dateLocale(horodatage: string) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages: MessageEnvoye[]; signalements: Signalement[] }> {
+export async function chargerDepuisBase(): Promise<{
+  enfants: Enfant[];
+  messages: MessageEnvoye[];
+  signalements: Signalement[];
+  protections: AlerteProtection[];
+}> {
   const sb = supabase();
   // Présences des 120 derniers jours : assez pour l'écran du jour et l'historique récent.
   const depuis = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
-  const [enf, msg, presences, depistages, signalements] = await Promise.all([
+  const [enf, msg, presences, depistages, signalements, protections] = await Promise.all([
     sb
       .from("children")
       .select(
@@ -258,13 +298,18 @@ export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages
       .order("sent_at", { ascending: false })
       .limit(1000),
     lireGarderie<{ child_id: string; day: string }>(sb.from("attendances").select("child_id, day").gte("day", depuis), "présences"),
-    lireGarderie<{ child_id: string; age_months: number; result: "ok" | "a_orienter" }>(
+    lireGarderie<{ child_id: string; age_months: number; result: Enfant["depistages"][string] }>(
       sb.from("screenings").select("child_id, age_months, result"),
       "dépistages",
     ),
     lireGarderie<LigneSignalement>(
       sb.from("daycare_incidents").select("*, daycares(name)").order("created_at", { ascending: false }).limit(200),
       "signalements",
+    ),
+    // Enfants en danger : seul le pilotage (UNICEF) les lit ; les autres rôles reçoivent une liste vide.
+    lireGarderie<LigneProtection>(
+      sb.from("child_protection_reports").select("*").order("created_at", { ascending: false }).limit(200),
+      "signalements d'enfants en danger",
     ),
   ]);
   if (enf.error) throw new Error(`Lecture des enfants : ${enf.error.message}`);
@@ -296,7 +341,7 @@ export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages
 
   const presencesParEnfant = new Map<string, string[]>();
   for (const p of presences) presencesParEnfant.set(p.child_id, [...(presencesParEnfant.get(p.child_id) ?? []), p.day]);
-  const depistagesParEnfant = new Map<string, Record<string, "ok" | "a_orienter">>();
+  const depistagesParEnfant = new Map<string, Enfant["depistages"]>();
   for (const d of depistages) depistagesParEnfant.set(d.child_id, { ...depistagesParEnfant.get(d.child_id), [String(d.age_months)]: d.result });
 
   const enfants: Enfant[] = [];
@@ -357,12 +402,23 @@ export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages
       canalParents: s.parents_channel,
       reponseParents: s.parents_answer,
       reponseLe: s.parents_answered_at && dateLocale(s.parents_answered_at),
-      agentAlerteLe: s.agent_alerted_at && dateLocale(s.agent_alerted_at),
-      motifAgent: s.agent_alert_reason,
+      unicefAlerteLe: s.unicef_alerted_at ? dateLocale(s.unicef_alerted_at) : null,
+      unicefVuLe: s.unicef_seen_at ? dateLocale(s.unicef_seen_at) : null,
       prenomEnfant: s.child_first_name,
       telephoneParents: s.parent_phone,
       closLe: s.closed_at && dateLocale(s.closed_at),
       creeLe: dateLocale(s.created_at),
+    })),
+    protections: protections.map((p) => ({
+      id: p.id,
+      categorie: p.category,
+      note: p.note,
+      appel1011: p.called_1011,
+      prenomEnfant: p.child_first_name ?? null,
+      telephoneParents: p.parent_phone ?? null,
+      garderie: p.daycare_name ?? null,
+      creeLe: dateLocale(p.created_at),
+      vuLe: p.seen_at ? dateLocale(p.seen_at) : null,
     })),
   };
 }
@@ -401,18 +457,29 @@ export async function backend<T = unknown>(chemin: string, methode: "GET" | "POS
     window.dispatchEvent(new Event(SESSION_EXPIREE));
     return new Error("Session expirée : reconnectez-vous.");
   };
-  const { data } = await supabase().auth.getSession();
+  // Sans réseau, on ne déconnecte pas l'utilisateur : l'action sera rejouée au retour du réseau.
+  if (horsLigne()) throw new ErreurReseau();
+  const { data, error } = await supabase().auth.getSession();
   const jeton = data.session?.access_token;
-  if (!jeton) throw expiree();
-  let r = await envoyer(jeton);
+  if (!jeton) throw error && estErreurReseau(error) ? new ErreurReseau() : expiree();
+  const tenter = async (j: string) => {
+    try {
+      return await envoyer(j);
+    } catch {
+      throw new ErreurReseau();
+    }
+  };
+  let r = await tenter(jeton);
   if (r.status === 401) {
     // Jeton refusé (expiré ou session fermée ailleurs) : on tente un renouvellement, une fois.
-    const { data: neuf } = await supabase().auth.refreshSession();
-    if (!neuf.session) throw expiree();
-    r = await envoyer(neuf.session.access_token);
+    const { data: neuf, error: e2 } = await supabase().auth.refreshSession();
+    if (!neuf.session) throw e2 && estErreurReseau(e2) ? new ErreurReseau() : expiree();
+    r = await tenter(neuf.session.access_token);
     if (r.status === 401) throw expiree();
   }
   const json = await r.json().catch(() => ({}));
+  // Render (offre gratuite) endort le backend : le relais répond 502 « backend injoignable ».
+  if (r.status === 502) throw new ErreurReseau("Le serveur ne répond pas pour l'instant.");
   if (!r.ok) {
     const detail = typeof json.detail === "string" ? json.detail : JSON.stringify(json.detail ?? json);
     throw new Error(`Backend (${r.status}) : ${detail}`);

@@ -4,6 +4,7 @@ import { AlertTriangle, BarChart3, Baby, ChevronRight, FileX2, Headphones, Info,
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { AlertesGraves } from "@/components/alertes-graves";
 import { Aide, Carte, CarteEntete, EntetePage, Indicateur, Onglets, Pastille, Selecteur, Tableau } from "@/components/ui";
 import { dateLongue } from "@/lib/dates";
 import { chargerVuesPilotage, pilotageBase, zonesBase, type DonneesPilotage, type VuesPilotage } from "@/lib/pilotage";
@@ -115,13 +116,16 @@ export default function Pilotage() {
         </div>
       )}
 
+      {/* Cas graves des garderies (urgence vitale, enfant en danger) : avant les indicateurs. */}
+      <AlertesGraves />
+
       {!d ? (
         <div className="card px-4 py-10 text-center text-muted">{chargement ? "Chargement des indicateurs…" : "Aucun indicateur à afficher."}</div>
       ) : (
       <>
       <div className="mb-4 flex items-center gap-2 rounded-md border border-info/20 bg-info-soft px-3 py-2 text-[0.88rem] text-info">
         <Info size={16} className="shrink-0" /> Données de démonstration : {d.total} enfants fictifs.{" "}
-        {d.source === "base" ? "Chiffres calculés par le moteur de règles, mis à jour toutes les 30 secondes." : ""} Aucune donnée nominative n&apos;est affichée ici.
+        {d.source === "base" ? "Chiffres calculés par le moteur de règles, mis à jour toutes les 30 secondes." : ""} En dehors des alertes graves, aucune donnée nominative n&apos;est affichée ici.
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">

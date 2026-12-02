@@ -2,10 +2,13 @@
 //
 // Rôle : rendre l'application installable et garder les fichiers statiques (code, icônes,
 // images, audios) pour un démarrage rapide avec une connexion faible.
-// Aucune donnée d'enfant n'est mise en cache : les appels à Supabase et à /api/ passent
-// toujours par le réseau.
+// Hors connexion, une page déjà ouverte avec le réseau se rouvre depuis le cache : la garderie
+// continue de noter les arrivées et les mesures, envoyées au retour du réseau (lib/store.ts).
+// Les pages ne contiennent aucune donnée d'enfant (elles sont remplies dans le navigateur) ;
+// les appels à Supabase et à /api/ passent toujours par le réseau et ne sont jamais mis en cache.
 
-const CACHE = "devi-statique-v2";
+const CACHE = "devi-statique-v3";
+const PAGES = "devi-pages-v1";
 const STATIQUES = ["/_next/static/", "/icons/", "/images/", "/voix/"];
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -34,8 +37,22 @@ self.addEventListener("fetch", (event) => {
 
   // Pages : toujours le réseau ; page d'attente si la connexion est coupée.
   if (req.mode === "navigate") {
+    const cle = url.origin + url.pathname;
     event.respondWith(
-      fetch(req).catch(() => new Response(PAGE_HORS_LIGNE, { headers: { "content-type": "text/html; charset=utf-8" } })),
+      (async () => {
+        try {
+          const reponse = await fetch(req);
+          if (reponse.ok && reponse.status === 200 && reponse.type === "basic") {
+            // waitUntil : sinon le navigateur peut arrêter le service worker avant la fin de l'écriture.
+            const copie = reponse.clone();
+            event.waitUntil(caches.open(PAGES).then((cache) => cache.put(cle, copie)));
+          }
+          return reponse;
+        } catch {
+          const enCache = await caches.open(PAGES).then((cache) => cache.match(cle));
+          return enCache ?? new Response(PAGE_HORS_LIGNE, { headers: { "content-type": "text/html; charset=utf-8" } });
+        }
+      })(),
     );
     return;
   }

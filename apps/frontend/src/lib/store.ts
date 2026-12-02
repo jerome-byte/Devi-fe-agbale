@@ -3,9 +3,9 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { ajouterJours, ecartJours, iso } from "./dates";
-import { backend, chargerDepuisBase, doseVersBase, fusionnerLocal, seDeconnecter, sessionActuelle } from "./base";
+import { backend, chargerDepuisBase, doseVersBase, estErreurReseau, fusionnerLocal, seDeconnecter, sessionActuelle } from "./base";
 import { prochainRdv } from "./pev";
-import type { Enfant, MessageEnvoye, Pesee, Role, Session, Signalement, TypeProbleme } from "./types";
+import type { AlerteProtection, Enfant, MessageEnvoye, Pesee, Role, Session, Signalement, TypeProbleme } from "./types";
 
 /** Libellés des comptes de démonstration (créés dans Supabase), affichés sur la page de connexion. */
 export const COMPTES_DEMO: Record<Role, Pick<Session, "role" | "nom" | "fonction">> = {
@@ -41,15 +41,33 @@ type Etat = {
   simules: string[];
   /** Problèmes signalés par la garderie (l'éducatrice voit les siens, l'agent ceux transmis à son centre). */
   signalements: Signalement[];
+  /** Enfants en danger transmis à l'UNICEF : seul le pilotage en reçoit. */
+  protections: AlerteProtection[];
   /** Dernière erreur de lecture ou d'écriture dans la base (affichée en bandeau). */
   erreur: string | null;
+  /** Pas de réseau au dernier essai : l'écran montre les données du dernier chargement. */
+  horsLigne: boolean;
+  /** Actions de la garderie faites sans réseau, envoyées dès le retour du réseau (dans l'ordre). */
+  enAttente: ActionEnAttente[];
 };
 
+export type ActionEnAttente = {
+  id: string;
+  chemin: string;
+  methode: "POST" | "PATCH";
+  corps: unknown;
+  /** Pour l'utilisateur : « Arrivée de Kossi », « Pesée d'Ama »... */
+  libelle: string;
+  creeLe: string;
+};
+
+export type CategorieProtection = "violence_physique" | "negligence" | "violence_sexuelle" | "exploitation" | "autre";
+
 export type SuiteSignalement =
+  | { action: "grave" }
   | { action: "secours" }
   | { action: "parents"; canal: "appel" | "vocal" }
   | { action: "reponse"; reponse: NonNullable<Signalement["reponseParents"]> }
-  | { action: "alerter_agent"; motif: NonNullable<Signalement["motifAgent"]> }
   | { action: "clore" };
 
 type Actions = {
@@ -65,15 +83,21 @@ type Actions = {
   ecouter: (messageId: string) => void;
   traiterEmpechement: (id: string) => void;
   pointer: (id: string) => void;
-  depister: (id: string, age: number, resultat: "ok" | "a_orienter") => void;
+  depister: (id: string, age: number, resultat: Enfant["depistages"][string], reponses?: Record<string, boolean>) => void;
+  /** Signalement confidentiel d'un enfant en danger (personne ne peut le relire dans l'application). */
+  proteger: (id: string, signalement: { categorie: CategorieProtection; note?: string; appel1011: boolean }) => Promise<void>;
   /** Crée un signalement et renvoie son identifiant. */
   signaler: (id: string, probleme: { type: TypeProbleme; note?: string; dangerVital: boolean }) => Promise<string>;
   suivreSignalement: (signalementId: string, suite: SuiteSignalement) => Promise<void>;
+  /** Pilotage (UNICEF) : alerte grave prise en charge. */
+  marquerPrisEnCharge: (type: "signalement" | "protection", id: string) => Promise<void>;
   envoyerAnnonce: (messageId: string, cible: string, nbFamilles: number) => Promise<number>;
   revenirAujourdhui: () => void;
   reinitialiser: () => void;
   rafraichir: () => Promise<void>;
   effacerErreur: () => void;
+  /** Envoie les actions en attente ; s'arrête au premier échec de réseau. */
+  synchroniser: () => Promise<void>;
 };
 
 export function maintenant(decalageJours: number) {
@@ -114,6 +138,30 @@ export const useStore = create<Etat & Actions>()(
       const majEnfant = (id: string, f: (e: Enfant) => Enfant) =>
         set((s) => ({ enfants: s.enfants.map((e) => (e.id === id ? f(e) : e)) }));
 
+      /**
+       * Écrit par le backend, ou met l'action en attente s'il n'y a pas de réseau. L'écran a déjà
+       * été mis à jour. Une action passe toujours après celles qui attendent déjà (ordre gardé).
+       */
+      const ecrireOuAttendre = (a: Omit<ActionEnAttente, "id" | "creeLe">) => {
+        const action: ActionEnAttente = { ...a, id: idMessage(), creeLe: horodatage(0) };
+        if (get().enAttente.length) {
+          set((s) => ({ enAttente: [...s.enAttente, action] }));
+          void get().synchroniser();
+          return;
+        }
+        backend(action.chemin, action.methode, action.corps)
+          .then(() => get().rafraichir())
+          .catch((e: Error) => {
+            if (estErreurReseau(e)) {
+              set((s) => ({ enAttente: [...s.enAttente, action], horsLigne: true }));
+              return;
+            }
+            set({ erreur: `${action.libelle} : ${e.message}` });
+            void get().rafraichir();
+          });
+      };
+      let synchronisationEnCours = false;
+
       /** Écrit par le backend puis recharge. L'écran a déjà été mis à jour. */
       const ecrire = (action: () => Promise<unknown>) => {
         action()
@@ -133,10 +181,13 @@ export const useStore = create<Etat & Actions>()(
         dernierInscrit: null,
         simules: [],
         signalements: [],
+        protections: [],
         erreur: null,
+        horsLigne: false,
+        enAttente: [],
 
         ouvrirSession: (session) => {
-          set({ session, enfants: [], messages: [], signalements: [], erreur: null });
+          set({ session, enfants: [], messages: [], signalements: [], protections: [], erreur: null });
           void get().rafraichir();
         },
         deconnecter: () => {
@@ -145,7 +196,9 @@ export const useStore = create<Etat & Actions>()(
           // On efface les données gardées dans le navigateur, sauf `dernierInscrit` :
           // c'est un identifiant de démonstration, et le parcours de démonstration s'en
           // sert pour rejoindre l'enfant après un changement de rôle (étapes 2 et 3).
-          set({ session: null, enfants: [], messages: [], signalements: [], decalageJours: 0 });
+          // Les actions en attente appartiennent au compte qui les a faites : elles ne doivent pas
+          // partir avec la session d'un autre compte. Le bandeau prévient avant de se déconnecter.
+          set({ session: null, enfants: [], messages: [], signalements: [], protections: [], decalageJours: 0, enAttente: [], horsLigne: false });
           void seDeconnecter();
         },
 
@@ -189,7 +242,13 @@ export const useStore = create<Etat & Actions>()(
               a.date.localeCompare(b.date),
             ),
           }));
-          ecrire(() => backend(`app/enfants/${id}/pesees`, "POST", { date: auJour, poids_kg: poidsKg, taille_cm: tailleCm ?? null }));
+          const prenom = get().enfants.find((e) => e.id === id)?.prenom ?? "l'enfant";
+          ecrireOuAttendre({
+            chemin: `app/enfants/${id}/pesees`,
+            methode: "POST",
+            corps: { date: auJour, poids_kg: poidsKg, taille_cm: tailleCm ?? null },
+            libelle: `Mesure de ${prenom}`,
+          });
         },
 
         basculerActe: (id, valeur) => {
@@ -249,27 +308,27 @@ export const useStore = create<Etat & Actions>()(
             presences: present ? [auJour, ...x.presences] : x.presences.filter((p) => p !== auJour),
           }));
           // Enregistré dans la base : l'arrivée reste après une déconnexion et se voit sur tous les appareils.
-          ecrire(() => backend(`app/enfants/${id}/presences`, "POST", { date: auJour, present }));
+          ecrireOuAttendre({
+            chemin: `app/enfants/${id}/presences`,
+            methode: "POST",
+            corps: { date: auJour, present },
+            libelle: `${present ? "Arrivée" : "Annulation de l'arrivée"} de ${e.prenom}`,
+          });
         },
 
-        depister: (id, age, resultat) => {
+        depister: (id, age, resultat, reponses) => {
           const cle = String(age);
           majEnfant(id, (e) => ({ ...e, depistages: { ...e.depistages, [cle]: resultat } }));
           // Le résultat est enregistré dans la base ; « à orienter » envoie aussi le vocal
-          // d'orientation aux parents. En cas d'échec, on efface la marque : l'écran ne doit
-          // pas afficher « Orienté » alors que rien n'est enregistré ni envoyé.
-          backend(`app/enfants/${id}/depistages`, "POST", { age_mois: age, resultat, date: auJourDe(get().decalageJours) })
-            .then(() => get().rafraichir())
-            .catch((e: Error) => {
-              majEnfant(id, (x) => ({
-                ...x,
-                depistages: Object.fromEntries(Object.entries(x.depistages).filter(([k]) => k !== cle)) as Record<
-                  string,
-                  "ok" | "a_orienter"
-                >,
-              }));
-              set({ erreur: e.message });
-            });
+          // d'orientation aux parents. Sans réseau, il attend le retour du réseau. Si la base le
+          // refuse, le rechargement efface la marque : l'écran n'affiche pas un résultat non enregistré.
+          const prenom = get().enfants.find((e) => e.id === id)?.prenom ?? "l'enfant";
+          ecrireOuAttendre({
+            chemin: `app/enfants/${id}/depistages`,
+            methode: "POST",
+            corps: { age_mois: age, resultat, reponses, date: auJourDe(get().decalageJours) },
+            libelle: `Dépistage de ${prenom} (${age} mois)`,
+          });
         },
 
         signaler: async (id, probleme) => {
@@ -282,7 +341,16 @@ export const useStore = create<Etat & Actions>()(
             await get().rafraichir();
             return signalementId;
           } catch (e) {
-            set({ erreur: (e as Error).message });
+            set(estErreurReseau(e) ? { horsLigne: true } : { erreur: (e as Error).message });
+            throw e;
+          }
+        },
+
+        proteger: async (id, s) => {
+          try {
+            await backend(`app/enfants/${id}/protection`, "POST", { categorie: s.categorie, note: s.note, appel_1011: s.appel1011 });
+          } catch (e) {
+            set(estErreurReseau(e) ? { horsLigne: true } : { erreur: (e as Error).message });
             throw e;
           }
         },
@@ -292,8 +360,17 @@ export const useStore = create<Etat & Actions>()(
             await backend(`app/signalements/${signalementId}`, "PATCH", suite);
             await get().rafraichir();
           } catch (e) {
-            set({ erreur: (e as Error).message });
+            set(estErreurReseau(e) ? { horsLigne: true } : { erreur: (e as Error).message });
             throw e;
+          }
+        },
+
+        marquerPrisEnCharge: async (type, id) => {
+          try {
+            await backend(`app/${type === "signalement" ? "signalements" : "protection"}/${id}/vu`, "POST", {});
+            await get().rafraichir();
+          } catch (e) {
+            set(estErreurReseau(e) ? { horsLigne: true } : { erreur: (e as Error).message });
           }
         },
 
@@ -330,22 +407,53 @@ export const useStore = create<Etat & Actions>()(
           // Sans session, la clé publique ne peut rien lire (RLS) : inutile d'appeler
           // la base, et cela évitait des 401 dans la console après une déconnexion.
           if (!get().session) return;
+          // D'abord les actions en attente : sinon la base, qui ne les a pas encore, les effacerait de l'écran.
+          if (get().enAttente.length) {
+            await get().synchroniser();
+            if (get().enAttente.length) return;
+          }
           try {
             const base = await chargerDepuisBase();
             set((s) => ({
               enfants: fusionnerLocal(base.enfants, s.enfants),
               signalements: base.signalements,
+              protections: base.protections,
               // annonces et orientations restent locales (id commençant par « n »)
               messages: [...base.messages, ...s.messages.filter((m) => m.id.startsWith("n"))].sort((a, b) =>
                 b.date.localeCompare(a.date),
               ),
             }));
+            set({ horsLigne: false });
           } catch (e) {
-            set({ erreur: (e as Error).message });
+            set(estErreurReseau(e) ? { horsLigne: true } : { erreur: (e as Error).message });
           }
         },
 
         effacerErreur: () => set({ erreur: null }),
+
+        synchroniser: async () => {
+          if (synchronisationEnCours) return;
+          synchronisationEnCours = true;
+          try {
+            while (get().enAttente.length) {
+              const a = get().enAttente[0];
+              try {
+                await backend(a.chemin, a.methode, a.corps);
+              } catch (e) {
+                if (estErreurReseau(e)) {
+                  set({ horsLigne: true });
+                  return;
+                }
+                // Refus de la base (compte désactivé, enfant transféré...) : on l'affiche et on passe à la suite.
+                set({ erreur: `${a.libelle} : ${(e as Error).message}` });
+              }
+              set((s) => ({ enAttente: s.enAttente.filter((x) => x.id !== a.id) }));
+            }
+            set({ horsLigne: false });
+          } finally {
+            synchronisationEnCours = false;
+          }
+        },
       };
     },
     {
@@ -353,9 +461,10 @@ export const useStore = create<Etat & Actions>()(
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
       partialize: (s) => {
-        const { hydrate, erreur, ...reste } = s;
+        const { hydrate, erreur, horsLigne, ...reste } = s;
         void hydrate;
         void erreur;
+        void horsLigne;
         return reste;
       },
       onRehydrateStorage: () => () => {
@@ -365,12 +474,23 @@ export const useStore = create<Etat & Actions>()(
         useStore.setState({ decalageJours: 0 });
         // La session gardée dans le navigateur ne suffit pas : on vérifie celle de Supabase.
         void (async () => {
-          const session = await sessionActuelle().catch(() => null);
+          let session: Session | null = null;
+          try {
+            session = await sessionActuelle();
+          } catch {
+            // Sans réseau : on garde la session et les données du dernier chargement (et les actions
+            // en attente). Elles seront vérifiées et envoyées au retour du réseau.
+            const avant = useStore.getState().session;
+            if (avant) {
+              useStore.setState({ horsLigne: true, hydrate: true });
+              return;
+            }
+          }
           if (session) {
             useStore.setState({ session });
             await useStore.getState().rafraichir();
           } else {
-            useStore.setState({ session: null, enfants: [], messages: [], signalements: [] });
+            useStore.setState({ session: null, enfants: [], messages: [], signalements: [], protections: [] });
           }
           useStore.setState({ hydrate: true });
         })();

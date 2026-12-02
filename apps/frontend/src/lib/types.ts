@@ -37,7 +37,7 @@ export type Enfant = {
   pesees: Pesee[];
   reponses: Reponse[];
   presences: string[]; // dates de présence à la garderie
-  depistages: Record<string, "ok" | "a_orienter">; // age clé -> résultat
+  depistages: Record<string, "ok" | "a_surveiller" | "a_orienter">; // age clé -> résultat
   demo?: boolean; // enfant mis en avant pour le parcours de démonstration
 };
 
@@ -71,13 +71,27 @@ export type Signalement = {
   canalParents: "appel" | "vocal" | null;
   reponseParents: "viennent" | "evacuation" | "pas_de_reponse" | null;
   reponseLe: string | null;
-  agentAlerteLe: string | null;
-  motifAgent: "pas_de_reponse" | "evacuation" | "persiste" | "urgence" | null;
-  /** Copiés pour l'agent au moment de l'alerte. */
+  /** Cas grave : l'UNICEF (pilotage) est alerté, puis le marque pris en charge. */
+  unicefAlerteLe: string | null;
+  unicefVuLe: string | null;
+  /** Copiés pour l'UNICEF au moment de l'alerte (il ne lit pas le dossier de l'enfant). */
   prenomEnfant: string | null;
   telephoneParents: string | null;
   closLe: string | null;
   creeLe: string;
+};
+
+/** Signalement d'un enfant en danger, transmis à l'UNICEF (lisible par le pilotage seulement). */
+export type AlerteProtection = {
+  id: string;
+  categorie: "violence_physique" | "negligence" | "violence_sexuelle" | "exploitation" | "autre";
+  note: string | null;
+  appel1011: boolean;
+  prenomEnfant: string | null;
+  telephoneParents: string | null;
+  garderie: string | null;
+  creeLe: string;
+  vuLe: string | null;
 };
 
 export type Session = {
