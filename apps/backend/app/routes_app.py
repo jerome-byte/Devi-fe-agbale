@@ -93,16 +93,18 @@ class NouveauSignalement(BaseModel):
 
 
 class SuiteSignalement(BaseModel):
-    """Une étape de la chaîne : secours (cas grave), parents prévenus, réponse des parents, clôture.
+    """Une étape de la chaîne : parents prévenus, réponse des parents, secours, clôture.
 
-    L'éducatrice prévient les parents, jamais l'agent de santé ; un cas grave alerte l'UNICEF.
+    L'éducatrice prévient d'abord les parents, jamais l'agent de santé ; selon leur accord, elle
+    appelle les secours, et l'UNICEF est alerté (cas grave).
     """
 
     # grave : le problème est devenu une urgence vitale (UNICEF alerté, secours à appeler) ;
     # secours : les secours ont été appelés.
     action: Literal["grave", "secours", "parents", "reponse", "clore"]
     canal: Literal["appel", "vocal"] | None = None
-    reponse: Literal["viennent", "evacuation", "pas_de_reponse"] | None = None
+    # secours : les parents sont d'accord pour appeler les secours (cas grave, l'UNICEF est alerté).
+    reponse: Literal["viennent", "secours", "evacuation", "pas_de_reponse"] | None = None
 
 
 class Annonce(BaseModel):
@@ -531,6 +533,8 @@ async def suite_signalement(
                    where id = %s""",
                 (corps.reponse, signalement_id),
             )
+            if corps.reponse == "secours":
+                await conn.execute(SQL_ALERTE_UNICEF, (signalement_id,))
         else:
             await conn.execute("update daycare_incidents set closed_at = now() where id = %s", (signalement_id,))
     return {"ok": True}

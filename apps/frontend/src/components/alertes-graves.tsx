@@ -8,7 +8,7 @@
 // reste fermé au pilotage.
 
 import { CheckCircle2, Phone, ShieldAlert, Siren } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { heure } from "@/lib/dates";
 import { useStore } from "@/lib/store";
 import type { AlerteProtection } from "@/lib/types";
@@ -43,6 +43,13 @@ export function AlertesGraves() {
   const marquer = useStore((s) => s.marquerPrisEnCharge);
   const [enCours, setEnCours] = useState<string | null>(null);
   const [voirTraitees, setVoirTraitees] = useState(false);
+
+  // Une alerte grave doit arriver sans recharger la page : on relit la base toutes les 30 s,
+  // comme les indicateurs du tableau de bord.
+  useEffect(() => {
+    const minuteur = window.setInterval(() => void useStore.getState().rafraichir(), 30_000);
+    return () => window.clearInterval(minuteur);
+  }, []);
 
   const lignes = useMemo<Ligne[]>(
     () =>

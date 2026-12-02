@@ -1,14 +1,15 @@
 "use client";
 
-// Problème d'un enfant à la garderie : l'éducatrice prévient les parents.
+// Problème d'un enfant à la garderie : l'éducatrice appelle d'abord les parents.
 //
 // Règle décidée par l'équipe (README_FINALE.md, 2 décembre) :
-// - l'éducatrice prévient les parents, jamais l'agent de santé ;
-// - si c'est grave (la vie de l'enfant est en danger : il ne respire plus, fait des
-//   convulsions ou perd connaissance), elle appelle d'abord les secours, puis les parents,
-//   et l'UNICEF (espace de pilotage) est alerté automatiquement.
+// - l'éducatrice appelle d'abord les parents, jamais l'agent de santé ;
+// - selon leur accord, elle appelle les secours (118, 8200) : c'est un cas grave, et l'UNICEF
+//   (espace de pilotage) est alerté automatiquement ;
+// - un bouton « Urgence : appeler les secours » reste disponible à tout moment, pour le cas
+//   où l'enfant ne peut pas attendre la réponse des parents.
 
-import { AlertTriangle, BellRing, Check, CheckCircle2, Mic, Phone, PhoneCall, Siren } from "lucide-react";
+import { AlertTriangle, BellRing, Check, CheckCircle2, Mic, PhoneCall, Siren } from "lucide-react";
 import { useMemo, useState } from "react";
 import { estErreurReseau } from "@/lib/base";
 import { heure } from "@/lib/dates";
@@ -35,9 +36,13 @@ export const LIBELLE_PROBLEME: Record<TypeProbleme, string> = {
 
 const LIBELLE_REPONSE: Record<NonNullable<Signalement["reponseParents"]>, string> = {
   viennent: "Les parents viennent chercher l'enfant",
+  secours: "Les parents sont d'accord pour appeler les secours",
   evacuation: "Les parents sont d'accord pour le centre de santé",
   pas_de_reponse: "Les parents ne répondent pas",
 };
+
+/** Signes pour lesquels l'éducatrice propose aux parents d'appeler les secours (à valider par Gerson). */
+export const SIGNES_URGENCE = ["l'enfant ne respire plus ou respire très mal", "il fait des convulsions", "il a perdu connaissance"];
 
 const tel = (numero: string) => `tel:${numero.replace(/[^\d+]/g, "")}`;
 
@@ -69,12 +74,11 @@ export function FenetreSignalement({ enfant, signalementId, onFermer }: { enfant
   const signaler = useStore((s) => s.signaler);
   const [id, setId] = useState<string | undefined>(signalementId);
   const sig = useStore((s) => s.signalements.find((x) => x.id === id));
-  const [etape, setEtape] = useState<"danger" | "probleme">("danger");
   const [type, setType] = useState<TypeProbleme | null>(null);
   const [note, setNote] = useState("");
   const [enCours, setEnCours] = useState(false);
   // Sans réseau, le signalement ne peut pas être enregistré : on donne quand même les numéros.
-  const [sansReseau, setSansReseau] = useState<null | { dangerVital: boolean }>(null);
+  const [sansReseau, setSansReseau] = useState(false);
 
   const creer = async (probleme: { type: TypeProbleme; note?: string; dangerVital: boolean }) => {
     setEnCours(true);
@@ -82,7 +86,7 @@ export function FenetreSignalement({ enfant, signalementId, onFermer }: { enfant
       setId(await signaler(enfant.id, probleme));
     } catch (e) {
       // Erreur de la base : le bandeau de l'application l'explique.
-      if (estErreurReseau(e)) setSansReseau({ dangerVital: probleme.dangerVital });
+      if (estErreurReseau(e)) setSansReseau(true);
     } finally {
       setEnCours(false);
     }
@@ -95,39 +99,20 @@ export function FenetreSignalement({ enfant, signalementId, onFermer }: { enfant
       ) : sansReseau ? (
         <div className="space-y-3 p-4">
           <p className="rounded-md bg-warn-soft px-3 py-2 text-[0.9rem] text-warn">
-            Pas de réseau : le signalement n&apos;est pas enregistré. Appelez directement, puis signalez-le à nouveau quand le réseau revient.
+            Pas de réseau : le signalement n&apos;est pas enregistré. Appelez directement les parents, puis les secours selon leur accord. Signalez-le à nouveau quand
+            le réseau revient.
           </p>
           <div className="flex flex-wrap gap-2">
-            {sansReseau.dangerVital &&
-              NUMEROS_SECOURS.map((n) => (
-                <a key={n.numero} href={tel(n.numero)} className="inline-flex h-11 items-center gap-2 rounded-md bg-red-700 px-4 text-[0.95rem] font-semibold text-white hover:bg-red-800">
-                  <Siren size={18} /> {n.numero} <span className="font-normal opacity-90">{n.libelle.toLowerCase()}</span>
-                </a>
-              ))}
             {enfant.mere.telephone && (
               <a href={tel(enfant.mere.telephone)} className="inline-flex h-11 items-center gap-2 rounded-md bg-primary-600 px-4 text-[0.95rem] font-medium text-white hover:bg-primary-700">
                 <PhoneCall size={17} /> Appeler les parents ({enfant.mere.telephone})
               </a>
             )}
-          </div>
-        </div>
-      ) : etape === "danger" ? (
-        <div className="space-y-4 p-4">
-          <div>
-            <p className="font-semibold">La vie de l&apos;enfant est-elle en danger ?</p>
-            <ul className="mt-2 list-disc space-y-0.5 pl-5 text-[0.92rem] text-fg-soft">
-              <li>il ne respire plus, ou respire très mal ;</li>
-              <li>il fait des convulsions ;</li>
-              <li>il a perdu connaissance.</li>
-            </ul>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Bouton variante="danger" taille="lg" icone={Siren} chargement={enCours} onClick={() => creer({ type: "autre", note: "Urgence vitale", dangerVital: true })}>
-              Oui : secours d&apos;abord
-            </Bouton>
-            <Bouton variante="secondaire" taille="lg" disabled={enCours} onClick={() => setEtape("probleme")}>
-              Non : prévenir les parents
-            </Bouton>
+            {NUMEROS_SECOURS.map((n) => (
+              <a key={n.numero} href={tel(n.numero)} className="inline-flex h-11 items-center gap-2 rounded-md bg-red-700 px-4 text-[0.95rem] font-semibold text-white hover:bg-red-800">
+                <Siren size={18} /> {n.numero} <span className="font-normal opacity-90">{n.libelle.toLowerCase()}</span>
+              </a>
+            ))}
           </div>
         </div>
       ) : (
@@ -168,12 +153,9 @@ export function FenetreSignalement({ enfant, signalementId, onFermer }: { enfant
               className="input w-full px-3 py-2"
             />
           </label>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-            <Bouton variante="fantome" onClick={() => setEtape("danger")}>
-              Retour
-            </Bouton>
-            <Bouton type="submit" icone={Phone} disabled={!type} chargement={enCours} className="w-full sm:w-auto">
-              Enregistrer, puis prévenir les parents
+          <div className="flex justify-end">
+            <Bouton type="submit" icone={PhoneCall} disabled={!type} chargement={enCours} className="w-full sm:w-auto">
+              Enregistrer, puis appeler les parents
             </Bouton>
           </div>
         </form>
@@ -224,7 +206,7 @@ export function SuiviSignalement({ sig, enfant }: { sig: Signalement; enfant?: E
   const occupe = enCours !== null;
 
   const clos = Boolean(sig.closLe);
-  const secoursOk = !sig.dangerVital || Boolean(sig.secoursAppelesLe);
+  const secoursOk = Boolean(sig.secoursAppelesLe);
   const parentsOk = Boolean(sig.parentsPrevenusLe);
   const reponseOk = Boolean(sig.reponseParents);
 
@@ -261,6 +243,48 @@ export function SuiviSignalement({ sig, enfant }: { sig: Signalement; enfant?: E
       )}
 
       <ol className="pt-1">
+        <Etape
+          fait={parentsOk}
+          actif={!clos && !parentsOk}
+          titre="Appeler les parents"
+          detail={
+            sig.parentsPrevenusLe
+              ? `${sig.canalParents === "vocal" ? "Vocal envoyé" : "Appelés"} à ${heure(sig.parentsPrevenusLe)}${telephone ? ` · ${telephone}` : ""}`
+              : telephone || undefined
+          }
+        >
+          {appelerParents}
+          <Bouton variante="secondaire" icone={Mic} disabled title="Arrive avec l'enregistrement des vocaux">
+            Envoyer un vocal (bientôt)
+          </Bouton>
+        </Etape>
+
+        <Etape
+          fait={reponseOk && sig.reponseParents !== "pas_de_reponse"}
+          actif={!clos && parentsOk && (!reponseOk || sig.reponseParents === "pas_de_reponse")}
+          titre="Réponse des parents"
+          detail={sig.reponseParents ? `${LIBELLE_REPONSE[sig.reponseParents]}${sig.reponseLe ? ` (${heure(sig.reponseLe)})` : ""}` : undefined}
+        >
+          <p className="w-full rounded-md bg-card-muted px-3 py-2 text-[0.85rem] text-fg-soft">
+            Proposez aux parents d&apos;appeler les secours si {SIGNES_URGENCE.slice(0, -1).join(", ")} ou {SIGNES_URGENCE[SIGNES_URGENCE.length - 1]}.
+          </p>
+          {(Object.keys(LIBELLE_REPONSE) as NonNullable<Signalement["reponseParents"]>[])
+            .filter((r) => r !== sig.reponseParents)
+            .map((r) => (
+              <Bouton
+                key={r}
+                variante={r === "secours" ? "danger" : "secondaire"}
+                taille="sm"
+                disabled={occupe}
+                onClick={() => void agir({ action: "reponse", reponse: r })}
+                className="h-auto min-h-8 whitespace-normal py-1.5 text-left"
+              >
+                {LIBELLE_REPONSE[r]}
+              </Bouton>
+            ))}
+          {sig.reponseParents === "pas_de_reponse" && appelerParents}
+        </Etape>
+
         {sig.dangerVital && (
           <Etape
             fait={secoursOk}
@@ -278,58 +302,19 @@ export function SuiviSignalement({ sig, enfant }: { sig: Signalement; enfant?: E
             </Bouton>
           </Etape>
         )}
-
-        <Etape
-          fait={parentsOk}
-          actif={!clos && secoursOk && !parentsOk}
-          titre="Prévenir les parents"
-          detail={
-            sig.parentsPrevenusLe
-              ? `${sig.canalParents === "vocal" ? "Vocal envoyé" : "Appelés"} à ${heure(sig.parentsPrevenusLe)}${telephone ? ` · ${telephone}` : ""}`
-              : telephone || undefined
-          }
-        >
-          {appelerParents}
-          <Bouton variante="secondaire" icone={Mic} disabled title="Arrive avec l'enregistrement des vocaux">
-            Envoyer un vocal (bientôt)
-          </Bouton>
-        </Etape>
-
-        <Etape
-          fait={reponseOk}
-          actif={!clos && parentsOk && (!reponseOk || sig.reponseParents === "pas_de_reponse")}
-          titre="Réponse des parents"
-          detail={sig.reponseParents ? `${LIBELLE_REPONSE[sig.reponseParents]}${sig.reponseLe ? ` (${heure(sig.reponseLe)})` : ""}` : undefined}
-        >
-          {(Object.keys(LIBELLE_REPONSE) as NonNullable<Signalement["reponseParents"]>[])
-            .filter((r) => r !== sig.reponseParents)
-            .map((r) => (
-              <Bouton
-                key={r}
-                variante="secondaire"
-                taille="sm"
-                disabled={occupe}
-                onClick={() => void agir({ action: "reponse", reponse: r })}
-                className="h-auto min-h-8 whitespace-normal py-1.5 text-left"
-              >
-                {LIBELLE_REPONSE[r]}
-              </Bouton>
-            ))}
-          {sig.reponseParents === "pas_de_reponse" && appelerParents}
-        </Etape>
       </ol>
 
       {!clos && (
         <div className="flex flex-wrap justify-between gap-2 border-t border-line pt-3">
           {!sig.dangerVital ? (
-            // Le problème s'aggrave : on bascule en cas grave (secours, et l'UNICEF est alerté).
+            // L'enfant ne peut pas attendre la réponse des parents : secours tout de suite (l'UNICEF est alerté).
             <Bouton variante="fantome" icone={Siren} chargement={charge("grave")} disabled={occupe} onClick={() => void agir({ action: "grave" })} className="text-danger">
-              C&apos;est devenu grave
+              Urgence : appeler les secours
             </Bouton>
           ) : (
             <span />
           )}
-          {reponseOk && (
+          {(reponseOk || (secoursOk && sig.dangerVital)) && (
             <Bouton variante="secondaire" icone={CheckCircle2} chargement={charge("clore")} disabled={occupe} onClick={() => void agir({ action: "clore" })}>
               Clore : l&apos;enfant est pris en charge
             </Bouton>

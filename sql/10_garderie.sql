@@ -67,7 +67,7 @@ create table if not exists public.daycare_incidents (
   emergency_called_at  timestamptz,
   parents_contacted_at timestamptz,
   parents_channel      text check (parents_channel in ('appel', 'vocal')),
-  parents_answer       text check (parents_answer in ('viennent', 'evacuation', 'pas_de_reponse')),
+  parents_answer       text check (parents_answer in ('viennent', 'secours', 'evacuation', 'pas_de_reponse')),
   parents_answered_at  timestamptz,
   agent_alerted_at     timestamptz,
   agent_alert_reason   text check (agent_alert_reason in ('pas_de_reponse', 'evacuation', 'persiste', 'urgence')),

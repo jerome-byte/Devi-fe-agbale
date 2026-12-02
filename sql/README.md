@@ -89,6 +89,13 @@ lisibles par le pilotage (UNICEF), avec le prénom de l'enfant, le numéro des p
 garderie : seule exception à la règle « le pilotage ne voit aucun nom ». Sans danger pour
 la version en ligne. Rejouable.
 
+### Parents d'abord, secours avec leur accord (2 déc.)
+
+`14_accord_secours.sql`, après `13` : lors d'un problème à la garderie, l'éducatrice
+appelle toujours les parents en premier. Le script ajoute leur réponse « d'accord pour
+appeler les secours », qui déclenche l'appel du 118 ou du 8200 et l'alerte à l'UNICEF.
+Sans danger pour la version en ligne : peut être exécuté avant le déploiement. Rejouable.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux
