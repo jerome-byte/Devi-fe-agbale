@@ -2,11 +2,12 @@
 -- Sert uniquement aux tests d'intégration : la vraie source reste le schéma de Cherif.
 drop table if exists messages, appointments, guardians, children, health_centers cascade;
 
-create table health_centers (id int primary key, name text not null);
+create table health_centers (id int primary key, name text not null, name_voice text);
 
 create table children (
   id         uuid primary key default gen_random_uuid(),
   first_name text not null,
+  first_name_voice text,
   birth_date date not null default current_date,
   center_id  int references health_centers(id)
 );

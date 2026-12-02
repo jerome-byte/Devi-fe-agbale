@@ -36,6 +36,7 @@
       "canal": "WhatsApp vocal",
       "texte_fr": "Bienvenue. Votre enfant est maintenant inscrit dans le carnet ɖevi ƒe agbalẽ.",
       "modele_ewe": "Woèzɔnlo! Ŋdi na wò. Wotsɔ viò ƒe ŋkɔ ŋlɔ ɖe lãmesẽgbalẽvi la me fifia",
+      "texte_voix": "Woèzɔnlo! Ŋdi na wò. Wotsɔ viò ƒe ŋkɔ ŋlɔ ɖe lãmesẽgbalẽvi la me fifia.",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -58,6 +59,7 @@
       "canal": "WhatsApp vocal",
       "texte_fr": "Après-demain, votre enfant doit recevoir son vaccin au centre de santé. Ce vaccin est gratuit.",
       "modele_ewe": "Le ŋkeke eve si gbɔna me la, mia vi la axɔ ye ƒe Abɔta ssi-ssi le dɔyɔƒe. Abɔta la, fe aɖeke mele eŋu o",
+      "texte_voix": "Le ŋkeke eve si gbɔna me la, mia vi la axɔ ye ƒe Abɔta ssi-ssi le dɔyɔƒe. Abɔta la, fe aɖeke mele eŋu o",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -80,6 +82,7 @@
       "canal": "WhatsApp vocal + boutons 1 / 2",
       "texte_fr": "Votre enfant n'est pas venu à son rendez-vous de vaccin. Appuyez sur 1 si vous viendrez, sur 2 si vous avez un empêchement.",
       "modele_ewe": "mi mé va do mia vi la ƒe abɔtalao le eyĩ-ĩɣi si oɖo ne la o. Zi ŋu ŋlɔ-ŋlɔ ɖeka la di, ne mi àva dɔyɔƒe. zi ŋu ŋlɔ-ŋlɔ e-ve, ne nu aɖe xe emɔ na mi.",
+      "texte_voix": "mi mé va do mia vi la ƒe abɔta-lao le eyĩ-ĩɣi si oɖo ne la o. Zi ŋu ŋlɔ-ŋlɔ ɖeka la di, ne mi àva dɔyɔƒe. zi ŋu ŋlɔ-ŋlɔ e-ve, ne nu aɖe xe emɔ na mi.",
       "variables": [],
       "boutons": [
         {
@@ -113,6 +116,7 @@
       "canal": "WhatsApp vocal (confirmation)",
       "texte_fr": "Merci. Nous vous attendons au centre de santé.",
       "modele_ewe": "akpe na wò. Míele mɔ kpɔm na wò le dɔyɔƒe",
+      "texte_voix": "akpe na wò. Míele mɔ kpɔm na wò le dɔyɔƒe",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -135,6 +139,7 @@
       "canal": "WhatsApp vocal (confirmation)",
       "texte_fr": "Merci. L'agent de santé vous rappellera pour choisir un autre jour.",
       "modele_ewe": "Míeda akpe na wò. Dɔyɔƒe ƒe dɔwɔla la ayɔ wò le kaƒomɔ dzi be miatsɔ ŋkeke bubu",
+      "texte_voix": "akpe na wò. Dɔyɔƒe ƒe dɔwɔla la ayɔ wò le telefɔn dzi be miatsɔ ŋkeke bubu",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -157,6 +162,7 @@
       "canal": "WhatsApp vocal",
       "texte_fr": "Votre enfant {prenom} n'a pas encore d'acte de naissance. La déclaration est gratuite. Allez au bureau d'état civil le plus proche. L'agent de santé peut vous aider.",
       "modele_ewe": "viwò {prenom} mekpɔ xɔ ye ƒe dzidzigbale haɖe o. Nuŋɔŋlɔ la nye femaxee. Yi dukɔmevinyenye ƒe dɔwɔƒe si te ɖe ŋuwò la me. Dɔyɔƒe ƒe dɔwɔla la ate ŋu akpe ɖe ŋuwò",
+      "texte_voix": "viwò {prenom} mekpɔ xɔ ye ƒe dzidzigbale haɖe o. eNuŋɔŋlɔ la nye femaxee. Yi dukɔmevinyenye ƒe dɔwɔƒe si te ɖe ŋuwò la me. Dɔyɔƒe ƒe dɔwɔla la ate ŋu akpe ɖe ŋuwò",
       "variables": [
         "prenom"
       ],
@@ -276,6 +282,7 @@
       "canal": "WhatsApp vocal",
       "texte_fr": "Votre enfant {prenom} grandit moins vite que prévu. L'agent de santé va vous appeler pour vous conseiller.",
       "modele_ewe": "viwò {prenom} mele tsitsim le ɖoɖo nu o. Dɔyɔƒe ƒe dɔwɔla la ayɔ wò le kaƒomɔ dzi be wòaɖo aɖaŋu na wò.",
+      "texte_voix": "viwò {prenom} mele tsitsim enumake o. Dɔyɔƒe ƒe dɔwɔla la ayɔ wò le telefɔn dzi be wòaɖo aɖaŋu na wò.",
       "variables": [
         "prenom"
       ],
@@ -395,6 +402,7 @@
       "canal": "WhatsApp vocal + appel",
       "texte_fr": "Campagne de vaccination gratuite cette semaine dans tous les centres de santé de Lomé, pour les enfants de zéro à cinq ans.",
       "modele_ewe": "Abɔta ssi-ssi femaxee ƒe ɖoɖo le kɔsiɖa sia me le dɔyɔƒe siwo katã le Lomé, na ɖevi siwo xɔ ƒe aɖeke o va ɖo atɔ̃",
+      "texte_voix": "Abɔta ssi-ssi femaxee ƒe ɖoɖo le kɔsiɖa sia me le dɔyɔƒe siwo katã le Lomé, na ɖevi siwo xɔ ƒe aɖeke o va ɖo atɔ̃",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -417,6 +425,7 @@
       "canal": "WhatsApp vocal",
       "texte_fr": "Demain, votre enfant {prenom} doit recevoir son vaccin au centre de santé de {centre}. Ce vaccin est gratuit.",
       "modele_ewe": "Etsɔ la, mia vi {prenom} axɔ ye ƒe Abɔta ssi-ssi le {centre} ƒe dɔyɔƒe. Abɔta la, fe aɖeke mele eŋu o",
+      "texte_voix": "Etsɔ la, mia vi {prenom} axɔ ye ƒe Abɔta ssi-ssi le {centre} ƒe dɔyɔƒe. Abɔta la, fe aɖeke mele eŋu o",
       "variables": [
         "centre",
         "prenom"
@@ -1052,6 +1061,7 @@
       "canal": "WhatsApp vocal",
       "texte_fr": "Aujourd'hui, votre enfant {prenom} doit recevoir son vaccin au centre de santé de {centre}.",
       "modele_ewe": "Miele gbe dom na wò. Egbe la, {prenom} viwòa xɔ eƒe Abɔta ssi-ssi le {centre} ƒe dɔyɔƒe",
+      "texte_voix": "Miele gbe dom na wò. Egbe la, {prenom} viwòa xɔ eƒe Abɔta ssi-ssi le {centre} ƒe dɔyɔƒe",
       "variables": [
         "centre",
         "prenom"
@@ -1687,6 +1697,7 @@
       "canal": "WhatsApp vocal",
       "texte_fr": "C'est le moment de peser votre enfant {prenom}. Passez au centre de santé ou à la garderie ce mois-ci.",
       "modele_ewe": "Ɣeyiɣi su be wa xɔ viwò {prenom} ƒe kpekpeme. Yi dɔyɔƒe alo ɖeviwo dzikpɔƒe le ɣleti sia me",
+      "texte_voix": "Ɣeyiɣi su be wa xɔ viwò {prenom} ƒe kpekpeme. Yi dɔyɔƒe alo ɖeviwo dzikpɔƒe le ɣleti sia me",
       "variables": [
         "prenom"
       ],
@@ -1806,6 +1817,7 @@
       "canal": "WhatsApp vocal",
       "texte_fr": "Conseil de la semaine. Ajoutez de la pâte d'arachide et du poisson séché écrasé à la bouillie de votre enfant. Cela l'aide à bien grandir.",
       "modele_ewe": "Kwasiɖa sia ƒe aɖaŋuɖoɖo. Tsɔ azi tɔtɔ kple tɔmelã ƒuƒui si nétsu la kpe ɖe viwòa ƒe nuɖuɖu si nèɖa la ŋu. Esia kpena ɖe eŋu wòatsi nyuie.",
+      "texte_voix": "Kwasiɖa sia ƒe aɖaŋuɖoɖo. Tsɔ azi tɔtɔ kple tɔmelã ƒuƒui si nètsrɔ̃ la kpe ɖe viwòa ƒe nuɖuɖu si nèɖa la ŋu. Esia kpena ɖe eŋu wòatsi nyuie.",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -1828,6 +1840,7 @@
       "canal": "WhatsApp vocal",
       "texte_fr": "Votre enfant {prenom} a atteint un âge important. L'éducatrice ou l'agent de santé va vous poser quelques questions simples sur son développement.",
       "modele_ewe": "Viwò {prenom} xɔ ƒe geɖe. Nufiala alo dɔwɔla aɖe abia nya ʋɛ aɖewo tso eƒe tsitsi ŋu.",
+      "texte_voix": "Viwò {prenom} xɔ ƒe geɖe. Nufiala alo ɖɔkta aɖe abia nya ʋɛ aɖewo tso eƒe tsitsi ŋu.",
       "variables": [
         "prenom"
       ],
@@ -1947,6 +1960,7 @@
       "canal": "WhatsApp vocal",
       "texte_fr": "Pour bien accompagner votre enfant {prenom}, nous vous conseillons de voir un spécialiste. L'agent de santé vous aidera à prendre rendez-vous.",
       "modele_ewe": "Ne èdi be yeakpe ɖe viwòa {prenom} ŋu nyuie la, anyo be nàyi ɖɔkta aɖe gbɔ. Dɔdzikpɔlaa afia wo afi si bèle la wò eye wòakpe ɖe ŋuwò nàdogoe",
+      "texte_voix": "Ne èdi be yeakpe ɖe viwòa {prenom} ŋu nyuie la, anyo be nàyi ɖɔkta aɖe gbɔ. Dɔdzikpɔlaa ana afi si nèle la wò eye wòakpe ɖe ŋuwò nàɖo ɣeyiɣi aɖe",
       "variables": [
         "prenom"
       ],
@@ -2066,6 +2080,7 @@
       "canal": "WhatsApp vocal + appel",
       "texte_fr": "Distribution gratuite de vitamine A pour les enfants de six mois à cinq ans, au centre de santé de votre quartier.",
       "modele_ewe": "Wole nunyiame si nye vitamin A nam femaxee na ɖevi wo tso ɣleti aɖeke va ɖo ƒe atɔ̃ le dɔyɔƒe si te ɖe mia gbɔ wu.",
+      "texte_voix": "Wole vitamin A nam femaxee na ɖevi tso ɣleti aɖeke va ɖo ƒe atɔ̃ le dɔyɔƒe si te ɖe mia gbɔ wu.",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -2088,6 +2103,7 @@
       "canal": "WhatsApp vocal + appel",
       "texte_fr": "Journée de santé de l'enfant samedi au centre de santé de votre quartier. Venez avec la carte de votre enfant.",
       "modele_ewe": "Memleɖagbe la, ɖeviwo ƒe lãmesẽ ŋkeke le mia ƒe dɔyɔƒe si te ɖe mia gbɔ wu. Mi va kple viwò ƒe lãmesẽgbalẽvi.",
+      "texte_voix": "Memleɖagbe la, ɖeviwo ƒe lãmesẽ ŋkeke le mia ƒe dɔyɔƒe si te ɖe mia gbɔ wu. Mi va kple viwò ƒe lãmesẽgbalẽvi",
       "variables": [],
       "boutons": [],
       "audios": [

@@ -19,11 +19,13 @@ git pull origin master
 ## 2. Décisions déjà prises
 
 - **Langue** : on reste sur l'éwé seul pour le moment. Pas de mina ni de kabiyè pour la finale.
-- **Garderie : l'éducatrice prévient les parents, jamais l'agent de santé.** En cas de problème, elle appelle les parents, ou leur envoie un vocal qu'elle enregistre.
-- **Cas graves (urgence vitale, enfant en danger) : les secours et l'UNICEF.** L'éducatrice appelle d'abord les parents ; avec leur accord, elle appelle les secours (118 sapeurs-pompiers, 8200 numéro vert). L'UNICEF (espace de pilotage) est alerté avec le prénom de l'enfant et le numéro des parents. C'est la seule exception à la règle « le pilotage ne voit aucun nom ».
-- **Urgence médicale** : l'éducatrice appelle toujours les parents en premier. Si la vie de l'enfant est en danger (il ne respire plus, fait des convulsions ou perd connaissance), elle leur propose d'appeler les secours et les appelle avec leur accord. Un bouton « Urgence : appeler les secours » reste disponible si l'enfant ne peut pas attendre.
+- **Éveil : supprimé** (2 décembre). Ni vidéos d'éveil, ni activité d'éveil chaque semaine.
+- **Garderie : la règle (2 décembre).**
+  - **L'éducatrice voit le numéro de la mère**, pour pouvoir appeler les parents. Elle ne voit jamais les vaccins ni l'acte de naissance.
+  - **L'agent de santé n'est jamais alerté.**
+  - **Les parents sont prévenus d'abord** (appel, ou vocal qu'elle enregistre), **puis les secours avec leur accord** (118 sapeurs-pompiers, 8200 numéro vert). Elle propose les secours si l'enfant ne respire plus ou respire très mal, fait des convulsions ou perd connaissance. Un bouton « Urgence : appeler les secours » reste disponible si l'enfant ne peut pas attendre.
+  - **L'UNICEF est alerté si c'est grave** (urgence vitale, enfant en danger), dans la carte « Alertes graves » du pilotage, avec le prénom de l'enfant et le numéro des parents. C'est la seule exception à la règle « le pilotage ne voit aucun nom ».
 - **Suspicion de maltraitance** : elle passe par les parents ; si c'est grave, bouton « Enfant en danger » : signalement confidentiel transmis à l'UNICEF.
-- **L'éducatrice voit le téléphone des parents**, pour pouvoir les appeler. Elle ne voit jamais les vaccins ni l'acte de naissance.
 - **Dépistage « à orienter »** : le résultat est enregistré dans la base et une alerte part vers les parents.
 
 ## 3. À faire en premier (cette semaine)
@@ -47,13 +49,14 @@ git pull origin master
 - [x] **Maquette du questionnaire de dépistage.** Fait le 2 décembre : 6 questions par âge clé (9, 18, 24, 36 et 48 mois) et une question sur la perte d'acquis, réponses Oui / Non, résultat suggéré (rien à signaler, à surveiller, à orienter) que l'éducatrice peut changer. Les réponses sont gardées (`sql/12_garderie_protection.sql`). Questions et règle rédigées par l'équipe dans `apps/frontend/src/lib/depistage.ts` : Gerson doit les relire et les remplacer au besoin.
 - [x] **Signalement d'un enfant en danger** (dossier). Fait le 2 décembre : bouton « Enfant en danger » sur la fiche (éducatrice et agent), appel d'Allô 1011, catégorie et faits. Transmis à l'UNICEF (carte « Alertes graves » du pilotage, avec prénom, numéro des parents et garderie) ; ni la famille, ni l'auteur, ni les autres utilisateurs ne peuvent le relire. `sql/12_garderie_protection.sql` et `sql/13_alertes_unicef.sql`.
 - [x] **Application hors connexion**, en commençant par les écrans de la garderie. Fait le 2 décembre : une page déjà ouverte avec le réseau se rouvre sans réseau ; les arrivées, mesures et dépistages attendent le retour du réseau puis partent seuls ; un bandeau indique les actions en attente. Un signalement de problème demande le réseau : sans réseau, l'écran donne le numéro des parents, puis ceux des secours.
-- [ ] **Essai sur un vrai téléphone Android** : carte imprimée scannée à l'arrivée en garderie. Blaise aide pour l'installation.
+- [x] **Essai sur un vrai téléphone Android** : carte imprimée scannée à l'arrivée en garderie. Fait le 2 décembre, ça marche.
 
 ### Voix et langues (NLP)
-- [ ] **Vocal du déparasitage.** Enregistrer l'audio, l'ajouter à `catalogue_messages.xlsx` et à `prononciation.json`, relancer `02_generation_audios.ipynb`, `npm run audio:sync`, ajouter `DEPARASITAGE` dans `apps/backend/app/catalogue.py`, redéployer, puis essai complet.
-- [ ] **Voix des 7 centres de santé** (2 sur 7 aujourd'hui) : Hanoukopé, Adidogomé, Agoè, Djidjolé, Baguida. Écouter chaque nom (accents é/è), puis retirer la valeur par défaut codée en dur.
-- [ ] **Audios pour les autres équipes** : vocal de la garderie vers les parents, conseils de nutrition, annonces du pilotage, appel vocal automatique. Les textes viennent de Gerson.
-- [ ] **3 vidéos d'éveil** en éwé : voix et montage. Le scénario et les activités viennent de Gerson.
+- [ ] **Vocal du déparasitage.** Le texte français est dans `voix/catalogue_messages.xlsx` (ligne `rappel_deparasitage`, à faire relire par Gerson) : traduire, relancer `02_generation_audios.ipynb`, `npm run audio:sync`, ajouter `DEPARASITAGE` dans `apps/backend/app/catalogue.py`, redéployer, puis essai complet.
+- [x] **Voix avec le vrai prénom et le vrai centre.** Fait le 2 décembre : un prénom ou un centre sans audio déjà généré est lu par la voix au moment de l'envoi (service `apps/voix`). Les lettres c, j, q sont converties (j → dz, q → k, c → k ou s). Bouton « Écouter » à l'inscription et à la création d'un centre ; si ça sonne faux, on écrit le nom comme il se dit. Les audios déjà générés restent utilisés.
+- [ ] **Jérôme : mettre en ligne la voix** (voir `apps/voix/README.md`) : 1. exécuter `sql/15_voix_noms.sql` sur Supabase ; 2. créer le Space Hugging Face (Docker, CPU gratuit) avec les 4 fichiers de `apps/voix` et le secret `VOIX_TOKEN` ; 3. sur Render, ajouter `VOIX_SERVICE_URL` et `VOIX_SERVICE_TOKEN` ; 4. pousser et redéployer ; 5. essai : inscrire « Edem », écouter son prénom, puis un rappel. Avant la démo, ouvrir l'adresse du Space pour le réveiller.
+- [ ] **Écouter les noms des centres** : Djidjolé (voix corrigée « Dzidzolé »), Hanoukopé, Adidogomé, Agoè, Baguida, avec le bouton « Écouter » ou après la relance de `02_generation_audios.ipynb`.
+- [ ] **Traduire les nouveaux textes** de `voix/catalogue_messages.xlsx` (ajoutés le 2 déc., statut « À traduire ») : conseils de nutrition par âge (0-5 mois, 6-8, 9-11, 12-23, 2-5 ans), annonces polio, paludisme et chaleur, phrases de l'appel vocal automatique (accueil, menu 1/2/3, erreur, fin ; avec Blaise), consentement des parents, rappel de la vitamine A. Gerson relit le français avant la traduction. Le vocal de la garderie est enregistré par l'éducatrice elle-même : rien à générer.
 - [ ] **Assistant WhatsApp qui répond en vocal aux questions fréquentes** (dossier), avec Cherif. Uniquement à partir de réponses validées par Gerson ; toute question médicale sérieuse va à l'agent.
 - [ ] **Inscription par la famille sur WhatsApp, en vocal** (dossier), avec Blaise : comprendre le prénom, la date de naissance et le centre dits par la mère ; un agent valide ensuite.
 
@@ -63,7 +66,7 @@ git pull origin master
 - [ ] Supprimer la phrase isolée à la fin du plan du prototype (« le frontend ne lit pas directement cette table… »).
 
 - [x] **Mise en ligne le 2 décembre** : scripts `10` à `13` exécutés sur Supabase, version déployée sur Vercel et Render.
-- [ ] **Jérôme** : exécuter `sql/14_accord_secours.sql` sur Supabase (avant ou après le déploiement), puis pousser et redéployer la version qui appelle les parents d'abord.
+- [x] **Ordre corrigé le 2 décembre** : `sql/14_accord_secours.sql` exécuté, version déployée (parents d'abord, secours avec leur accord).
 - [x] **Bug corrigé le 2 décembre** : un enfant inscrit par une éducatrice n'était pas rattaché à sa garderie, et disparaissait de son écran au rechargement. `sql/10_garderie.sql` rattache aussi les enfants déjà inscrits.
 
 ## 5. Blaise : applications, WhatsApp, appels vocaux
@@ -97,7 +100,6 @@ git pull origin master
 - [ ] **Courbes « taille pour l'âge » et « poids pour la taille »** (dossier). Les tables existent déjà dans la base ; Gerson valide.
 - [ ] **Rôle de mère relais**, qui reçoit l'alerte à 7 jours (dossier), avec Blaise pour l'écran.
 - [ ] **Conseil nutrition chaque semaine**, suivi de « Avez-vous pu le faire ? » (dossier) : la règle d'envoi. Textes de Gerson, voix de Jérôme.
-- [ ] **Activité d'éveil chaque semaine**, en vocal ou en courte vidéo selon l'âge de l'enfant (dossier) : la règle d'envoi. Activités de Gerson, voix et vidéos de Jérôme.
 
 ## 7. Gerson : contenus santé et terrain
 
@@ -106,11 +108,10 @@ Rien à coder : Gerson fournit les contenus et valide. Envoyez vos textes à Jé
 - [ ] **Urgences à la garderie** : valider la liste des signes d'urgence vitale, qui disent quand proposer aux parents d'appeler les secours (aujourd'hui : ne respire plus ou respire très mal, convulsions, perte de connaissance). Les numéros sont confirmés (118 sapeurs-pompiers, 8200 numéro vert). Pour Jérôme, en priorité. Dans `docs/Validation_Gerson_garderie.docx`, partie 1.
 - [ ] **Enfant en danger** : le signalement va à l'UNICEF (décidé le 2 décembre). Donner des exemples concrets de ce qui est « grave » (signalement) et de ce qui se discute d'abord avec les parents, et ce que l'éducatrice doit noter. Pour Jérôme. Partie 2 du document.
 - [ ] **Questionnaire de dépistage** : relire les questions de la maquette (`apps/frontend/src/lib/depistage.ts`, une liste par âge clé) et la règle de résultat, les corriger ou les remplacer, avec des formulations bienveillantes. Partie 3 du document.
-- [ ] **Textes des messages** à valider : vocal de la garderie vers les parents, conseils de nutrition par âge (aliments locaux), déparasitage, exemples d'annonces du pilotage (polio, vitamine A, paludisme, chaleur).
-- [ ] **Scénario des 3 vidéos d'éveil** : activités de 5 minutes adaptées à l'âge.
+- [ ] **Relire les textes français** de `voix/catalogue_messages.xlsx` marqués « à faire relire par Gerson » : déparasitage, vitamine A, conseils de nutrition par âge (aliments locaux), annonces polio, paludisme et chaleur, appel vocal automatique, consentement des parents. Les corriger avant que Jérôme les traduise.
 - [ ] **Réponses validées** pour l'assistant WhatsApp : les questions fréquentes des mères et la bonne réponse.
 - [ ] **Courbes « taille pour l'âge » et « poids pour la taille »** : valider les seuils avec Cherif.
-- [ ] **Consentement des parents** (dossier) : le texte à expliquer à l'oral (ce qu'on enregistre, pourquoi, leurs droits : consulter, corriger, supprimer). Jérôme l'enregistre en éwé.
+- [ ] **Consentement des parents** (dossier) : relire le texte proposé dans `voix/catalogue_messages.xlsx` (ligne `consentement` : ce qu'on enregistre, pourquoi, leurs droits : consulter, corriger, supprimer). Jérôme l'enregistre en éwé.
 - [ ] **Récapitulatif à 6 ans** (dossier) : ce qu'il doit contenir.
 - [ ] **Tests avec 5 à 10 mères** : préparer les questions et mener les entretiens, avec Jérôme pour l'éwé.
 - [ ] **Relire la partie santé** du pitch de la finale.

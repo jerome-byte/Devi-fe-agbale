@@ -11,13 +11,15 @@ from psycopg_pool import AsyncConnectionPool
 
 from .catalogue import AudioIntrouvable, Catalogue
 from .config import Settings, chiffres
+from .synthese import VoixIndisponible
 from .whatsapp import ClientWhatsApp, ErreurWhatsApp
 
 log = logging.getLogger("devi.envoi")
 
 # Un message à la fois, verrouillé pendant l'envoi : deux boucles ne peuvent pas l'envoyer deux fois.
 SQL_PROCHAIN = r"""
-select m.id, m.template_code, m.attempts, g.phone, c.first_name, hc.name as centre
+select m.id, m.template_code, m.attempts, g.phone, c.first_name, c.first_name_voice,
+       hc.name as centre, hc.name_voice as centre_voice
 from messages m
 join children c on c.id = m.child_id
 left join health_centers hc on hc.id = c.center_id
@@ -80,7 +82,13 @@ async def envoyer_lot(
             detail = {"id": str(ligne["id"]), "code": ligne["template_code"]}
 
             try:
-                audio = catalogue.resoudre(ligne["template_code"], ligne["first_name"], ligne["centre"])
+                audio = await catalogue.audio(
+                    ligne["template_code"],
+                    ligne["first_name"],
+                    ligne["centre"],
+                    ligne["first_name_voice"],
+                    ligne["centre_voice"],
+                )
                 telephone = chiffres(ligne["phone"])
                 wa_id = await client.envoyer_audio(telephone, audio.chemin)
                 if audio.boutons:
@@ -92,8 +100,8 @@ async def envoyer_lot(
                 rapport.details.append({**detail, "resultat": "échec", "erreur": str(e)})
                 log.warning("message %s non envoyé : %s", ligne["id"], e)
                 continue
-            except ErreurWhatsApp as e:
-                abandon = e.definitive or ligne["attempts"] + 1 >= settings.tentatives_max
+            except (ErreurWhatsApp, VoixIndisponible) as e:
+                abandon = getattr(e, "definitive", False) or ligne["attempts"] + 1 >= settings.tentatives_max
                 statut = "failed" if abandon else "scheduled"
                 await conn.execute(SQL_ECHEC, {"id": ligne["id"], "statut": statut, "erreur": str(e)})
                 if abandon:

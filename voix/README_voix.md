@@ -46,8 +46,14 @@ Chaque message a un `id` (ex. `rappel_j2`). Dans `index_messages.json`, `message
 **Prénoms disponibles (10)** : Kosi (ou Kossi), Ama, Yao, Afi, Kodzo (ou Kodjo), Akosiwa (ou Akossiwa), Komi, Sena, Abla, Mawuli.
 **Centres (2)** : `sylvanus_olympio` (Sylvanus Olympio), `be_kpota` (Bè-Kpota).
 
-Le formulaire d'inscription propose le **prénom dans une liste** (ces 10 prénoms) et le **centre dans une liste** (ces 2 centres) : chaque enfant inscrit a ainsi ses audios.
-Pour ajouter un prénom ou un centre : une ligne dans `prononciation.json`, puis relancer `02_generation_audios.ipynb` (Jérôme).
+**Tout autre prénom ou centre (depuis le 2 déc.)** : le message est fabriqué au moment de l'envoi par le service de voix
+(`apps/voix`, même modèle et mêmes réglages que le notebook 02), à partir de `texte_voix` dans `index_messages.json`.
+Le prénom tapé à l'inscription et le nom du centre créé par le pilotage sont lus ; les lettres que la voix ne lit pas sont
+converties automatiquement (j → dz, q → k, c → k devant a, o, u et s devant e, i). À l'inscription et à la création d'un
+centre, un bouton « Écouter » fait entendre le nom ; si ça sonne faux, on écrit le nom comme il se dit (« Kristel » pour
+Christelle), et cette prononciation est gardée dans la base. Les audios déjà générés restent utilisés quand ils existent.
+Pour qu'un prénom ou un centre fréquent ait un audio validé à l'avance : une ligne dans `prononciation.json`, puis relancer
+`02_generation_audios.ipynb` (Jérôme).
 
 **Texte à afficher** dans le journal des messages : `modele_ewe`, en remplaçant `{prenom}` par le prénom de l'enfant et `{centre}` par le nom du centre (`centres`).
 

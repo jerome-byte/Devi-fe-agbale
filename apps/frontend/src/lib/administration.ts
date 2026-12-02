@@ -56,7 +56,7 @@ export const chargerComptes = () => backend<Compte[]>("admin/comptes");
 
 export const creerZone = (corps: { nom: string; commune: string | null }) => backend<{ id: number; nom: string }>("admin/zones", "POST", corps);
 
-export const creerStructure = (corps: { type: TypeStructure; nom: string; zone_id: number; centre_id: number | null }) =>
+export const creerStructure = (corps: { type: TypeStructure; nom: string; zone_id: number; centre_id: number | null; prononciation?: string | null }) =>
   backend<{ type: TypeStructure; id: number; nom: string }>("admin/structures", "POST", corps);
 
 export const creerCompte = (corps: { nom: string; email: string; role: RoleGere; structure_id: number }) =>

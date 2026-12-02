@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
 
     voix_racine: Path = RACINE_DEPOT
+    # Service de voix éwé (apps/voix) : fabrique les messages avec le vrai prénom et le vrai centre.
+    voix_service_url: str = ""
+    voix_service_token: str = ""
+    voix_cache: Path = Path("/tmp/devi_voix")
     envoi_intervalle_s: int = 30
     regles_intervalle_s: int = 0
     # Un rappel prévu il y a plus longtemps n'est plus envoyé (une « veille » envoyée le surlendemain n'a pas de sens).

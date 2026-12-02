@@ -20,6 +20,8 @@ export type NouvelEnfant = Omit<Enfant, "id" | "inscritLe" | "vaccins" | "pesees
   /** Doses déjà faites, avec leur date (carnet papier ou vaccins du jour). */
   vaccinsFaits: Record<string, string>;
   poidsNaissance?: number;
+  /** Prénom écrit comme il se dit, pour la voix éwé (facultatif). */
+  prononciation?: string;
 };
 
 const EVENEMENTS_BASE: Record<EtapeSimulation, string> = {
@@ -207,6 +209,7 @@ export const useStore = create<Etat & Actions>()(
           // La base crée le calendrier ; le backend envoie le message de bienvenue.
           const { id } = await backend<{ id: string }>("app/enfants", "POST", {
             prenom: data.prenom,
+            prononciation: data.prononciation ?? null,
             sexe: data.sexe,
             naissance: data.naissance,
             centre: data.centre,

@@ -43,7 +43,7 @@ def test_manque_3j_a_les_boutons_1_et_2():
     "code, prenom, centre",
     [
         ("J-1", "Enyonam", "Centre de santé de Bè-Kpota"),  # prénom sans audio
-        ("J-1", "Ama", "Centre de santé de Hanoukopé"),  # centre sans audio
+        ("J-1", "Ama", "Centre de santé de Djidjolé"),  # centre sans audio
         ("INCONNU", None, None),
     ],
 )

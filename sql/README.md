@@ -96,6 +96,12 @@ appelle toujours les parents en premier. Le script ajoute leur réponse « d'acc
 appeler les secours », qui déclenche l'appel du 118 ou du 8200 et l'alerte à l'UNICEF.
 Sans danger pour la version en ligne : peut être exécuté avant le déploiement. Rejouable.
 
+### Voix avec le vrai prénom et le vrai centre (2 déc.)
+
+`15_voix_noms.sql`, après `14` : ajoute la prononciation du prénom (`children.first_name_voice`)
+et du centre (`health_centers.name_voice`), saisies seulement si la voix lit mal le nom.
+**À exécuter avant de déployer le backend**, qui lit ces colonnes. Rejouable.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux

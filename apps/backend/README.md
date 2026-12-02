@@ -61,6 +61,10 @@ Garde-fous :
 | `POST /app/enfants/{id}/pesees` | Pesée (et taille) ; renvoie le z-score et le statut calculés par la base |
 | `PATCH /app/enfants/{id}/acte` | Acte de naissance obtenu ou non |
 | `POST /app/messages/{id}/ecoute` | Vocal écouté dans le téléphone simulé |
+| `POST /app/voix/ecouter` | Fait dire un prénom ou un nom de centre (`type`, `texte`, `prononciation`) ; renvoie ce que la voix lit et l'audio (base64) |
+| `GET /app/enfants/{id}/voix/{message}` | Audio d'un message pour cet enfant, fabriqué s'il n'existe pas déjà |
+
+**Voix avec le vrai prénom et le vrai centre** (`app/phonetique.py`, `app/synthese.py`) : si un prénom ou un centre n'a pas d'audio déjà généré, le backend demande au service de voix (`apps/voix`, variables `VOIX_SERVICE_URL` et `VOIX_SERVICE_TOKEN`) de fabriquer le message, puis le garde. Les lettres que la voix ne lit pas sont converties : j → dz, q → k, c → k ou s. La prononciation saisie à l'inscription (`children.first_name_voice`) ou par le pilotage (`health_centers.name_voice`) passe avant. Service en veille : le message est reporté, pas perdu. Exécuter d'abord `sql/15_voix_noms.sql`.
 
 ### Structures et comptes (pilotage)
 
@@ -68,7 +72,7 @@ Garde-fous :
 |---|---|
 | `POST /admin/zones` | Nouvelle zone : `nom`, `commune` (facultatif) |
 | `GET /admin/structures` | Zones, hôpitaux, centres de santé et garderies, avec leur nombre de comptes et d'enfants |
-| `POST /admin/structures` | Nouvelle structure : `type` (`hopital`, `centre`, `garderie`), `nom`, `zone_id`, `centre_id` (garderie) |
+| `POST /admin/structures` | Nouvelle structure : `type` (`hopital`, `centre`, `garderie`), `nom`, `zone_id`, `centre_id` (garderie), `prononciation` (centre ou hôpital, facultatif) |
 | `GET /admin/comptes` | Comptes des agents et des éducatrices |
 | `POST /admin/comptes` | Nouveau compte : `nom`, `email`, `role` (`agent`, `educatrice`), `structure_id` ; renvoie le mot de passe provisoire, une seule fois |
 | `PATCH /admin/comptes/{id}` | `{"actif": false}` désactive le compte (plus de connexion, plus de lecture), `true` le réactive |

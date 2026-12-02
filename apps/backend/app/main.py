@@ -23,6 +23,7 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel
 
 from .catalogue import Catalogue
+from .synthese import Fabrique
 from .comptes import router as router_comptes
 from .config import Settings, chiffres, get_settings
 from .envoi import envoyer_lot
@@ -66,7 +67,10 @@ async def lifespan(app: FastAPI):
     )
     app.state.settings = settings
     app.state.pool = pool
-    app.state.catalogue = Catalogue(settings.voix_racine)
+    app.state.catalogue = Catalogue(
+        settings.voix_racine,
+        Fabrique(settings.voix_service_url, settings.voix_service_token, settings.voix_cache),
+    )
     app.state.client = client
     log.info("mode %s, destinataires autorisés : %s", settings.whatsapp_mode, settings.filtre_destinataires or "tous")
 

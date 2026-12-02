@@ -42,7 +42,7 @@
       "ewe_voix": "mi mé va do mia vi la ƒe abɔta-lao le eyĩ-ĩɣi si oɖo ne la o. Zi ŋu ŋlɔ-ŋlɔ ɖeka la di, ne mi àva dɔyɔƒe. zi ŋu ŋlɔ-ŋlɔ e-ve, ne nu aɖe xe emɔ na mi."
     }
   },
-  "notes": "Choix de Jérôme, notebook voix/01_test_mms_ewe.ipynb (17 nov. 2026). Textes 'ewe_voix' écrits phonétiquement pour MMS. Vitesse des messages confirmée : 1.0. Message rendez_vous_manque gardé long (choix de Jérôme). Centres de la démo : Sylvanus Olympio (voix : Silvanus Olimpio) et Bè-Kpota. 21 nov. 2026 : ajout des 5 centres restants du district (sql/03_seed_demo.sql) — nom_affiche repris tel quel, voix proposée à l'identique (comme Bè-Kpota) en attendant l'écoute et la validation par Jérôme après relance de 02_generation_audios.ipynb.",
+  "notes": "Choix de Jérôme, notebook voix/01_test_mms_ewe.ipynb (17 nov. 2026). Textes 'ewe_voix' écrits phonétiquement pour MMS. Vitesse des messages confirmée : 1.0. Message rendez_vous_manque gardé long (choix de Jérôme). Centres de la démo : Sylvanus Olympio (voix : Silvanus Olimpio) et Bè-Kpota. 21 nov. 2026 : ajout des 5 centres restants du district (sql/03_seed_demo.sql) — nom_affiche repris tel quel, voix proposée à l'identique (comme Bè-Kpota) en attendant l'écoute et la validation par Jérôme après relance de 02_generation_audios.ipynb. 2 déc. 2026 : Djidjolé n'avait pas été généré (la voix ne lit pas la lettre j) ; voix proposée « Dzidzolé », à écouter.",
   "centres": {
     "sylvanus_olympio": {
       "nom_affiche": "Sylvanus Olympio",
@@ -66,7 +66,7 @@
     },
     "djidjole": {
       "nom_affiche": "Djidjolé",
-      "voix": "Djidjolé"
+      "voix": "Dzidzolé"
     },
     "baguida": {
       "nom_affiche": "Baguida",
