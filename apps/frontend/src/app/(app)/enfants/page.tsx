@@ -173,7 +173,7 @@ export default function Enfants() {
                 <th className="hidden lg:table-cell">Quartier</th>
                 {educ ? <th>Arrivée</th> : <th className="hidden md:table-cell">Prochain vaccin</th>}
                 <th>Suivi</th>
-                {!educ && <th className="hidden xl:table-cell">Mère</th>}
+                <th className="hidden xl:table-cell">{educ ? "Parents" : "Mère"}</th>
                 <th className="w-10">
                   <span className="sr-only">Actions</span>
                 </th>
@@ -221,12 +221,19 @@ export default function Enfants() {
                     <td>
                       <Alertes alertes={visibles} />
                     </td>
-                    {!educ && <td className="hidden whitespace-nowrap text-fg-soft xl:table-cell">{e.mere.nom}</td>}
+                    <td className="hidden whitespace-nowrap xl:table-cell">
+                      <span className="block text-fg-soft">{e.mere.nom}</span>
+                      {educ && e.mere.telephone && (
+                        <a href={`tel:${e.mere.telephone.replaceAll(" ", "")}`} onClick={(ev) => ev.stopPropagation()} className="text-[0.82rem] text-brand-fg hover:underline">
+                          {e.mere.telephone}
+                        </a>
+                      )}
+                    </td>
                     <td onClick={(ev) => ev.stopPropagation()}>
                       <MenuActions
                         elements={[
                           { libelle: "Ouvrir le carnet", icone: Eye, onClick: () => router.push(`/enfant/${e.id}`) },
-                          ...(!educ ? [{ libelle: "Appeler la mère", icone: Phone, onClick: () => (window.location.href = `tel:${e.mere.telephone.replaceAll(" ", "")}`) }] : []),
+                          { libelle: educ ? "Appeler les parents" : "Appeler la mère", icone: Phone, onClick: () => (window.location.href = `tel:${e.mere.telephone.replaceAll(" ", "")}`) },
                         ]}
                       />
                     </td>

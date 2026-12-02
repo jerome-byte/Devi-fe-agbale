@@ -36,9 +36,13 @@ git pull origin master
 
 ### Garderie
 - [ ] **Prévenir d'abord les parents.** Bouton « Signaler un problème » sur la fiche de l'enfant ; boutons « Appeler les parents » et « Envoyer un vocal » ; suivi de la chaîne à l'écran (parents prévenus, réponse reçue, agent alerté) ; cas d'urgence (secours d'abord). Les signes d'urgence et le délai viennent de Gerson.
-- [ ] **Afficher le téléphone des parents à l'éducatrice** (aujourd'hui il lui est caché), et toujours jamais les vaccins ni l'acte de naissance. Avec Cherif : vérifier que la base cache aussi ces données à l'éducatrice, et pas seulement l'écran.
-- [ ] **Présences dans la base.** Aujourd'hui, l'arrivée notée par scan ou d'un toucher reste dans le navigateur : elle disparaît après une déconnexion. L'enregistrer dans Supabase par le backend, comme les pesées.
-- [ ] **Dépistage partagé avec les parents.** Enregistrer le résultat (« Tout va bien » ou « À orienter ») dans la base ; aujourd'hui il reste dans le navigateur. Créer une alerte pour les parents quand l'enfant est « à orienter ».
+  - Fait le 2 décembre : le bouton, l'urgence vitale (appel du 118, sapeurs-pompiers, ou du 8200, numéro vert : numéros confirmés le 2 décembre), l'appel des parents, leur réponse, l'alerte à l'agent du centre (carte « Signalements des garderies » sur son tableau de bord) et la clôture. Table `daycare_incidents` (`sql/10_garderie.sql`).
+  - Reste : « Envoyer un vocal » (même chaîne audio que les vocaux du pilotage), et les signes d'urgence et le délai de Gerson.
+- [x] **Afficher le téléphone des parents à l'éducatrice**, et toujours jamais les vaccins ni l'acte de naissance, y compris dans la base.
+  - Fait le 2 décembre : bouton « Appeler les parents » en haut de la fiche, numéro dans la liste des enfants.
+  - Fait le 2 décembre : la base ne laisse plus l'éducatrice lire les vaccins, les messages, les alertes qui ne lui sont pas destinées, ni l'acte de naissance (vue `v_actes_naissance`, réservée à l'agent). Règles dans `sql/10_garderie.sql` et `sql/06_securite_roles.sql`.
+- [x] **Présences dans la base.** Fait le 2 décembre : table `attendances`, enregistrée par le backend ; l'arrivée reste après une déconnexion et se voit sur tous les appareils.
+- [x] **Dépistage partagé avec les parents.** Fait le 2 décembre : table `screenings` ; « À orienter » envoie le vocal d'orientation aux parents dans la même opération.
 - [ ] **Maquette du questionnaire de dépistage.** Aujourd'hui l'éducatrice n'a que deux boutons, sans aucune question. Les questions par âge viennent de Gerson.
 - [ ] **Signalement d'un enfant en danger** (dossier). Un geste depuis l'application, transmis de façon confidentielle aux services de protection, invisible pour la famille et les autres utilisateurs. Le circuit (qui reçoit le signalement) vient de Gerson.
 - [ ] **Application hors connexion**, en commençant par les écrans de la garderie : les garderies sont dans des marchés, où le réseau est faible.
@@ -56,6 +60,8 @@ git pull origin master
 - [ ] Choisir avec l'équipe, pour chaque point **(dossier)**, s'il est construit, montré en maquette ou présenté comme étape du pilote.
 - [ ] Préparer le pitch de 5 minutes et la démonstration en direct ; répétition générale avec toute l'équipe.
 - [ ] Supprimer la phrase isolée à la fin du plan du prototype (« le frontend ne lit pas directement cette table… »).
+
+- [x] **Bug corrigé le 2 décembre** : un enfant inscrit par une éducatrice n'était pas rattaché à sa garderie, et disparaissait de son écran au rechargement. `sql/10_garderie.sql` rattache aussi les enfants déjà inscrits.
 
 ## 5. Blaise : applications, WhatsApp, appels vocaux
 
@@ -94,7 +100,7 @@ git pull origin master
 
 Rien à coder : Gerson fournit les contenus et valide. Envoyez vos textes à Jérôme (voix) ou à la personne indiquée.
 
-- [ ] **Urgences à la garderie** : la liste des signes qui imposent d'appeler les secours d'abord, et le délai avant d'alerter l'agent si les parents ne répondent pas. Pour Jérôme, en priorité.
+- [ ] **Urgences à la garderie** : la liste des signes qui imposent d'appeler les secours d'abord, et le délai avant d'alerter l'agent si les parents ne répondent pas. Pour Jérôme, en priorité. Les numéros sont confirmés (118 sapeurs-pompiers, 8200 numéro vert) ; il reste les signes et le délai.
 - [ ] **Signalement d'un enfant en danger** : qui doit recevoir le signalement (services sociaux, protection de l'enfance, ligne Allô 1011) et ce que l'éducatrice doit noter. Pour Jérôme.
 - [ ] **Questionnaire de dépistage** : les questions simples par âge clé (9 mois, 18 mois, 24-30 mois, 3-4 ans) sur la motricité, le langage, l'audition, la vision et l'interaction sociale, avec des formulations bienveillantes. Pour la maquette de Jérôme.
 - [ ] **Textes des messages** à valider : vocal de la garderie vers les parents, conseils de nutrition par âge (aliments locaux), déparasitage, exemples d'annonces du pilotage (polio, vitamine A, paludisme, chaleur).

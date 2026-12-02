@@ -60,6 +60,36 @@ class Acte(BaseModel):
     valeur: bool
 
 
+class Presence(BaseModel):
+    date: date
+    present: bool
+
+
+class Depistage(BaseModel):
+    age_mois: int = Field(ge=0, le=72)
+    resultat: Literal["ok", "a_orienter"]
+    date: date
+
+
+TypeProbleme = Literal["fievre", "chute", "digestif", "alimentation", "respiration", "comportement", "autre"]
+
+
+class NouveauSignalement(BaseModel):
+    type: TypeProbleme
+    note: str | None = Field(default=None, max_length=500)
+    danger_vital: bool = False
+    secours_appeles: bool = False
+
+
+class SuiteSignalement(BaseModel):
+    """Une étape de la chaîne : secours, parents prévenus, réponse des parents, agent alerté, clôture."""
+
+    action: Literal["secours", "parents", "reponse", "alerter_agent", "clore"]
+    canal: Literal["appel", "vocal"] | None = None
+    reponse: Literal["viennent", "evacuation", "pas_de_reponse"] | None = None
+    motif: Literal["pas_de_reponse", "evacuation", "persiste", "urgence"] | None = None
+
+
 class Annonce(BaseModel):
     """Annonce vocale ciblée depuis le pilotage (campagne vitamine A, journée de santé...)."""
 
@@ -95,6 +125,65 @@ async def _centre_de(conn, utilisateur: UUID | None) -> int | None:
     return p["center_id"] if p else None
 
 
+async def _garderie_de(conn, utilisateur: UUID | None) -> dict | None:
+    """Garderie de l'éducatrice connectée (id et zone), ou None."""
+    if not utilisateur:
+        return None
+    return await (
+        await conn.execute(
+            """select d.id, d.zone_id from profiles p join daycares d on d.id = p.daycare_id
+               where p.id = %s and p.role = 'educatrice'""",
+            (utilisateur,),
+        )
+    ).fetchone()
+
+
+async def _enfant_accessible(conn, utilisateur: UUID | None, enfant_id: UUID, roles: tuple[str, ...]) -> dict:
+    """Vérifie que l'utilisateur peut agir sur cet enfant, et renvoie l'enfant.
+
+    Éducatrice : enfants de sa garderie. Agent : enfants de son centre. Sans en-tête
+    utilisateur, l'appel vient d'un serveur de confiance (jeton du backend) et passe.
+    """
+    enfant = await (
+        await conn.execute(
+            """select c.id, c.first_name, c.center_id, c.daycare_id, d.center_id as centre_garderie
+               from children c left join daycares d on d.id = c.daycare_id where c.id = %s""",
+            (enfant_id,),
+        )
+    ).fetchone()
+    if enfant is None:
+        raise HTTPException(404, "enfant introuvable")
+    if utilisateur is None:
+        return enfant
+    p = await (
+        await conn.execute(
+            "select role, center_id, daycare_id from profiles where id = %s and coalesce(active, true)", (utilisateur,)
+        )
+    ).fetchone()
+    if p is None or (p["role"] not in roles and p["role"] != "admin"):
+        raise HTTPException(403, "action non permise pour ce compte")
+    if p["role"] == "educatrice" and (p["daycare_id"] is None or enfant["daycare_id"] != p["daycare_id"]):
+        raise HTTPException(403, "cet enfant n'est pas inscrit dans votre garderie")
+    if p["role"] == "agent" and (p["center_id"] is None or enfant["center_id"] != p["center_id"]):
+        raise HTTPException(403, "cet enfant n'est pas suivi dans votre centre")
+    return enfant
+
+
+SQL_ORIENTATION = """
+insert into messages (child_id, guardian_id, template_code, channel, language,
+                      scheduled_for, sent_at, status, is_simulated)
+select c.id, g.id, 'orientation', 'whatsapp', coalesce(g.language, 'ewe'),
+       now(),
+       case when %(simule)s::boolean then now() end,
+       case when %(simule)s::boolean then 'sent' else 'scheduled' end,
+       %(simule)s::boolean
+from children c
+join guardians g on g.child_id = c.id and g.is_primary
+where c.id = %(enfant)s
+returning id
+"""
+
+
 @router.post("/enfants", status_code=201)
 async def inscrire(
     request: Request,
@@ -108,14 +197,29 @@ async def inscrire(
         # Une éducatrice qui n'envoie pas de centre (inscription depuis sa garderie) donne
         # un enfant sans center_id : il sera rattaché plus tard, au premier passage au centre.
         centre_id = await _centre_de(conn, utilisateur) or await _id_centre(conn, s.catalogue, corps.centre)
+        # Une éducatrice inscrit dans sa garderie : sans cela, la base (RLS) lui cache
+        # l'enfant qu'elle vient d'inscrire.
+        garderie = await _garderie_de(conn, utilisateur)
         # Le déclencheur de la base crée le calendrier vaccinal de l'enfant.
         enfant = await (
             await conn.execute(
-                """insert into children (first_name, birth_date, sex, center_id, has_birth_certificate, zone_id, created_by)
-                   values (%s, %s, %s, %s, %s, (select zone_id from health_centers where id = %s),
+                """insert into children (first_name, birth_date, sex, center_id, daycare_id, has_birth_certificate,
+                                         zone_id, created_by)
+                   values (%s, %s, %s, %s, %s, %s,
+                           coalesce((select zone_id from health_centers where id = %s), %s),
                            (select id from profiles where id = %s))
                    returning id""",
-                (corps.prenom, corps.naissance, corps.sexe, centre_id, corps.acte_naissance, centre_id, utilisateur),
+                (
+                    corps.prenom,
+                    corps.naissance,
+                    corps.sexe,
+                    centre_id,
+                    garderie["id"] if garderie else None,
+                    corps.acte_naissance,
+                    centre_id,
+                    garderie["zone_id"] if garderie else None,
+                    utilisateur,
+                ),
             )
         ).fetchone()
         enfant_id = enfant["id"]
@@ -196,24 +300,180 @@ async def orientation(request: Request, enfant_id: UUID):
     s = request.app.state
     async with s.pool.connection() as conn:
         ligne = await (
-            await conn.execute(
-                """insert into messages (child_id, guardian_id, template_code, channel, language,
-                                         scheduled_for, sent_at, status, is_simulated)
-                   select c.id, g.id, 'orientation', 'whatsapp', coalesce(g.language, 'ewe'),
-                          now(),
-                          case when %(simule)s::boolean then now() end,
-                          case when %(simule)s::boolean then 'sent' else 'scheduled' end,
-                          %(simule)s::boolean
-                   from children c
-                   join guardians g on g.child_id = c.id and g.is_primary
-                   where c.id = %(enfant)s
-                   returning id""",
-                {"enfant": enfant_id, "simule": s.settings.simulation},
-            )
+            await conn.execute(SQL_ORIENTATION, {"enfant": enfant_id, "simule": s.settings.simulation})
         ).fetchone()
     if ligne is None:
         raise HTTPException(404, "enfant ou responsable introuvable")
     return {"id": str(ligne["id"])}
+
+
+# ---------- Garderie : présences, dépistages, problèmes signalés ----------
+
+
+@router.post("/enfants/{enfant_id}/presences")
+async def presence(
+    request: Request,
+    enfant_id: UUID,
+    corps: Presence,
+    utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
+):
+    """Arrivée de l'enfant à la garderie (present = true), ou annulation d'un pointage erroné."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        enfant = await _enfant_accessible(conn, utilisateur, enfant_id, ("educatrice",))
+        if corps.present:
+            await conn.execute(
+                """insert into attendances (child_id, day, daycare_id, recorded_by)
+                   values (%s, %s, %s, (select id from profiles where id = %s))
+                   on conflict (child_id, day) do nothing""",
+                (enfant_id, corps.date, enfant["daycare_id"], utilisateur),
+            )
+        else:
+            await conn.execute("delete from attendances where child_id = %s and day = %s", (enfant_id, corps.date))
+    return {"ok": True}
+
+
+@router.post("/enfants/{enfant_id}/depistages", status_code=201)
+async def depistage(
+    request: Request,
+    enfant_id: UUID,
+    corps: Depistage,
+    utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
+):
+    """Résultat d'un dépistage. « À orienter » envoie aussitôt le vocal d'orientation aux parents."""
+    s = request.app.state
+    async with s.pool.connection() as conn, conn.transaction():
+        enfant = await _enfant_accessible(conn, utilisateur, enfant_id, ("educatrice", "agent"))
+        await conn.execute(
+            """insert into screenings (child_id, age_months, result, screened_at, daycare_id, recorded_by)
+               values (%s, %s, %s, %s, %s, (select id from profiles where id = %s))
+               on conflict (child_id, age_months) do update
+                 set result = excluded.result, screened_at = excluded.screened_at,
+                     recorded_by = excluded.recorded_by""",
+            (enfant_id, corps.age_mois, corps.resultat, corps.date, enfant["daycare_id"], utilisateur),
+        )
+        message = None
+        if corps.resultat == "a_orienter":
+            message = await (
+                await conn.execute(SQL_ORIENTATION, {"enfant": enfant_id, "simule": s.settings.simulation})
+            ).fetchone()
+            if message is None:
+                # Pas de numéro de parent : le vocal ne peut pas partir, rien n'est enregistré.
+                raise HTTPException(422, "aucun numéro de parent pour envoyer le vocal d'orientation")
+    return {"ok": True, "message": str(message["id"]) if message else None}
+
+
+@router.post("/enfants/{enfant_id}/signalements", status_code=201)
+async def signaler(
+    request: Request,
+    enfant_id: UUID,
+    corps: NouveauSignalement,
+    utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
+):
+    """Problème signalé par l'éducatrice. La suite (parents, agent) passe par PATCH /signalements/{id}."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        enfant = await _enfant_accessible(conn, utilisateur, enfant_id, ("educatrice",))
+        ligne = await (
+            await conn.execute(
+                """insert into daycare_incidents (child_id, daycare_id, center_id, kind, note, life_threatening,
+                                                  emergency_called_at, created_by)
+                   values (%s, %s, %s, %s, %s, %s, case when %s then now() end,
+                           (select id from profiles where id = %s))
+                   returning id""",
+                (
+                    enfant_id,
+                    enfant["daycare_id"],
+                    enfant["center_id"] or enfant["centre_garderie"],
+                    corps.type,
+                    (corps.note or "").strip() or None,
+                    corps.danger_vital,
+                    corps.secours_appeles,
+                    utilisateur,
+                ),
+            )
+        ).fetchone()
+    return {"id": str(ligne["id"])}
+
+
+@router.patch("/signalements/{signalement_id}")
+async def suite_signalement(
+    request: Request,
+    signalement_id: UUID,
+    corps: SuiteSignalement,
+    utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
+):
+    """Étape suivante d'un signalement : l'éducatrice fait avancer la chaîne ; l'agent alerté peut le clore."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        sig = await (
+            await conn.execute(
+                "select id, child_id, center_id, agent_alerted_at, closed_at from daycare_incidents where id = %s for update",
+                (signalement_id,),
+            )
+        ).fetchone()
+        if sig is None:
+            raise HTTPException(404, "signalement introuvable")
+        if sig["closed_at"] is not None:
+            raise HTTPException(409, "ce signalement est déjà clos")
+        if utilisateur is not None:
+            p = await (
+                await conn.execute(
+                    "select role, center_id from profiles where id = %s and coalesce(active, true)", (utilisateur,)
+                )
+            ).fetchone()
+            agent_du_centre = (
+                p is not None
+                and p["role"] == "agent"
+                and sig["agent_alerted_at"] is not None
+                and p["center_id"] == sig["center_id"]
+            )
+            if agent_du_centre:
+                if corps.action != "clore":
+                    raise HTTPException(403, "l'agent peut seulement clore un signalement")
+            else:
+                await _enfant_accessible(conn, utilisateur, sig["child_id"], ("educatrice",))
+
+        if corps.action == "secours":
+            await conn.execute(
+                """update daycare_incidents set life_threatening = true,
+                          emergency_called_at = coalesce(emergency_called_at, now()) where id = %s""",
+                (signalement_id,),
+            )
+        elif corps.action == "parents":
+            if corps.canal is None:
+                raise HTTPException(422, "préciser le canal : appel ou vocal")
+            await conn.execute(
+                """update daycare_incidents set parents_contacted_at = now(), parents_channel = %s where id = %s""",
+                (corps.canal, signalement_id),
+            )
+        elif corps.action == "reponse":
+            if corps.reponse is None:
+                raise HTTPException(422, "préciser la réponse des parents")
+            await conn.execute(
+                """update daycare_incidents set parents_answer = %s, parents_answered_at = now(),
+                          parents_contacted_at = coalesce(parents_contacted_at, now())
+                   where id = %s""",
+                (corps.reponse, signalement_id),
+            )
+        elif corps.action == "alerter_agent":
+            if corps.motif is None:
+                raise HTTPException(422, "préciser pourquoi l'agent est alerté")
+            if sig["center_id"] is None:
+                raise HTTPException(422, "ni l'enfant ni la garderie ne sont rattachés à un centre de santé")
+            # Prénom et numéro des parents copiés : l'agent doit pouvoir rappeler la famille
+            # même si l'enfant n'est pas encore suivi dans son centre.
+            await conn.execute(
+                """update daycare_incidents i
+                      set agent_alerted_at = coalesce(i.agent_alerted_at, now()),
+                          agent_alert_reason = %s,
+                          child_first_name = c.first_name,
+                          parent_phone = (select g.phone from guardians g
+                                           where g.child_id = c.id order by g.is_primary desc limit 1)
+                     from children c
+                    where c.id = i.child_id and i.id = %s""",
+                (corps.motif, signalement_id),
+            )
+        else:
+            await conn.execute("update daycare_incidents set closed_at = now() where id = %s", (signalement_id,))
+    return {"ok": True}
 
 
 @router.post("/annonces", status_code=201)

@@ -5,7 +5,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { ajouterJours, ecartJours, iso } from "./dates";
 import { backend, chargerDepuisBase, doseVersBase, fusionnerLocal, seDeconnecter, sessionActuelle } from "./base";
 import { prochainRdv } from "./pev";
-import type { Enfant, MessageEnvoye, Pesee, Role, Session } from "./types";
+import type { Enfant, MessageEnvoye, Pesee, Role, Session, Signalement, TypeProbleme } from "./types";
 
 /** Libellés des comptes de démonstration (créés dans Supabase), affichés sur la page de connexion. */
 export const COMPTES_DEMO: Record<Role, Pick<Session, "role" | "nom" | "fonction">> = {
@@ -39,9 +39,18 @@ type Etat = {
   dernierInscrit: string | null;
   /** Enfants avancés dans le temps pendant la démo (remis à zéro ensemble). */
   simules: string[];
+  /** Problèmes signalés par la garderie (l'éducatrice voit les siens, l'agent ceux transmis à son centre). */
+  signalements: Signalement[];
   /** Dernière erreur de lecture ou d'écriture dans la base (affichée en bandeau). */
   erreur: string | null;
 };
+
+export type SuiteSignalement =
+  | { action: "secours" }
+  | { action: "parents"; canal: "appel" | "vocal" }
+  | { action: "reponse"; reponse: NonNullable<Signalement["reponseParents"]> }
+  | { action: "alerter_agent"; motif: NonNullable<Signalement["motifAgent"]> }
+  | { action: "clore" };
 
 type Actions = {
   /** Session ouverte par la page de connexion (Supabase Auth). */
@@ -57,6 +66,9 @@ type Actions = {
   traiterEmpechement: (id: string) => void;
   pointer: (id: string) => void;
   depister: (id: string, age: number, resultat: "ok" | "a_orienter") => void;
+  /** Crée un signalement et renvoie son identifiant. */
+  signaler: (id: string, probleme: { type: TypeProbleme; note?: string; dangerVital: boolean }) => Promise<string>;
+  suivreSignalement: (signalementId: string, suite: SuiteSignalement) => Promise<void>;
   envoyerAnnonce: (messageId: string, cible: string, nbFamilles: number) => Promise<number>;
   revenirAujourdhui: () => void;
   reinitialiser: () => void;
@@ -120,10 +132,11 @@ export const useStore = create<Etat & Actions>()(
         decalageJours: 0,
         dernierInscrit: null,
         simules: [],
+        signalements: [],
         erreur: null,
 
         ouvrirSession: (session) => {
-          set({ session, enfants: [], messages: [], erreur: null });
+          set({ session, enfants: [], messages: [], signalements: [], erreur: null });
           void get().rafraichir();
         },
         deconnecter: () => {
@@ -132,7 +145,7 @@ export const useStore = create<Etat & Actions>()(
           // On efface les données gardées dans le navigateur, sauf `dernierInscrit` :
           // c'est un identifiant de démonstration, et le parcours de démonstration s'en
           // sert pour rejoindre l'enfant après un changement de rôle (étapes 2 et 3).
-          set({ session: null, enfants: [], messages: [], decalageJours: 0 });
+          set({ session: null, enfants: [], messages: [], signalements: [], decalageJours: 0 });
           void seDeconnecter();
         },
 
@@ -228,19 +241,24 @@ export const useStore = create<Etat & Actions>()(
 
         pointer: (id) => {
           const auJour = auJourDe(get().decalageJours);
-          majEnfant(id, (e) => ({
-            ...e,
-            presences: e.presences.includes(auJour) ? e.presences.filter((p) => p !== auJour) : [auJour, ...e.presences],
+          const e = get().enfants.find((x) => x.id === id);
+          if (!e) return;
+          const present = !e.presences.includes(auJour);
+          majEnfant(id, (x) => ({
+            ...x,
+            presences: present ? [auJour, ...x.presences] : x.presences.filter((p) => p !== auJour),
           }));
+          // Enregistré dans la base : l'arrivée reste après une déconnexion et se voit sur tous les appareils.
+          ecrire(() => backend(`app/enfants/${id}/presences`, "POST", { date: auJour, present }));
         },
 
         depister: (id, age, resultat) => {
           const cle = String(age);
           majEnfant(id, (e) => ({ ...e, depistages: { ...e.depistages, [cle]: resultat } }));
-          if (resultat !== "a_orienter") return;
-          // Le vocal part par le backend. S'il échoue, on efface la marque : l'écran ne
-          // doit pas afficher « Orienté » alors que la mère n'a rien reçu.
-          backend(`app/enfants/${id}/orientation`, "POST", {})
+          // Le résultat est enregistré dans la base ; « à orienter » envoie aussi le vocal
+          // d'orientation aux parents. En cas d'échec, on efface la marque : l'écran ne doit
+          // pas afficher « Orienté » alors que rien n'est enregistré ni envoyé.
+          backend(`app/enfants/${id}/depistages`, "POST", { age_mois: age, resultat, date: auJourDe(get().decalageJours) })
             .then(() => get().rafraichir())
             .catch((e: Error) => {
               majEnfant(id, (x) => ({
@@ -252,6 +270,31 @@ export const useStore = create<Etat & Actions>()(
               }));
               set({ erreur: e.message });
             });
+        },
+
+        signaler: async (id, probleme) => {
+          try {
+            const { id: signalementId } = await backend<{ id: string }>(`app/enfants/${id}/signalements`, "POST", {
+              type: probleme.type,
+              note: probleme.note,
+              danger_vital: probleme.dangerVital,
+            });
+            await get().rafraichir();
+            return signalementId;
+          } catch (e) {
+            set({ erreur: (e as Error).message });
+            throw e;
+          }
+        },
+
+        suivreSignalement: async (signalementId, suite) => {
+          try {
+            await backend(`app/signalements/${signalementId}`, "PATCH", suite);
+            await get().rafraichir();
+          } catch (e) {
+            set({ erreur: (e as Error).message });
+            throw e;
+          }
         },
 
         envoyerAnnonce: async (messageId, cible, nbFamilles) => {
@@ -291,6 +334,7 @@ export const useStore = create<Etat & Actions>()(
             const base = await chargerDepuisBase();
             set((s) => ({
               enfants: fusionnerLocal(base.enfants, s.enfants),
+              signalements: base.signalements,
               // annonces et orientations restent locales (id commençant par « n »)
               messages: [...base.messages, ...s.messages.filter((m) => m.id.startsWith("n"))].sort((a, b) =>
                 b.date.localeCompare(a.date),
@@ -326,7 +370,7 @@ export const useStore = create<Etat & Actions>()(
             useStore.setState({ session });
             await useStore.getState().rafraichir();
           } else {
-            useStore.setState({ session: null, enfants: [], messages: [] });
+            useStore.setState({ session: null, enfants: [], messages: [], signalements: [] });
           }
           useStore.setState({ hydrate: true });
         })();

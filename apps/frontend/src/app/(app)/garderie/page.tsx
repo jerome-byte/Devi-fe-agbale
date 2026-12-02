@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Personne } from "@/components/enfant-ui";
 import { useEnfantsDuPerimetre } from "@/components/shell/compteurs";
+import { SignalementsGarderie } from "@/components/signalement";
 import { Avatar, Carte, CarteEntete, Indicateur, LienBouton, Pagination, Recherche, Tableau, Vide, usePagination } from "@/components/ui";
 import { ageMois, dateLongue, libelleAge } from "@/lib/dates";
 import { alertesEnfant } from "@/lib/regles";
@@ -52,6 +53,11 @@ export default function Garderie() {
         <Indicateur libelle="Enfants inscrits" valeur={inscrits.length} icone={Users} href="/enfants" />
         <Indicateur libelle="Présents aujourd'hui" valeur={presents.length} sous={`${inscrits.length ? Math.round((presents.length / inscrits.length) * 100) : 0} % de l'effectif`} icone={UserCheck} ton="ok" />
         <Indicateur libelle="Mesures à faire" valeur={mesures.length} sous="Poids et taille du mois" icone={Ruler} ton={mesures.length ? "warn" : "neutre"} />
+      </div>
+
+      {/* En tête de page : un problème en cours passe avant les arrivées et les mesures. */}
+      <div className="mb-4 empty:hidden">
+        <SignalementsGarderie enfants={inscrits} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">

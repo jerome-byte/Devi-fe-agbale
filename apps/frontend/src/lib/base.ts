@@ -11,7 +11,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { TOUTES_DOSES } from "./pev";
-import type { CentreId, Enfant, Langue, MessageEnvoye, Reponse, Role, Session, Sexe } from "./types";
+import type { CentreId, Enfant, Langue, MessageEnvoye, Reponse, Role, Session, Sexe, Signalement } from "./types";
 import { CENTRES } from "./voix";
 
 const URL_SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -162,7 +162,6 @@ type LigneEnfant = {
   first_name: string;
   birth_date: string;
   sex: Sexe;
-  has_birth_certificate: boolean;
   created_at: string;
   is_demo: boolean;
   health_centers: { name: string } | null;
@@ -183,6 +182,53 @@ type LigneMessage = {
   responded_at: string | null;
 };
 
+type LigneSignalement = {
+  id: string;
+  child_id: string;
+  kind: Signalement["type"];
+  note: string | null;
+  life_threatening: boolean;
+  emergency_called_at: string | null;
+  parents_contacted_at: string | null;
+  parents_channel: Signalement["canalParents"];
+  parents_answer: Signalement["reponseParents"];
+  parents_answered_at: string | null;
+  agent_alerted_at: string | null;
+  agent_alert_reason: Signalement["motifAgent"];
+  child_first_name: string | null;
+  parent_phone: string | null;
+  closed_at: string | null;
+  created_at: string;
+  daycares: { name: string } | null;
+};
+
+/**
+ * Lecture d'une table de la garderie (sql/10_garderie.sql). Tant que le script n'a pas été
+ * exécuté sur Supabase, la table manque : on renvoie une liste vide au lieu de bloquer l'application.
+ */
+async function lireGarderie<T>(requete: PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }>, nom: string): Promise<T[]> {
+  const { data, error } = await requete;
+  if (!error) return (data ?? []) as T[];
+  if (error.code === "42P01" || error.code === "PGRST205" || /does not exist|schema cache/i.test(error.message)) return [];
+  throw new Error(`Lecture des ${nom} : ${error.message}`);
+}
+
+/**
+ * Actes de naissance lisibles par l'utilisateur. Depuis sql/10_garderie.sql, la colonne n'est plus
+ * lisible dans children : l'agent passe par la vue v_actes_naissance. Avant ce script, la vue
+ * n'existe pas encore : on lit alors l'ancienne colonne, pour que l'application marche dans les deux cas.
+ */
+async function lireActes(sb: SupabaseClient): Promise<{ child_id: string; has_birth_certificate: boolean }[]> {
+  const vue = await sb.from("v_actes_naissance").select("child_id, has_birth_certificate");
+  if (!vue.error) return (vue.data ?? []) as { child_id: string; has_birth_certificate: boolean }[];
+  const ancienne = await sb.from("children").select("id, has_birth_certificate");
+  if (ancienne.error) return [];
+  return ((ancienne.data ?? []) as { id: string; has_birth_certificate: boolean }[]).map((l) => ({
+    child_id: l.id,
+    has_birth_certificate: l.has_birth_certificate,
+  }));
+}
+
 /** Date-heure locale sans fuseau (format utilisé par les écrans). */
 function dateLocale(horodatage: string) {
   const d = new Date(horodatage);
@@ -190,13 +236,15 @@ function dateLocale(horodatage: string) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages: MessageEnvoye[] }> {
+export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages: MessageEnvoye[]; signalements: Signalement[] }> {
   const sb = supabase();
-  const [enf, msg] = await Promise.all([
+  // Présences des 120 derniers jours : assez pour l'écran du jour et l'historique récent.
+  const depuis = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
+  const [enf, msg, presences, depistages, signalements] = await Promise.all([
     sb
       .from("children")
       .select(
-        `id, first_name, birth_date, sex, has_birth_certificate, created_at, is_demo,
+        `id, first_name, birth_date, sex, created_at, is_demo,
          health_centers(name), zones(name), daycares(name),
          guardians(name, phone, language, is_primary),
          appointments(status, done_at, vaccine_schedule(vaccine_code, dose)),
@@ -209,6 +257,15 @@ export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages
       .in("status", ["sent", "delivered", "listened"])
       .order("sent_at", { ascending: false })
       .limit(1000),
+    lireGarderie<{ child_id: string; day: string }>(sb.from("attendances").select("child_id, day").gte("day", depuis), "présences"),
+    lireGarderie<{ child_id: string; age_months: number; result: "ok" | "a_orienter" }>(
+      sb.from("screenings").select("child_id, age_months, result"),
+      "dépistages",
+    ),
+    lireGarderie<LigneSignalement>(
+      sb.from("daycare_incidents").select("*, daycares(name)").order("created_at", { ascending: false }).limit(200),
+      "signalements",
+    ),
   ]);
   if (enf.error) throw new Error(`Lecture des enfants : ${enf.error.message}`);
   if (msg.error) throw new Error(`Lecture des messages : ${msg.error.message}`);
@@ -234,6 +291,14 @@ export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages
     reponsesParEnfant.set(m.child_id, liste);
   }
 
+  // Acte de naissance : vue réservée à l'agent (sql/10_garderie.sql) ; l'éducatrice n'y a pas accès.
+  const actes = new Map((await lireActes(sb)).map((a) => [a.child_id, a.has_birth_certificate]));
+
+  const presencesParEnfant = new Map<string, string[]>();
+  for (const p of presences) presencesParEnfant.set(p.child_id, [...(presencesParEnfant.get(p.child_id) ?? []), p.day]);
+  const depistagesParEnfant = new Map<string, Record<string, "ok" | "a_orienter">>();
+  for (const d of depistages) depistagesParEnfant.set(d.child_id, { ...depistagesParEnfant.get(d.child_id), [String(d.age_months)]: d.result });
+
   const enfants: Enfant[] = [];
   for (const l of (enf.data ?? []) as unknown as LigneEnfant[]) {
     // Les centres créés par le pilotage n'ont pas encore d'audio : on garde leur nom pour l'affichage.
@@ -258,7 +323,7 @@ export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages
       centreNom: l.health_centers?.name ?? "",
       quartier: l.zones?.name ?? "",
       garderie: l.daycares?.name ?? null,
-      acteNaissance: l.has_birth_certificate,
+      acteNaissance: actes.get(l.id) ?? false,
       inscritLe: l.created_at.slice(0, 10),
       vaccins,
       pesees: l.weigh_ins
@@ -270,19 +335,41 @@ export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages
         }))
         .sort((a, b) => a.date.localeCompare(b.date)),
       reponses: (reponsesParEnfant.get(l.id) ?? []).sort((a, b) => a.date.localeCompare(b.date)),
-      presences: [],
-      depistages: {},
+      presences: (presencesParEnfant.get(l.id) ?? []).sort((a, b) => b.localeCompare(a)),
+      depistages: depistagesParEnfant.get(l.id) ?? {},
       demo: !l.is_demo, // enfants inscrits pendant la démo, pas ceux du seed
     });
   }
 
   const ids = new Set(enfants.map((e) => e.id));
-  return { enfants, messages: messages.filter((m) => m.enfantId && ids.has(m.enfantId)) };
+  return {
+    enfants,
+    messages: messages.filter((m) => m.enfantId && ids.has(m.enfantId)),
+    signalements: signalements.map((s) => ({
+      id: s.id,
+      enfantId: s.child_id,
+      garderie: s.daycares?.name ?? null,
+      type: s.kind,
+      note: s.note,
+      dangerVital: s.life_threatening,
+      secoursAppelesLe: s.emergency_called_at && dateLocale(s.emergency_called_at),
+      parentsPrevenusLe: s.parents_contacted_at && dateLocale(s.parents_contacted_at),
+      canalParents: s.parents_channel,
+      reponseParents: s.parents_answer,
+      reponseLe: s.parents_answered_at && dateLocale(s.parents_answered_at),
+      agentAlerteLe: s.agent_alerted_at && dateLocale(s.agent_alerted_at),
+      motifAgent: s.agent_alert_reason,
+      prenomEnfant: s.child_first_name,
+      telephoneParents: s.parent_phone,
+      closLe: s.closed_at && dateLocale(s.closed_at),
+      creeLe: dateLocale(s.created_at),
+    })),
+  };
 }
 
 /**
- * Garde ce que la base ne stocke pas encore (nom de famille, présences à la garderie,
- * dépistages, empêchements traités) quand on recharge depuis la base.
+ * Garde ce que la base ne stocke pas encore (nom de famille, empêchements traités) quand on
+ * recharge depuis la base. Présences et dépistages viennent de la base depuis le 2 décembre.
  */
 export function fusionnerLocal(base: Enfant[], avant: Enfant[]): Enfant[] {
   const parId = new Map(avant.map((e) => [e.id, e]));
@@ -295,8 +382,6 @@ export function fusionnerLocal(base: Enfant[], avant: Enfant[]): Enfant[] {
       nom: e.nom || a.nom,
       quartier: e.quartier || a.quartier,
       garderie: e.garderie ?? a.garderie,
-      presences: a.presences,
-      depistages: a.depistages,
       reponses: e.reponses.map((r) => (traitees.has(`${r.date}|${r.choix}`) ? { ...r, traitee: true } : r)),
     };
   });

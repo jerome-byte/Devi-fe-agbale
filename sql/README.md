@@ -43,6 +43,26 @@ enfants qui ont déjà une alerte de stagnation, si bien que des enfants « à s
 ou « à orienter » n'avaient aucune alerte. À exécuter une fois dans le SQL Editor,
 après `07`. Rejouable.
 
+### Garderie : présences, dépistages et signalements (2 déc.)
+
+`10_garderie.sql` crée trois tables, lisibles selon le rôle (RLS) et écrites seulement
+par le backend :
+
+- `attendances` : l'arrivée d'un enfant à la garderie (une ligne par enfant et par jour) ;
+- `screenings` : le résultat d'un dépistage aux âges clés ;
+- `daycare_incidents` : un problème signalé par l'éducatrice et la chaîne qui suit
+  (secours si la vie de l'enfant est en danger, parents d'abord, puis agent de santé).
+  L'agent ne voit que les signalements transmis à son centre.
+
+Il cache aussi à l'éducatrice, dans la base et plus seulement à l'écran, les vaccins,
+les messages, les alertes qui ne lui sont pas destinées et l'acte de naissance. L'agent
+lit l'acte de naissance par la vue `v_actes_naissance`. `06_securite_roles.sql` contient
+les mêmes règles : le rejouer ne rouvre rien.
+
+Le script rattache aussi à leur garderie les enfants inscrits par une éducatrice avant
+le 2 décembre (le backend ne remplissait pas `daycare_id`). À exécuter une fois dans le
+SQL Editor, après `07` et `08`. Rejouable.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux

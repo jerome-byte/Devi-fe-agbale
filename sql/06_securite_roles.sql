@@ -71,8 +71,14 @@ end $$;
 -- La clé publique seule (anon) ne lit plus rien de personnel.
 revoke select on public.profiles, public.children, public.guardians, public.appointments,
                  public.weigh_ins, public.messages, public.alerts from anon;
-grant select on public.profiles, public.children, public.guardians, public.appointments,
+grant select on public.profiles, public.guardians, public.appointments,
                 public.weigh_ins, public.messages, public.alerts to authenticated;
+-- Enfants : toutes les colonnes sauf l'acte de naissance, que l'agent lit par la vue
+-- v_actes_naissance (sql/10_garderie.sql). Une règle de ligne ne peut pas cacher une colonne.
+revoke select on public.children from authenticated;
+grant select (id, qr_token, first_name, birth_date, sex, center_id, daycare_id, zone_id,
+              distance_km, is_demo, created_by, created_at)
+  on public.children to authenticated;
 
 -- Profil : chacun lit le sien (l'administrateur lit tout).
 drop policy if exists lecture_profil on public.profiles;
@@ -90,16 +96,41 @@ create policy lecture_par_role on public.children for select to authenticated
   );
 
 -- Tables liées à un enfant : visibles seulement si l'enfant l'est.
+-- (Tuteurs et pesées : l'éducatrice en a besoin pour appeler les parents et suivre la croissance.)
 do $$
 declare t text;
 begin
-  foreach t in array array['guardians','appointments','weigh_ins','messages','alerts'] loop
+  foreach t in array array['guardians','weigh_ins'] loop
     execute format('drop policy if exists lecture_par_role on public.%I', t);
     execute format(
       'create policy lecture_par_role on public.%I for select to authenticated
          using (exists (select 1 from public.children c where c.id = %I.child_id))', t, t);
   end loop;
 end $$;
+
+-- Ce que l'éducatrice ne voit pas (décision du 2 décembre) : ni les vaccins (rendez-vous),
+-- ni les messages envoyés aux familles, ni les alertes qui ne lui sont pas destinées.
+-- Avant, seul l'écran les cachait : la base les lui laissait lire.
+drop policy if exists lecture_par_role on public.appointments;
+create policy lecture_par_role on public.appointments for select to authenticated
+  using (
+    public.mon_role() is distinct from 'educatrice'
+    and exists (select 1 from public.children c where c.id = appointments.child_id)
+  );
+
+drop policy if exists lecture_par_role on public.messages;
+create policy lecture_par_role on public.messages for select to authenticated
+  using (
+    public.mon_role() is distinct from 'educatrice'
+    and exists (select 1 from public.children c where c.id = messages.child_id)
+  );
+
+drop policy if exists lecture_par_role on public.alerts;
+create policy lecture_par_role on public.alerts for select to authenticated
+  using (
+    (public.mon_role() is distinct from 'educatrice' or target_role = 'educatrice')
+    and exists (select 1 from public.children c where c.id = alerts.child_id)
+  );
 
 -- ---------- 5. Vues nominatives : plus accessibles avec la clé publique --
 -- Ces vues contiennent des prénoms ou des données par enfant. Elles restent

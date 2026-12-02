@@ -5,6 +5,7 @@ import { animate, motion, useInView, useMotionValue, useTransform } from "motion
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ACCUEIL } from "@/components/shell/nav";
 import { useStore } from "@/lib/store";
 import { cn, couleurDe, initiales } from "@/lib/utils";
@@ -768,5 +769,51 @@ export function Chargement({ libelle = "Chargement..." }: { libelle?: string }) 
     <p className="flex items-center gap-2 px-4 py-6 text-muted">
       <Loader2 size={16} className="animate-spin" /> {libelle}
     </p>
+  );
+}
+
+/* ------------------------------------------------------------------ fenêtre */
+
+/** Fenêtre au-dessus de la page (Échap ou clic à côté pour fermer). */
+export function Fenetre({
+  titre,
+  onFermer,
+  children,
+  className,
+}: {
+  titre: ReactNode;
+  onFermer: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  useEffect(() => {
+    const touche = (e: KeyboardEvent) => e.key === "Escape" && onFermer();
+    window.addEventListener("keydown", touche);
+    return () => window.removeEventListener("keydown", touche);
+  }, [onFermer]);
+  // Rendue directement dans <body> : sinon un parent de la page peut la faire passer
+  // sous le bouton de scan flottant (contexte d'empilement).
+  return createPortal(
+    <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:px-3">
+      <div className="absolute inset-0 animate-fade-in bg-black/40" onClick={onFermer} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof titre === "string" ? titre : undefined}
+        className={cn(
+          "relative flex max-h-[92vh] w-full animate-scale-in flex-col overflow-hidden rounded-t-xl border border-line bg-card shadow-2xl sm:max-w-lg sm:rounded-lg",
+          className,
+        )}
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <h2 className="text-[1rem] font-semibold">{titre}</h2>
+          <button onClick={onFermer} className="grid size-8 place-items-center rounded-md text-muted hover:bg-card-muted hover:text-fg" aria-label="Fermer">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="overflow-y-auto pb-[env(safe-area-inset-bottom)]">{children}</div>
+      </div>
+    </div>,
+    document.body,
   );
 }

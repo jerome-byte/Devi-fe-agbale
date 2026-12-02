@@ -37,6 +37,7 @@ import { CourbeCroissance, LegendeCroissance } from "./courbe-croissance";
 import { PastilleAlerte } from "./enfant-ui";
 import { LecteurAudio } from "./lecteur-audio";
 import { TelephoneWhatsApp } from "./telephone-whatsapp";
+import { BoutonSignaler } from "./signalement";
 import {
   Anneau,
   Avatar,
@@ -124,11 +125,13 @@ export function Carnet({ id }: { id: string }) {
             <LienBouton href={`/carte/${enfant.id}`} variante="secondaire" icone={Printer}>
               Carte QR
             </LienBouton>
-            {!educ && (
+            {/* L'éducatrice voit le numéro des parents pour les appeler (décision du 2 décembre). */}
+            {enfant.mere.telephone && (
               <a href={`tel:${enfant.mere.telephone.replaceAll(" ", "")}`} className="inline-flex h-10 items-center gap-2 rounded-md bg-primary-600 px-3.5 text-[0.92rem] font-medium text-white hover:bg-primary-700 dark:bg-primary-500">
-                <Phone size={17} /> Appeler la mère
+                <Phone size={17} /> {educ ? "Appeler les parents" : "Appeler la mère"}
               </a>
             )}
+            {educ && <BoutonSignaler enfant={enfant} />}
           </>
         }
       >

@@ -56,6 +56,30 @@ export type MessageEnvoye = {
   local?: boolean;
 };
 
+export type TypeProbleme = "fievre" | "chute" | "digestif" | "alimentation" | "respiration" | "comportement" | "autre";
+
+/** Problème signalé par l'éducatrice, et la chaîne qui suit (secours, parents, agent). */
+export type Signalement = {
+  id: string;
+  enfantId: string;
+  garderie: string | null;
+  type: TypeProbleme;
+  note: string | null;
+  dangerVital: boolean;
+  secoursAppelesLe: string | null;
+  parentsPrevenusLe: string | null;
+  canalParents: "appel" | "vocal" | null;
+  reponseParents: "viennent" | "evacuation" | "pas_de_reponse" | null;
+  reponseLe: string | null;
+  agentAlerteLe: string | null;
+  motifAgent: "pas_de_reponse" | "evacuation" | "persiste" | "urgence" | null;
+  /** Copiés pour l'agent au moment de l'alerte. */
+  prenomEnfant: string | null;
+  telephoneParents: string | null;
+  closLe: string | null;
+  creeLe: string;
+};
+
 export type Session = {
   role: Role;
   nom: string;
