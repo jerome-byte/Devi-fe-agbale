@@ -65,19 +65,20 @@ export function useNoterConsultation(enfantId: string, actif: boolean) {
 }
 
 /** Historique du dossier : qui a inscrit, vacciné, pesé ou consulté, et quand. */
-export function HistoriqueDossier({ enfantId }: { enfantId: string }) {
+export function HistoriqueDossier({ enfantId, anciensIds = [] }: { enfantId: string; anciensIds?: string[] }) {
   const [lignes, setLignes] = useState<LigneJournal[] | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
   useEffect(() => {
     let actif = true;
-    lireJournal(enfantId)
+    lireJournal(enfantId, anciensIds)
       .then((l) => actif && setLignes(l))
       .catch((e: Error) => actif && setErreur(e.message));
     return () => {
       actif = false;
     };
-  }, [enfantId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enfantId, anciensIds.join(",")]);
 
   return (
     <Carte>

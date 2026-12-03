@@ -13,6 +13,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from . import doublons
 from .envoi import envoyer_lot
 from .journal import journaliser, journaliser_consultation
 from .securite import admin, roles_permis
@@ -45,6 +46,20 @@ class Inscription(BaseModel):
     vaccins_faits: list[DoseFaite] = []
     poids_kg: float | None = None
     taille_cm: float | None = None
+    # Anti-doublon (agent) : dossier existant choisi (« c'est le même enfant »), ou dossiers
+    # écartés (« ce n'est pas le même »). L'éducatrice n'envoie jamais ces champs.
+    doublon_de: UUID | None = None
+    pas_doublon_de: list[UUID] = Field(default=[], max_length=20)
+
+
+class RechercheDoublon(BaseModel):
+    prenom: str = Field(min_length=1, max_length=80)
+    naissance: date
+    telephone: str = Field(min_length=4, max_length=40)
+
+
+class DecisionDoublon(BaseModel):
+    decision: Literal["meme", "different"]
 
 
 class Vaccination(BaseModel):
@@ -237,10 +252,36 @@ async def inscrire(
         # Un agent inscrit toujours dans son propre centre, y compris un centre créé par le pilotage.
         # Une éducatrice qui n'envoie pas de centre (inscription depuis sa garderie) donne
         # un enfant sans center_id : il sera rattaché plus tard, au premier passage au centre.
-        centre_id = await _centre_de(conn, utilisateur) or await _id_centre(conn, s.catalogue, corps.centre)
+        centre_agent = await _centre_de(conn, utilisateur)
+        centre_id = centre_agent or await _id_centre(conn, s.catalogue, corps.centre)
         # Une éducatrice inscrit dans sa garderie : sans cela, la base (RLS) lui cache
         # l'enfant qu'elle vient d'inscrire.
         garderie = await _garderie_de(conn, utilisateur)
+        role = await _role(conn, utilisateur)
+
+        # Anti-doublon : le même enfant déjà inscrit (garderie ou centre) ? Les trois critères
+        # concordent : on complète son dossier. Doute : l'agent a tranché (doublon_de), ou le
+        # doute est noté pour lui.
+        liste = await doublons.candidats(
+            conn, corps.prenom, corps.naissance, corps.telephone, role, centre_agent,
+            garderie["id"] if garderie else None,
+        )
+        if corps.doublon_de is not None:
+            if role == "educatrice":
+                raise HTTPException(403, "action non permise pour ce compte")
+            existant = doublons.verifier_choix(corps.doublon_de, liste)
+        else:
+            surs = [c for c in liste if doublons.certitude(c) == "sur" and c["id"] not in corps.pas_doublon_de]
+            existant = surs[0] if surs else None
+        if existant is not None:
+            await _completer(conn, existant["id"], corps, utilisateur, role, centre_agent, garderie)
+            await journaliser(
+                conn, utilisateur, "inscription", existant["id"],
+                {"dossier_existant": True, "choisi_par_l_agent": corps.doublon_de is not None},
+            )
+            await conn.execute("select * from run_rules(current_date, %s, false, 0)", (existant["id"],))
+            taches.add_task(envoyer_lot, s.pool, s.catalogue, s.client, s.settings)
+            return {"id": str(existant["id"]), "complete": True, "lieu": doublons.resume(existant)["lieu"]}
         # Le déclencheur de la base crée le calendrier vaccinal de l'enfant.
         enfant = await (
             await conn.execute(
@@ -297,9 +338,157 @@ async def inscrire(
             enfant_id,
             {"vaccins_faits": len(corps.vaccins_faits), "pesee": bool(corps.poids_kg), "garderie": bool(garderie)},
         )
+        # Doutes restants : écartés par l'agent, ou à trancher par lui (inscription par l'éducatrice).
+        for c in liste:
+            if c["id"] in corps.pas_doublon_de:
+                await doublons.noter_doute(conn, enfant_id, c, "different", utilisateur, centre_agent)
+            else:
+                await doublons.noter_doute(conn, enfant_id, c, centre=centre_agent)
 
     taches.add_task(envoyer_lot, s.pool, s.catalogue, s.client, s.settings)
-    return {"id": str(enfant_id)}
+    return {"id": str(enfant_id), "complete": False}
+
+
+async def _completer(conn, enfant_id: UUID, corps: Inscription, utilisateur: UUID | None, role: str | None,
+                     centre_agent: int | None, garderie: dict | None) -> None:
+    """Complète le dossier existant avec ce que la nouvelle inscription apporte (anti-doublon)."""
+    await conn.execute(
+        """update children set
+             center_id = coalesce(center_id, %(centre)s),
+             daycare_id = coalesce(daycare_id, %(garderie)s),
+             zone_id = coalesce(zone_id, (select zone_id from health_centers where id = %(centre)s), %(zone)s),
+             has_birth_certificate = has_birth_certificate or %(acte)s,
+             birth_cert_resolved_at = case when not has_birth_certificate and %(acte)s then current_date
+                                           else birth_cert_resolved_at end
+           where id = %(id)s""",
+        {
+            "id": enfant_id,
+            "centre": centre_agent,
+            "garderie": garderie["id"] if garderie else None,
+            "zone": garderie["zone_id"] if garderie else None,
+            # L'acte de naissance et les vaccins restent du ressort de l'agent.
+            "acte": corps.acte_naissance if role != "educatrice" else False,
+        },
+    )
+    # Deux numéros différents : les deux sont gardés (le nouveau comme second responsable).
+    await conn.execute(
+        """insert into guardians (child_id, name, phone, language, channel_pref, is_primary, consent_at)
+           select %s, %s, %s, %s, 'whatsapp', false, now()
+            where not exists (select 1 from guardians g where g.child_id = %s
+                               and telephone_cle(g.phone) = telephone_cle(%s))""",
+        (enfant_id, corps.tuteur_nom, corps.telephone, LANGUES.get(corps.langue, "ewe"), enfant_id, corps.telephone),
+    )
+    if role != "educatrice":
+        for d in corps.vaccins_faits:
+            await conn.execute(
+                SQL_DOSE_FAITE, {"enfant": enfant_id, "code": d.code, "dose": d.dose, "date": d.date, "par": utilisateur}
+            )
+    if corps.poids_kg:
+        await conn.execute(
+            """insert into weigh_ins (child_id, measured_at, weight_kg, height_cm, recorded_by)
+               select %s, current_date, %s, %s, (select id from profiles where id = %s)
+                where not exists (select 1 from weigh_ins where child_id = %s and measured_at = current_date)""",
+            (enfant_id, corps.poids_kg, corps.taille_cm, utilisateur, enfant_id),
+        )
+
+
+def _agent_ou_admin(utilisateur: UUID | None, role: str | None) -> None:
+    """Les doublons : l'agent ou l'administrateur, jamais l'éducatrice (en plus de la dépendance de la route)."""
+    if utilisateur is not None and role not in ("agent", "admin"):
+        raise HTTPException(403, "action non permise pour ce compte")
+
+
+@router.post("/enfants/doublons", dependencies=[Depends(roles_permis("agent", "admin"))])
+async def chercher_doublons(request: Request, corps: RechercheDoublon, utilisateur: Utilisateur = None):
+    """Avant d'inscrire : le même enfant est-il déjà inscrit (garderie ou centre) ? Agent seulement :
+    l'éducatrice ne voit jamais cet écran."""
+    async with request.app.state.pool.connection() as conn:
+        role = await _role(conn, utilisateur)
+        _agent_ou_admin(utilisateur, role)
+        liste = await doublons.candidats(
+            conn, corps.prenom, corps.naissance, corps.telephone, role, await _centre_de(conn, utilisateur), None
+        )
+    return [doublons.resume(c) for c in liste]
+
+
+SQL_DOUTES = """
+select dp.id, dp.raison, dp.created_at,
+       n.id as n_id, n.first_name as n_prenom, n.birth_date as n_naissance, n.sex as n_sexe,
+       (select g.phone from guardians g where g.child_id = n.id order by g.is_primary desc limit 1) as n_tel,
+       concat_ws(' · ', nd.name, nh.name) as n_lieu, n.created_at as n_cree,
+       e.id as e_id, e.first_name as e_prenom, e.birth_date as e_naissance, e.sex as e_sexe,
+       (select g.phone from guardians g where g.child_id = e.id order by g.is_primary desc limit 1) as e_tel,
+       concat_ws(' · ', ed.name, eh.name) as e_lieu, e.created_at as e_cree
+  from doublons_possibles dp
+  join children n on n.id = dp.child_id
+  join children e on e.id = dp.candidat_id
+  left join daycares nd on nd.id = n.daycare_id left join health_centers nh on nh.id = n.center_id
+  left join daycares ed on ed.id = e.daycare_id left join health_centers eh on eh.id = e.center_id
+ where dp.statut = 'a_verifier'
+   and (%(centre)s::int is null or dp.center_id = %(centre)s::int)
+ order by dp.created_at
+ limit 50
+"""
+
+
+def _fiche(l: dict, p: str) -> dict:
+    return {
+        "id": str(l[f"{p}_id"]),
+        "prenom": l[f"{p}_prenom"],
+        "naissance": l[f"{p}_naissance"].isoformat(),
+        "sexe": l[f"{p}_sexe"],
+        "telephone": doublons.masquer(l[f"{p}_tel"]),
+        "lieu": l[f"{p}_lieu"] or "Sans structure",
+        "inscrit_le": l[f"{p}_cree"].date().isoformat(),
+    }
+
+
+@router.get("/doublons", dependencies=[Depends(roles_permis("agent", "admin"))])
+async def lister_doublons(request: Request, utilisateur: Utilisateur = None):
+    """Doutes à trancher par l'agent de ce centre (deux dossiers, peut-être le même enfant)."""
+    async with request.app.state.pool.connection() as conn:
+        role = await _role(conn, utilisateur)
+        _agent_ou_admin(utilisateur, role)
+        centre = await _centre_de(conn, utilisateur) if role == "agent" else None
+        if role == "agent" and centre is None:
+            return []
+        lignes = await (await conn.execute(SQL_DOUTES, {"centre": centre})).fetchall()
+    return [
+        {"id": str(l["id"]), "raison": l["raison"], "nouveau": _fiche(l, "n"), "existant": _fiche(l, "e")}
+        for l in lignes
+    ]
+
+
+@router.post("/doublons/{doute_id}", dependencies=[Depends(roles_permis("agent", "admin"))])
+async def trancher_doublon(request: Request, doute_id: UUID, corps: DecisionDoublon, utilisateur: Utilisateur = None):
+    """L'agent tranche : même enfant (les deux dossiers sont réunis dans le plus ancien) ou enfants différents."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        d = await (
+            await conn.execute(
+                "select child_id, candidat_id, center_id, statut from doublons_possibles where id = %s for update",
+                (doute_id,),
+            )
+        ).fetchone()
+        if d is None or d["statut"] != "a_verifier":
+            raise HTTPException(404, "doute introuvable ou déjà tranché")
+        role = await _role(conn, utilisateur)
+        _agent_ou_admin(utilisateur, role)
+        if role == "agent" and d["center_id"] != await _centre_de(conn, utilisateur):
+            raise HTTPException(403, "ce doute concerne un autre centre")
+        if corps.decision == "different":
+            await conn.execute(
+                "update doublons_possibles set statut = 'different', decided_by = (select id from profiles where id = %s), "
+                "decided_at = now() where id = %s",
+                (utilisateur, doute_id),
+            )
+            return {"ok": True, "garde": None}
+        # Même enfant : le dossier existant (le plus ancien) est gardé et complété.
+        garder, retirer = d["candidat_id"], d["child_id"]
+        await journaliser(conn, utilisateur, "fusion", garder, {"dossier_reuni": str(retirer)})
+        await conn.execute(
+            "select fusionner_enfants(%s, %s, (select id from profiles where id = %s))", (garder, retirer, utilisateur)
+        )
+    return {"ok": True, "garde": str(garder)}
 
 
 Utilisateur = Annotated[UUID | None, Header(alias="x-devi-utilisateur")]

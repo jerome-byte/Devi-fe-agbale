@@ -22,11 +22,12 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import { useMemo, useState } from "react";
 import { TelephoneWhatsApp } from "@/components/telephone-whatsapp";
-import { Bouton, Carte, CarteCorps, CarteEntete, Champ, EntetePage, LienBouton, LigneInfo, Pastille, Selecteur, Tableau } from "@/components/ui";
+import { Bouton, Carte, CarteCorps, CarteEntete, Champ, EntetePage, Fenetre, LienBouton, LigneInfo, Pastille, Selecteur, Tableau } from "@/components/ui";
 import { ajouterJours, dateCourte, ecartJours, libelleAge } from "@/lib/dates";
+import { chercherDoublons, RAISONS, type Candidat } from "@/lib/doublons";
 import { CONTACTS, calendrierEnfant, dateContact } from "@/lib/pev";
 import { QUARTIERS } from "@/lib/seed";
-import { useAuJour, useEnfant, useStore } from "@/lib/store";
+import { useAuJour, useEnfant, useStore, type ResultatInscription } from "@/lib/store";
 import type { CentreId, Langue, Sexe } from "@/lib/types";
 import { cn, codeCarte } from "@/lib/utils";
 import { CENTRES, SEXE_PRENOM, prenomCanonique } from "@/lib/voix";
@@ -111,7 +112,9 @@ export default function Inscription() {
   };
   const [f, setF] = useState<Formulaire>(vide);
   const [etape, setEtape] = useState(0);
-  const [inscritId, setInscritId] = useState<string | null>(null);
+  const [inscrit, setInscrit] = useState<ResultatInscription | null>(null);
+  // Anti-doublon (agent) : dossiers qui ressemblent à l'enfant, à trancher avant d'inscrire.
+  const [doutes, setDoutes] = useState<Candidat[] | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const maj = <K extends keyof Formulaire>(k: K, v: Formulaire[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -153,11 +156,7 @@ export default function Inscription() {
     return faits;
   };
 
-  const valider = async () => {
-    setEnvoi(true);
-    setErreur(null);
-    try {
-      const id = await inscrire({
+  const donnees = () => ({
       prenom: f.prenom,
       nom: f.nom.trim(),
       sexe: f.sexe!,
@@ -170,8 +169,15 @@ export default function Inscription() {
       acteNaissance: !!f.acte,
       vaccinsFaits: isEducatrice ? {} : vaccinsFaits(),
       poidsNaissance: f.poids ? Number(f.poids.replace(",", ".")) : undefined,
-      });
-      setInscritId(id);
+  });
+
+  const envoyer = async (doublon?: { doublonDe?: string; pasDoublonDe?: string[] }) => {
+    setEnvoi(true);
+    setErreur(null);
+    try {
+      const r = await inscrire(donnees(), doublon);
+      setDoutes(null);
+      setInscrit(r);
       window.scrollTo({ top: 0 });
     } catch (e) {
       setErreur((e as Error).message);
@@ -180,14 +186,37 @@ export default function Inscription() {
     }
   };
 
-  if (inscritId)
+  const valider = async () => {
+    // L'agent vérifie d'abord que l'enfant n'est pas déjà inscrit (souvent par une garderie).
+    // Les trois critères concordent : le backend complète le dossier existant tout seul.
+    // Doute : l'agent tranche. L'éducatrice ne voit jamais cet écran.
+    if (!isEducatrice) {
+      setEnvoi(true);
+      setErreur(null);
+      try {
+        const candidats = await chercherDoublons(f.prenom, f.naissance, chiffres);
+        const aTrancher = candidats.filter((c) => c.certitude === "doute");
+        if (aTrancher.length && !candidats.some((c) => c.certitude === "sur")) {
+          setDoutes(aTrancher);
+          setEnvoi(false);
+          return;
+        }
+      } catch {
+        // Vérification impossible (réseau) : on inscrit, le backend refait la vérification.
+      }
+    }
+    await envoyer();
+  };
+
+  if (inscrit)
     return (
       <Succes
-        id={inscritId}
+        id={inscrit.id}
+        complete={inscrit.complete ? (inscrit.lieu ?? "") : null}
         onAutre={() => {
           setF(vide);
           setEtape(0);
-          setInscritId(null);
+          setInscrit(null);
         }}
       />
     );
@@ -471,6 +500,34 @@ export default function Inscription() {
               {erreur}
             </p>
           )}
+          {doutes && (
+            <Fenetre titre="Cet enfant est peut-être déjà inscrit" onFermer={() => setDoutes(null)}>
+              <div className="space-y-3 p-4">
+                <p className="text-[0.9rem] text-fg-soft">
+                  Un dossier ressemble à {f.prenom} (né{f.sexe === "F" ? "e" : ""} le {dateCourte(f.naissance)}). Si c&apos;est le même enfant, son dossier est complété : un seul carnet,
+                  et les deux numéros de téléphone sont gardés.
+                </p>
+                {doutes.map((c) => (
+                  <div key={c.id} className="rounded-md border border-line p-3">
+                    <p className="font-medium">
+                      {c.prenom}, {c.sexe === "F" ? "née" : "né"} le {dateCourte(c.naissance)}
+                    </p>
+                    <p className="text-[0.85rem] text-muted">
+                      {c.lieu}
+                      {c.telephone ? ` · téléphone ${c.telephone}` : ""}
+                    </p>
+                    <p className="mt-1 text-[0.82rem] text-muted">{RAISONS[c.raison]}</p>
+                    <Bouton className="mt-2" taille="sm" icone={CheckCircle2} disabled={envoi} onClick={() => void envoyer({ doublonDe: c.id })}>
+                      C&apos;est le même enfant : compléter ce dossier
+                    </Bouton>
+                  </div>
+                ))}
+                <Bouton variante="secondaire" className="w-full" disabled={envoi} onClick={() => void envoyer({ pasDoublonDe: doutes.map((c) => c.id) })}>
+                  Ce n&apos;est pas le même enfant : créer un nouveau dossier
+                </Bouton>
+              </div>
+            </Fenetre>
+          )}
           <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 sm:px-5">
             <Bouton variante="fantome" icone={ArrowLeft} onClick={() => setEtape(etape - 1)} disabled={etape === 0}>
               Retour
@@ -521,7 +578,7 @@ export default function Inscription() {
   );
 }
 
-function Succes({ id, onAutre }: { id: string; onAutre: () => void }) {
+function Succes({ id, complete, onAutre }: { id: string; complete: string | null; onAutre: () => void }) {
   const enfant = useEnfant(id);
   const auJour = useAuJour();
   const cal = useMemo(() => (enfant ? calendrierEnfant(enfant, auJour) : []), [enfant, auJour]);
@@ -530,8 +587,12 @@ function Succes({ id, onAutre }: { id: string; onAutre: () => void }) {
   return (
     <>
       <EntetePage
-        titre={`${enfant.prenom} ${enfant.nom} est inscrit${enfant.sexe === "F" ? "e" : ""}`}
-        description={`Le message de bienvenue est parti sur le WhatsApp de ${enfant.mere.nom.split(" ")[0]}.${enfant.acteNaissance ? "" : " Un second vocal explique comment obtenir l'acte de naissance."}`}
+        titre={complete !== null ? `${enfant.prenom} était déjà inscrit${enfant.sexe === "F" ? "e" : ""} : dossier complété` : `${enfant.prenom} ${enfant.nom} est inscrit${enfant.sexe === "F" ? "e" : ""}`}
+        description={
+          complete !== null
+            ? `Même prénom, même date de naissance et même téléphone${complete ? ` (${complete})` : ""} : un seul carnet, complété avec ce que vous avez saisi.`
+            : `Le message de bienvenue est parti sur le WhatsApp de ${enfant.mere.nom.split(" ")[0]}.${enfant.acteNaissance ? "" : " Un second vocal explique comment obtenir l'acte de naissance."}`
+        }
         ariane={[{ libelle: "Suivi des enfants" }, { libelle: "Inscrire un enfant", href: "/inscription" }, { libelle: "Terminé" }]}
         actions={
           <>

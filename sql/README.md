@@ -131,6 +131,21 @@ n'ajoute que des rappels d'agenda (vaccin du jour, retard de moins de 7 jours, m
 dépistage à faire). Le moteur doit tourner régulièrement : pg_cron, ou `REGLES_INTERVALLE_S=3600`
 sur Render. Sans danger pour la version en ligne. Rejouable.
 
+### Anti-doublon entre garderie et centre de santé (3 déc.)
+
+`18_doublons.sql`, après `17` : le même enfant est reconnu à son prénom (`prenom_cle` :
+« Kossi » = « Kosi » = « Kɔsi »), sa date de naissance et le téléphone de sa mère
+(`telephone_cle` : les 8 derniers chiffres).
+
+- Les trois concordent : le backend complète le dossier existant au lieu d'en créer un second.
+- Deux sur trois : doute (`doublons_possibles`). L'agent tranche, à l'inscription ou dans la
+  carte « Doublons à vérifier » de son accueil ; l'éducatrice ne voit jamais cet écran.
+- « Même enfant » : `fusionner_enfants` réunit les deux dossiers dans le plus ancien (vaccins,
+  mesures, présences, dépistages, messages) ; si les numéros diffèrent, les deux sont gardés.
+  L'ancienne carte QR et l'historique mènent au dossier gardé (`enfants_fusionnes`).
+
+Sans danger pour la version en ligne. Rejouable.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux

@@ -60,6 +60,8 @@ export type Enfant = {
   /** Score de risque d'abandon (vue v_risque_enfants) ; null si le rôle n'y a pas accès. */
   risque?: number | null;
   croissanceBase?: CroissanceBase | null;
+  /** Identifiants des dossiers réunis dans celui-ci (anti-doublon) : leur carte QR mène ici. */
+  anciensIds?: string[];
 };
 
 export type MessageEnvoye = {

@@ -307,7 +307,7 @@ export async function chargerDepuisBase(): Promise<{
   const sb = supabase();
   // Présences des 120 derniers jours : assez pour l'écran du jour et l'historique récent.
   const depuis = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
-  const [enf, msg, presences, depistages, signalements, protections, alertes, risques] = await Promise.all([
+  const [enf, msg, presences, depistages, signalements, protections, alertes, risques, fusionnes] = await Promise.all([
     sb
       .from("children")
       .select(
@@ -346,6 +346,8 @@ export async function chargerDepuisBase(): Promise<{
     ),
     // Score de risque d'abandon : réservé à l'agent (son centre). Liste vide pour les autres rôles.
     lireGarderie<{ child_id: string; risk_score: number }>(sb.from("v_risque_enfants").select("child_id, risk_score"), "scores de risque"),
+    // Dossiers réunis (anti-doublon, sql/18_doublons.sql) : l'ancienne carte QR mène au dossier gardé.
+    lireGarderie<{ ancien_id: string; nouveau_id: string }>(sb.from("enfants_fusionnes").select("ancien_id, nouveau_id"), "dossiers réunis"),
   ]);
   if (enf.error) throw new Error(`Lecture des enfants : ${enf.error.message}`);
   if (msg.error) throw new Error(`Lecture des messages : ${msg.error.message}`);
@@ -384,6 +386,8 @@ export async function chargerDepuisBase(): Promise<{
     alertesParEnfant.set(a.child_id, [...(alertesParEnfant.get(a.child_id) ?? []), { id: a.id, type: a.type, statut: a.status, creeLe: a.created_at }]);
   }
   const risqueParEnfant = new Map(risques.map((r) => [r.child_id, Number(r.risk_score)]));
+  const anciensParEnfant = new Map<string, string[]>();
+  for (const f of fusionnes) anciensParEnfant.set(f.nouveau_id, [...(anciensParEnfant.get(f.nouveau_id) ?? []), f.ancien_id]);
 
   const enfants: Enfant[] = [];
   for (const l of (enf.data ?? []) as unknown as LigneEnfant[]) {
@@ -427,6 +431,7 @@ export async function chargerDepuisBase(): Promise<{
       demo: !l.is_demo, // enfants inscrits pendant la démo, pas ceux du seed
       alertesBase: alertesParEnfant.get(l.id) ?? [],
       risque: risqueParEnfant.get(l.id) ?? null,
+      anciensIds: anciensParEnfant.get(l.id) ?? [],
       croissanceBase: derniere
         ? { statut: derniere.status ?? null, indicateur: derniere.status_indicator ?? null, tendance: derniere.trend ?? null, date: derniere.measured_at }
         : null,
@@ -502,11 +507,12 @@ export type LigneJournal = {
 };
 
 /** Historique d'un dossier : qui a inscrit, vacciné, pesé ou consulté, et quand (agent de son centre). */
-export async function lireJournal(enfantId: string): Promise<LigneJournal[]> {
+export async function lireJournal(enfantId: string, anciensIds: string[] = []): Promise<LigneJournal[]> {
+  // Dossiers réunis (anti-doublon) : leur historique suit le dossier gardé.
   const { data, error } = await supabase()
     .from("journal_actions")
     .select("id, at, acteur_nom, acteur_role, action, details")
-    .eq("child_id", enfantId)
+    .in("child_id", [enfantId, ...anciensIds])
     .order("at", { ascending: false })
     .limit(200);
   if (error) {

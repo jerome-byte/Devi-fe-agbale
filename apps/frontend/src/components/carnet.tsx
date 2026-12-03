@@ -161,7 +161,7 @@ export function Carnet({ id }: { id: string }) {
       {onglet === "croissance" && <Croissance enfant={enfant} auJour={auJour} educ={educ} />}
       {onglet === "messages" && <Journal enfant={enfant} />}
       {onglet === "developpement" && <Developpement enfant={enfant} auJour={auJour} />}
-      {onglet === "historique" && !educ && <HistoriqueDossier enfantId={enfant.id} />}
+      {onglet === "historique" && !educ && <HistoriqueDossier enfantId={enfant.id} anciensIds={enfant.anciensIds} />}
       {onglet === "telephone" && (
         <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
           <AvanceRapide enfant={enfant} auJour={auJour} />

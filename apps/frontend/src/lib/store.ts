@@ -61,6 +61,13 @@ export type ActionEnAttente = {
   creeLe: string;
 };
 
+export type ResultatInscription = {
+  id: string;
+  /** Vrai si l'enfant était déjà inscrit (garderie ou centre) : son dossier a été complété. */
+  complete: boolean;
+  lieu?: string;
+};
+
 export type CategorieProtection = "violence_physique" | "negligence" | "violence_sexuelle" | "exploitation" | "autre";
 
 export type SuiteSignalement =
@@ -74,7 +81,8 @@ type Actions = {
   /** Session ouverte par la page de connexion (Supabase Auth). */
   ouvrirSession: (session: Session) => void;
   deconnecter: () => void;
-  inscrire: (data: NouvelEnfant) => Promise<string>;
+  /** Inscrit l'enfant, ou complète son dossier s'il était déjà inscrit (anti-doublon). */
+  inscrire: (data: NouvelEnfant, doublon?: { doublonDe?: string; pasDoublonDe?: string[] }) => Promise<ResultatInscription>;
   vacciner: (id: string, doses: string[]) => void;
   peser: (id: string, poidsKg: number, lieu: Pesee["lieu"], tailleCm?: number) => void;
   basculerActe: (id: string, valeur: boolean) => void;
@@ -204,10 +212,10 @@ export const useStore = create<Etat & Actions>()(
           void seDeconnecter();
         },
 
-        inscrire: async (data) => {
+        inscrire: async (data, doublon) => {
           const { vaccinsFaits, poidsNaissance } = data;
           // La base crée le calendrier ; le backend envoie le message de bienvenue.
-          const { id } = await backend<{ id: string }>("app/enfants", "POST", {
+          const r = await backend<ResultatInscription>("app/enfants", "POST", {
             prenom: data.prenom,
             sexe: data.sexe,
             naissance: data.naissance,
@@ -218,12 +226,16 @@ export const useStore = create<Etat & Actions>()(
             acte_naissance: data.acteNaissance,
             vaccins_faits: Object.entries(vaccinsFaits).map(([dose, date]) => ({ ...doseVersBase(dose), date })),
             poids_kg: poidsNaissance,
+            ...(doublon?.doublonDe ? { doublon_de: doublon.doublonDe } : {}),
+            ...(doublon?.pasDoublonDe?.length ? { pas_doublon_de: doublon.pasDoublonDe } : {}),
           });
+          const id = r.id;
           await get().rafraichir();
           // Ce que la base ne stocke pas encore (nom de famille, garderie choisie) reste dans l'application.
-          majEnfant(id, (e) => ({ ...e, nom: data.nom, quartier: data.quartier, garderie: data.garderie }));
+          // (Dossier complété : on ne remplace pas la garderie déjà connue.)
+          majEnfant(id, (e) => ({ ...e, nom: data.nom || e.nom, quartier: data.quartier || e.quartier, garderie: data.garderie ?? e.garderie }));
           set({ dernierInscrit: id });
-          return id;
+          return { id, complete: !!r.complete, lieu: r.lieu };
         },
 
         vacciner: (id, doses) => {

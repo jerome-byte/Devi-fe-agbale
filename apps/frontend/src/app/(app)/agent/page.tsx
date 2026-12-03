@@ -21,6 +21,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
+import { DoublonsAVerifier } from "@/components/doublons-a-verifier";
 import { Alertes, PastilleRisque, Personne } from "@/components/enfant-ui";
 import { useCompteurs, useEnfantsDuPerimetre } from "@/components/shell/compteurs";
 import { Carte, CarteEntete, Indicateur, LienBouton, MenuActions, Tableau, Vide } from "@/components/ui";
@@ -166,6 +167,7 @@ export default function EspaceAgent() {
         </div>
 
         <div className="space-y-4">
+          <DoublonsAVerifier />
           <Carte>
             <CarteEntete titre="À traiter" icone={ListChecks} />
             <ul className="divide-y divide-line">

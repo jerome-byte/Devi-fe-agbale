@@ -21,12 +21,16 @@ function extraireCode(brut: string) {
   return (t.match(RE_UUID)?.[0] ?? t.match(RE_DV)?.[0] ?? t).toLowerCase();
 }
 
-/** Code complet, ou début du code (au moins 6 caractères) s'il ne désigne qu'un enfant. */
-function trouverEnfant<T extends { id: string }>(enfants: T[], code: string) {
+/**
+ * Code complet, ou début du code (au moins 6 caractères) s'il ne désigne qu'un enfant.
+ * La carte d'un dossier réuni dans un autre (anti-doublon) mène au dossier gardé.
+ */
+function trouverEnfant<T extends { id: string; anciensIds?: string[] }>(enfants: T[], code: string) {
   if (!code) return undefined;
-  const exact = enfants.find((x) => x.id.toLowerCase() === code);
+  const ids = (x: T) => [x.id, ...(x.anciensIds ?? [])].map((i) => i.toLowerCase());
+  const exact = enfants.find((x) => ids(x).includes(code));
   if (exact || code.length < 6) return exact;
-  const debut = enfants.filter((x) => x.id.toLowerCase().startsWith(code));
+  const debut = enfants.filter((x) => ids(x).some((i) => i.startsWith(code)));
   return debut.length === 1 ? debut[0] : undefined;
 }
 
