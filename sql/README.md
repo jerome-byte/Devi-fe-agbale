@@ -103,6 +103,17 @@ après 5 échecs par e-mail en 15 minutes, ou 20 par adresse IP), et vues agrég
 fermées à la clé publique. Rapport complet : `docs/audit_securite_3dec.md`. Sans danger pour la
 version en ligne. Rejouable.
 
+### Journal des actions (3 déc.)
+
+`16_journal_actions.sql`, après `15` : table `journal_actions`, qui note qui a inscrit,
+vacciné, pesé, dépisté ou consulté quel dossier, et quand (écrite par le backend ; chaque
+ouverture d'un dossier dans l'application est notée, une fois toutes les 10 minutes). Le
+journal ne se modifie pas et ne s'efface pas (déclencheur). Lecture : l'administrateur tout,
+l'agent l'historique des dossiers de son centre (onglet « Historique » du dossier), sauf les
+signalements d'enfant en danger. Les vaccins et les pesées gardent aussi leur auteur
+(`recorded_by`). Sans danger pour la version en ligne : le backend continue sans journal tant
+que la table manque. Rejouable.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux

@@ -461,6 +461,33 @@ export function fusionnerLocal(base: Enfant[], avant: Enfant[]): Enfant[] {
   });
 }
 
+// ---------- Journal des actions (sql/16_journal_actions.sql) ----------
+
+export type LigneJournal = {
+  id: number;
+  at: string;
+  acteur_nom: string | null;
+  acteur_role: string | null;
+  action: string;
+  details: Record<string, unknown> | null;
+};
+
+/** Historique d'un dossier : qui a inscrit, vacciné, pesé ou consulté, et quand (agent de son centre). */
+export async function lireJournal(enfantId: string): Promise<LigneJournal[]> {
+  const { data, error } = await supabase()
+    .from("journal_actions")
+    .select("id, at, acteur_nom, acteur_role, action, details")
+    .eq("child_id", enfantId)
+    .order("at", { ascending: false })
+    .limit(200);
+  if (error) {
+    // Script 16 pas encore exécuté : pas d'historique, sans bloquer le dossier.
+    if (error.code === "42P01" || error.code === "PGRST205" || /does not exist|schema cache/i.test(error.message)) return [];
+    throw new Error(`Lecture de l'historique : ${error.message}`);
+  }
+  return (data ?? []) as LigneJournal[];
+}
+
 // ---------- Écriture (backend) ----------
 
 export async function backend<T = unknown>(chemin: string, methode: "GET" | "POST" | "PATCH" = "GET", corps?: unknown): Promise<T> {

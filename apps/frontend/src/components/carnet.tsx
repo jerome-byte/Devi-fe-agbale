@@ -10,6 +10,7 @@ import {
   FastForward,
   FileCheck2,
   FileX2,
+  History,
   Info,
   LayoutGrid,
   Lock,
@@ -34,6 +35,7 @@ import type { Enfant } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CENTRES, audioPour, messageCatalogue, texteMessage } from "@/lib/voix";
 import { CourbeCroissance, LegendeCroissance } from "./courbe-croissance";
+import { HistoriqueDossier, useNoterConsultation } from "./historique-dossier";
 import { PastilleAlerte } from "./enfant-ui";
 import { LecteurAudio } from "./lecteur-audio";
 import { TelephoneWhatsApp } from "./telephone-whatsapp";
@@ -57,7 +59,7 @@ import {
   type Ton,
 } from "./ui";
 
-type Onglet = "apercu" | "vaccins" | "croissance" | "messages" | "developpement" | "telephone";
+type Onglet = "apercu" | "vaccins" | "croissance" | "messages" | "developpement" | "telephone" | "historique";
 
 const LANGUE: Record<string, string> = { ewe: "Éwé", mina: "Mina", kabiye: "Kabiyè", francais: "Français" };
 const TON_NIVEAU: Record<NiveauCroissance, Ton> = { normal: "ok", a_surveiller: "warn", a_orienter: "danger", inconnu: "neutre" };
@@ -71,6 +73,8 @@ export function Carnet({ id }: { id: string }) {
   const educ = session.role === "educatrice";
   const [onglet, setOnglet] = useState<Onglet>((params.get("onglet") as Onglet) ?? "apercu");
   const nbMessages = useStore((s) => s.messages.filter((m) => m.enfantId === id).length);
+  // Journal des actions : chaque ouverture du dossier est notée (qui a consulté, et quand).
+  useNoterConsultation(id, !!enfant && session.role !== "pilotage");
 
   if (!enfant) {
     return (
@@ -103,6 +107,7 @@ export function Carnet({ id }: { id: string }) {
         { valeur: "messages", libelle: "Messages", icone: MessageCircle, compte: nbMessages },
         { valeur: "developpement", libelle: "Développement", icone: Sparkles },
         { valeur: "telephone", libelle: "Téléphone de la mère", icone: Smartphone },
+        { valeur: "historique", libelle: "Historique", icone: History },
       ];
 
   return (
@@ -154,6 +159,7 @@ export function Carnet({ id }: { id: string }) {
       {onglet === "croissance" && <Croissance enfant={enfant} auJour={auJour} educ={educ} />}
       {onglet === "messages" && <Journal enfant={enfant} />}
       {onglet === "developpement" && <Developpement enfant={enfant} auJour={auJour} />}
+      {onglet === "historique" && !educ && <HistoriqueDossier enfantId={enfant.id} />}
       {onglet === "telephone" && (
         <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
           <AvanceRapide enfant={enfant} auJour={auJour} />

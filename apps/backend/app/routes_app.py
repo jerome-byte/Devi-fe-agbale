@@ -14,6 +14,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .envoi import envoyer_lot
+from .journal import journaliser, journaliser_consultation
 from .securite import admin, roles_permis
 
 router = APIRouter(prefix="/app", dependencies=[Depends(admin)])
@@ -115,7 +116,8 @@ class Annonce(BaseModel):
 
 
 SQL_DOSE_FAITE = """
-update appointments a set status = 'done', done_at = %(date)s
+update appointments a set status = 'done', done_at = %(date)s,
+       recorded_by = (select id from profiles where id = %(par)s::uuid)
 from vaccine_schedule s
 where s.id = a.schedule_id and a.child_id = %(enfant)s
   and s.vaccine_code = %(code)s and s.dose = %(dose)s
@@ -271,11 +273,14 @@ async def inscrire(
         ).fetchone()
         # Vaccins déjà faits (carnet papier) : sans eux, l'enfant serait « en retard » dès l'inscription.
         for d in corps.vaccins_faits:
-            await conn.execute(SQL_DOSE_FAITE, {"enfant": enfant_id, "code": d.code, "dose": d.dose, "date": d.date})
+            await conn.execute(
+                SQL_DOSE_FAITE, {"enfant": enfant_id, "code": d.code, "dose": d.dose, "date": d.date, "par": utilisateur}
+            )
         if corps.poids_kg:
             await conn.execute(
-                "insert into weigh_ins (child_id, measured_at, weight_kg, height_cm) values (%s, current_date, %s, %s)",
-                (enfant_id, corps.poids_kg, corps.taille_cm),
+                """insert into weigh_ins (child_id, measured_at, weight_kg, height_cm, recorded_by)
+                   values (%s, current_date, %s, %s, (select id from profiles where id = %s))""",
+                (enfant_id, corps.poids_kg, corps.taille_cm, utilisateur),
             )
         await conn.execute(
             """insert into messages (child_id, guardian_id, template_code, channel, language, scheduled_for, status)
@@ -285,6 +290,13 @@ async def inscrire(
         # La base décide du reste (acte de naissance...). Lookback 0 : pas de relance
         # « vaccin manqué » le jour même de l'inscription pour un retard ancien.
         await conn.execute("select * from run_rules(current_date, %s, false, 0)", (enfant_id,))
+        await journaliser(
+            conn,
+            utilisateur,
+            "inscription",
+            enfant_id,
+            {"vaccins_faits": len(corps.vaccins_faits), "pesee": bool(corps.poids_kg), "garderie": bool(garderie)},
+        )
 
     taches.add_task(envoyer_lot, s.pool, s.catalogue, s.client, s.settings)
     return {"id": str(enfant_id)}
@@ -299,7 +311,13 @@ async def vacciner(request: Request, enfant_id: UUID, corps: Vaccination, utilis
         # Les vaccins : l'agent de santé du centre de l'enfant, jamais l'éducatrice.
         await enfant_accessible(conn, utilisateur, enfant_id, ("agent",))
         for d in corps.doses:
-            await conn.execute(SQL_DOSE_FAITE, {"enfant": enfant_id, "code": d.code, "dose": d.dose, "date": corps.date})
+            await conn.execute(
+                SQL_DOSE_FAITE, {"enfant": enfant_id, "code": d.code, "dose": d.dose, "date": corps.date, "par": utilisateur}
+            )
+        await journaliser(
+            conn, utilisateur, "vaccination", enfant_id,
+            {"doses": [f"{d.code} {d.dose}" for d in corps.doses], "date": corps.date.isoformat()},
+        )
     return {"ok": True}
 
 
@@ -314,11 +332,16 @@ async def peser(request: Request, enfant_id: UUID, corps: Pesee, utilisateur: Ut
         # z-score, statut et tendance sont calculés par le déclencheur de la base.
         ligne = await (
             await conn.execute(
-                """insert into weigh_ins (child_id, measured_at, weight_kg, height_cm) values (%s, %s, %s, %s)
+                """insert into weigh_ins (child_id, measured_at, weight_kg, height_cm, recorded_by)
+                   values (%s, %s, %s, %s, (select id from profiles where id = %s))
                    returning z_score, status, trend""",
-                (enfant_id, corps.date, corps.poids_kg, corps.taille_cm),
+                (enfant_id, corps.date, corps.poids_kg, corps.taille_cm, utilisateur),
             )
         ).fetchone()
+        await journaliser(
+            conn, utilisateur, "pesee", enfant_id,
+            {"date": corps.date.isoformat(), "poids_kg": corps.poids_kg, "taille_cm": corps.taille_cm},
+        )
     return ligne
 
 
@@ -333,7 +356,18 @@ async def acte(request: Request, enfant_id: UUID, corps: Acte, utilisateur: Util
                where id = %s""",
             (corps.valeur, corps.valeur, enfant_id),
         )
+        await journaliser(conn, utilisateur, "acte_naissance", enfant_id, {"obtenu": corps.valeur})
     return {"ok": True}
+
+
+@router.post("/enfants/{enfant_id}/consultation")
+async def consultation(request: Request, enfant_id: UUID, utilisateur: Utilisateur = None):
+    """L'utilisateur a ouvert le dossier de l'enfant : noté dans le journal des actions
+    (une fois par personne et par dossier toutes les 10 minutes)."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent", "educatrice"))
+        notee = await journaliser_consultation(conn, utilisateur, enfant_id)
+    return {"ok": True, "notee": notee}
 
 
 @router.post("/enfants/{enfant_id}/orientation", status_code=201)
@@ -350,8 +384,9 @@ async def orientation(request: Request, enfant_id: UUID, utilisateur: Utilisateu
         ligne = await (
             await conn.execute(SQL_ORIENTATION, {"enfant": enfant_id, "simule": s.settings.simulation})
         ).fetchone()
-    if ligne is None:
-        raise HTTPException(404, "enfant ou responsable introuvable")
+        if ligne is None:
+            raise HTTPException(404, "enfant ou responsable introuvable")
+        await journaliser(conn, utilisateur, "orientation", enfant_id)
     return {"id": str(ligne["id"])}
 
 
@@ -377,6 +412,7 @@ async def presence(
             )
         else:
             await conn.execute("delete from attendances where child_id = %s and day = %s", (enfant_id, corps.date))
+        await journaliser(conn, utilisateur, "presence", enfant_id, {"date": corps.date.isoformat(), "present": corps.present})
     return {"ok": True}
 
 
@@ -415,6 +451,7 @@ async def depistage(
             if message is None:
                 # Pas de numéro de parent : le vocal ne peut pas partir, rien n'est enregistré.
                 raise HTTPException(422, "aucun numéro de parent pour envoyer le vocal d'orientation")
+        await journaliser(conn, utilisateur, "depistage", enfant_id, {"age_mois": corps.age_mois, "resultat": corps.resultat})
     return {"ok": True, "message": str(message["id"]) if message else None}
 
 
@@ -457,6 +494,8 @@ async def proteger(
                 enfant["daycare_id"],
             ),
         )
+        # Confidentiel : seul l'administrateur lit cette ligne du journal (sql/16_journal_actions.sql).
+        await journaliser(conn, utilisateur, "protection", enfant_id)
     return {"ok": True}
 
 
@@ -492,6 +531,9 @@ async def signaler(
         ).fetchone()
         if corps.danger_vital:
             await conn.execute(SQL_ALERTE_UNICEF, (ligne["id"],))
+        await journaliser(
+            conn, utilisateur, "signalement", enfant_id, {"type": corps.type, "danger_vital": corps.danger_vital}
+        )
     return {"id": str(ligne["id"])}
 
 
@@ -546,6 +588,10 @@ async def suite_signalement(
                 await conn.execute(SQL_ALERTE_UNICEF, (signalement_id,))
         else:
             await conn.execute("update daycare_incidents set closed_at = now() where id = %s", (signalement_id,))
+        await journaliser(
+            conn, utilisateur, "signalement_suite", sig["child_id"],
+            {"action": corps.action, **({"reponse": corps.reponse} if corps.reponse else {})},
+        )
     return {"ok": True}
 
 

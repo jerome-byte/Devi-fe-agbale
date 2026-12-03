@@ -27,6 +27,7 @@ from .comptes import router as router_comptes
 from .connexion import router as router_connexion
 from .config import Settings, chiffres, get_settings
 from .envoi import envoyer_lot
+from .journal import journaliser
 from .routes_app import enfant_accessible
 from .routes_app import router as router_app
 from .securite import admin
@@ -223,6 +224,7 @@ async def admin_demo_reset(request: Request, child_id: UUID, utilisateur: Utilis
     async with request.app.state.pool.connection() as conn, conn.transaction():
         await _demo_permise(conn, utilisateur, child_id)
         await conn.execute("select demo_reset_envoi(%s)", (child_id,))
+        await journaliser(conn, utilisateur, "demo", child_id, {"etape": "remise à zéro"})
     return {"ok": True}
 
 
@@ -233,6 +235,7 @@ async def admin_demo(request: Request, child_id: UUID, evenement: Evenement, uti
         await _demo_permise(conn, utilisateur, child_id)
         cur = await conn.execute("select * from demo_envoyer(%s, %s)", (child_id, evenement))
         regles = await cur.fetchall()
+        await journaliser(conn, utilisateur, "demo", child_id, {"etape": evenement})
     return {"regles": regles, "envoi": asdict(await envoyer(request.app))}
 
 
