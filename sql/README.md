@@ -114,6 +114,23 @@ signalements d'enfant en danger. Les vaccins et les pesées gardent aussi leur a
 (`recorded_by`). Sans danger pour la version en ligne : le backend continue sans journal tant
 que la table manque. Rejouable.
 
+### Alertes lues dans la base, liste classée par risque (3 déc.)
+
+`17_alertes_risque.sql`, après `16` :
+
+- chaque rôle ne lit que ses alertes : l'agent les alertes « agent » de son centre,
+  l'éducatrice les alertes « éducatrice » de sa garderie (même règle dans `06` et `10`) ;
+- une alerte se ferme seule quand sa cause disparaît (vaccin du même contact fait, acte de
+  naissance obtenu, nouvelle mesure normale) ; le backend lance `run_rules` pour l'enfant après
+  chaque pesée, pour que les alertes de croissance arrivent tout de suite ;
+- `v_risque_enfants` : score de risque (`v_child_risk`) des enfants du centre de l'agent ; sa
+  liste est classée par ce score. Le pilotage ne lit toujours que `v_risk_by_zone`.
+
+L'application ne recalcule plus les alertes (`lib/regles.ts`) : elle lit la table `alerts` et
+n'ajoute que des rappels d'agenda (vaccin du jour, retard de moins de 7 jours, mesure ou
+dépistage à faire). Le moteur doit tourner régulièrement : pg_cron, ou `REGLES_INTERVALLE_S=3600`
+sur Render. Sans danger pour la version en ligne. Rejouable.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux

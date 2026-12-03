@@ -82,6 +82,8 @@ type Actions = {
   repondre: (messageId: string, choix: "1" | "2") => void;
   ecouter: (messageId: string) => void;
   traiterEmpechement: (id: string) => void;
+  /** Alerte de la base : prise en charge ou résolue (agent de son centre). */
+  traiterAlerte: (enfantId: string, alerteId: string, action: "prise_en_charge" | "resolue") => void;
   pointer: (id: string) => void;
   depister: (id: string, age: number, resultat: Enfant["depistages"][string], reponses?: Record<string, boolean>) => void;
   /** Signalement confidentiel d'un enfant en danger (personne ne peut le relire dans l'application). */
@@ -229,7 +231,9 @@ export const useStore = create<Etat & Actions>()(
           majEnfant(id, (e) => {
             const vaccins = { ...e.vaccins };
             for (const d of doses) vaccins[d] = auJour;
-            return { ...e, vaccins, reponses: e.reponses.map((r) => ({ ...r, traitee: true })) };
+            // La base ferme les alertes « vaccin manqué » et « empêchement » du contact (déclencheur).
+            const alertesBase = (e.alertesBase ?? []).filter((a) => a.type !== "missed_7d" && a.type !== "reply_unavailable");
+            return { ...e, vaccins, alertesBase, reponses: e.reponses.map((r) => ({ ...r, traitee: true })) };
           });
           ecrire(() => backend(`app/enfants/${id}/vaccins`, "POST", { doses: doses.map(doseVersBase), date: auJour }));
         },
@@ -252,7 +256,11 @@ export const useStore = create<Etat & Actions>()(
         },
 
         basculerActe: (id, valeur) => {
-          majEnfant(id, (e) => ({ ...e, acteNaissance: valeur }));
+          majEnfant(id, (e) => ({
+            ...e,
+            acteNaissance: valeur,
+            alertesBase: valeur ? (e.alertesBase ?? []).filter((a) => a.type !== "birth_cert_missing") : e.alertesBase,
+          }));
           ecrire(() => backend(`app/enfants/${id}/acte`, "PATCH", { valeur }));
         },
 
@@ -295,8 +303,23 @@ export const useStore = create<Etat & Actions>()(
           if (!messageId.startsWith("n")) ecrire(() => backend(`app/messages/${messageId}/ecoute`, "POST"));
         },
 
-        traiterEmpechement: (id) =>
-          majEnfant(id, (e) => ({ ...e, reponses: e.reponses.map((r) => ({ ...r, traitee: true })) })),
+        traiterEmpechement: (id) => {
+          majEnfant(id, (e) => ({ ...e, reponses: e.reponses.map((r) => ({ ...r, traitee: true })) }));
+          // Les empêchements sont des alertes de la base : on les résout.
+          const e = get().enfants.find((x) => x.id === id);
+          for (const a of e?.alertesBase ?? []) if (a.type === "reply_unavailable") get().traiterAlerte(id, a.id, "resolue");
+        },
+
+        traiterAlerte: (enfantId, alerteId, action) => {
+          majEnfant(enfantId, (e) => ({
+            ...e,
+            alertesBase:
+              action === "resolue"
+                ? (e.alertesBase ?? []).filter((a) => a.id !== alerteId)
+                : (e.alertesBase ?? []).map((a) => (a.id === alerteId ? { ...a, statut: "acknowledged" as const } : a)),
+          }));
+          ecrire(() => backend(`app/alertes/${alerteId}`, "POST", { action }));
+        },
 
         pointer: (id) => {
           const auJour = auJourDe(get().decalageJours);

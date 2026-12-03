@@ -11,7 +11,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { TOUTES_DOSES } from "./pev";
-import type { AlerteProtection, CentreId, Enfant, Langue, MessageEnvoye, Reponse, Role, Session, Sexe, Signalement } from "./types";
+import type { AlerteBase, AlerteProtection, CentreId, CroissanceBase, Enfant, Langue, MessageEnvoye, Reponse, Role, Session, Sexe, Signalement } from "./types";
 import { CENTRES } from "./voix";
 
 const URL_SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -210,8 +210,17 @@ type LigneEnfant = {
   daycares: { name: string } | null;
   guardians: { name: string | null; phone: string; language: string; is_primary: boolean }[];
   appointments: { status: string; done_at: string | null; vaccine_schedule: { vaccine_code: string; dose: number } | null }[];
-  weigh_ins: { measured_at: string; weight_kg: number; height_cm: number | null }[];
+  weigh_ins: {
+    measured_at: string;
+    weight_kg: number;
+    height_cm: number | null;
+    status?: CroissanceBase["statut"];
+    trend?: CroissanceBase["tendance"];
+    status_indicator?: CroissanceBase["indicateur"];
+  }[];
 };
+
+type LigneAlerte = { id: string; child_id: string; type: string; status: AlerteBase["statut"]; created_at: string };
 
 type LigneMessage = {
   id: string;
@@ -298,7 +307,7 @@ export async function chargerDepuisBase(): Promise<{
   const sb = supabase();
   // Présences des 120 derniers jours : assez pour l'écran du jour et l'historique récent.
   const depuis = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
-  const [enf, msg, presences, depistages, signalements, protections] = await Promise.all([
+  const [enf, msg, presences, depistages, signalements, protections, alertes, risques] = await Promise.all([
     sb
       .from("children")
       .select(
@@ -306,7 +315,7 @@ export async function chargerDepuisBase(): Promise<{
          health_centers(name), zones(name), daycares(name),
          guardians(name, phone, language, is_primary),
          appointments(status, done_at, vaccine_schedule(vaccine_code, dose)),
-         weigh_ins(measured_at, weight_kg, height_cm)`,
+         weigh_ins(measured_at, weight_kg, height_cm, status, trend, status_indicator)`,
       )
       .order("created_at", { ascending: false }),
     sb
@@ -329,6 +338,14 @@ export async function chargerDepuisBase(): Promise<{
       sb.from("child_protection_reports").select("*").order("created_at", { ascending: false }).limit(200),
       "signalements d'enfants en danger",
     ),
+    // Alertes de la base, filtrées par rôle et par centre (sql/17_alertes_risque.sql) : l'application
+    // ne les recalcule plus.
+    lireGarderie<LigneAlerte>(
+      sb.from("alerts").select("id, child_id, type, status, created_at").in("status", ["open", "acknowledged"]).limit(5000),
+      "alertes",
+    ),
+    // Score de risque d'abandon : réservé à l'agent (son centre). Liste vide pour les autres rôles.
+    lireGarderie<{ child_id: string; risk_score: number }>(sb.from("v_risque_enfants").select("child_id, risk_score"), "scores de risque"),
   ]);
   if (enf.error) throw new Error(`Lecture des enfants : ${enf.error.message}`);
   if (msg.error) throw new Error(`Lecture des messages : ${msg.error.message}`);
@@ -362,6 +379,12 @@ export async function chargerDepuisBase(): Promise<{
   const depistagesParEnfant = new Map<string, Enfant["depistages"]>();
   for (const d of depistages) depistagesParEnfant.set(d.child_id, { ...depistagesParEnfant.get(d.child_id), [String(d.age_months)]: d.result });
 
+  const alertesParEnfant = new Map<string, AlerteBase[]>();
+  for (const a of alertes) {
+    alertesParEnfant.set(a.child_id, [...(alertesParEnfant.get(a.child_id) ?? []), { id: a.id, type: a.type, statut: a.status, creeLe: a.created_at }]);
+  }
+  const risqueParEnfant = new Map(risques.map((r) => [r.child_id, Number(r.risk_score)]));
+
   const enfants: Enfant[] = [];
   for (const l of (enf.data ?? []) as unknown as LigneEnfant[]) {
     // Les centres créés par le pilotage n'ont pas encore d'audio : on garde leur nom pour l'affichage.
@@ -374,6 +397,7 @@ export async function chargerDepuisBase(): Promise<{
       const id = doseDepuisBase(a.vaccine_schedule.vaccine_code, a.vaccine_schedule.dose);
       if (id) vaccins[id] = a.done_at;
     }
+    const derniere = [...l.weigh_ins].sort((a, b) => b.measured_at.localeCompare(a.measured_at))[0];
     enfants.push({
       id: l.id,
       prenom: l.first_name,
@@ -401,6 +425,11 @@ export async function chargerDepuisBase(): Promise<{
       presences: (presencesParEnfant.get(l.id) ?? []).sort((a, b) => b.localeCompare(a)),
       depistages: depistagesParEnfant.get(l.id) ?? {},
       demo: !l.is_demo, // enfants inscrits pendant la démo, pas ceux du seed
+      alertesBase: alertesParEnfant.get(l.id) ?? [],
+      risque: risqueParEnfant.get(l.id) ?? null,
+      croissanceBase: derniere
+        ? { statut: derniere.status ?? null, indicateur: derniere.status_indicator ?? null, tendance: derniere.trend ?? null, date: derniere.measured_at }
+        : null,
     });
   }
 

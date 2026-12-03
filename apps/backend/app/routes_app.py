@@ -342,6 +342,10 @@ async def peser(request: Request, enfant_id: UUID, corps: Pesee, utilisateur: Ut
             conn, utilisateur, "pesee", enfant_id,
             {"date": corps.date.isoformat(), "poids_kg": corps.poids_kg, "taille_cm": corps.taille_cm},
         )
+        # Les alertes de croissance viennent de la base (règles R6, R7) : on lance les règles pour
+        # cet enfant tout de suite, sans attendre le passage horaire. Les alertes qui ne tiennent
+        # plus sont fermées par le déclencheur de la pesée (sql/17_alertes_risque.sql).
+        await conn.execute("select * from run_rules(current_date, %s, false, 0)", (enfant_id,))
     return ligne
 
 
@@ -357,6 +361,39 @@ async def acte(request: Request, enfant_id: UUID, corps: Acte, utilisateur: Util
             (corps.valeur, corps.valeur, enfant_id),
         )
         await journaliser(conn, utilisateur, "acte_naissance", enfant_id, {"obtenu": corps.valeur})
+        if not corps.valeur:
+            # Acte retiré : l'alerte « acte manquant » revient (règle R5).
+            await conn.execute("select * from run_rules(current_date, %s, false, 0)", (enfant_id,))
+    return {"ok": True}
+
+
+class TraitementAlerte(BaseModel):
+    """L'agent (ou l'éducatrice) prend l'alerte en charge, ou la résout."""
+
+    action: Literal["prise_en_charge", "resolue"]
+
+
+@router.post("/alertes/{alerte_id}")
+async def traiter_alerte(request: Request, alerte_id: UUID, corps: TraitementAlerte, utilisateur: Utilisateur = None):
+    """Alerte de la table alerts : seulement une alerte destinée à son rôle, dans son centre ou sa garderie."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        a = await (
+            await conn.execute("select child_id, type, target_role, status from alerts where id = %s for update", (alerte_id,))
+        ).fetchone()
+        if a is None:
+            raise HTTPException(404, "alerte introuvable")
+        if a["target_role"] not in ("agent", "educatrice"):
+            raise HTTPException(403, "alerte non destinée à ce compte")
+        await enfant_accessible(conn, utilisateur, a["child_id"], (a["target_role"],))
+        if corps.action == "prise_en_charge":
+            await conn.execute("update alerts set status = 'acknowledged' where id = %s and status = 'open'", (alerte_id,))
+        else:
+            await conn.execute(
+                """update alerts set status = 'resolved', resolved_at = now()
+                   where id = %s and status in ('open', 'acknowledged')""",
+                (alerte_id,),
+            )
+        await journaliser(conn, utilisateur, "alerte", a["child_id"], {"type": a["type"], "action": corps.action})
     return {"ok": True}
 
 

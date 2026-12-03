@@ -18,15 +18,18 @@ export function useEnfantsDuPerimetre() {
 }
 
 export function useCompteurs() {
+  const session = useStore((s) => s.session);
   const perimetre = useEnfantsDuPerimetre();
   const messages = useStore((s) => s.messages);
   const auJour = useAuJour();
   return useMemo(() => {
-    const liste = prioriser(perimetre, auJour);
+    const role = session?.role === "educatrice" ? "educatrice" : "agent";
+    const liste = prioriser(perimetre, auJour, role);
     const urgents = liste.filter((x) => x.alertes.some((a) => a.ton === "rouge" || a.ton === "orange")).length;
     const ids = new Set(perimetre.map((e) => e.id));
-    const reponses = perimetre.filter((e) => e.reponses.some((r) => r.choix === "empechement" && !r.traitee)).length;
+    // Empêchements à traiter : alertes « réponse 2 » ouvertes dans la base (fermées par le vaccin ou par l'agent).
+    const reponses = perimetre.filter((e) => (e.alertesBase ?? []).some((a) => a.type === "reply_unavailable" && a.statut === "open")).length;
     const recentes = messages.filter((m) => m.reponse && m.enfantId && ids.has(m.enfantId)).slice(0, 8);
     return { urgents, reponses, liste, recentes };
-  }, [perimetre, messages, auJour]);
+  }, [perimetre, messages, auJour, session?.role]);
 }

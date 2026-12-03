@@ -93,8 +93,10 @@ git pull origin master
 - [x] **Journal des actions** : qui a inscrit, vacciné, pesé ou consulté quel dossier, et quand.
   - Fait le 3 décembre : table `journal_actions` (`sql/16_journal_actions.sql`), écrite par le backend à chaque action et à chaque ouverture d'un dossier ; ni modifiable ni effaçable ; onglet « Historique » du dossier pour l'agent ; les signalements d'enfant en danger restent visibles du seul administrateur.
 - [ ] **Plusieurs districts et plusieurs administrateurs.**
-- [ ] **Alertes lues depuis la table `alerts`**, filtrées par rôle et par centre, au lieu d'être recalculées dans le navigateur (`lib/regles.ts`).
-- [ ] **Liste de l'agent classée par risque** (vue `v_child_risk`).
+- [x] **Alertes lues depuis la table `alerts`**, filtrées par rôle et par centre, au lieu d'être recalculées dans le navigateur (`lib/regles.ts`).
+  - Fait le 3 décembre : `sql/17_alertes_risque.sql` ; l'application lit la table `alerts` (règle de lecture par rôle et par centre) ; les alertes se ferment seules quand leur cause disparaît ; l'agent les prend en charge ou les résout depuis le dossier ; `lib/regles.ts` ne garde que les rappels d'agenda.
+- [x] **Liste de l'agent classée par risque** (vue `v_child_risk`).
+  - Fait le 3 décembre : vue `v_risque_enfants` (centre de l'agent) ; listes « À appeler en priorité » et « Enfants » classées par score, colonne « Risque ».
 - [ ] **Anti-doublon entre garderie et centre de santé** : reconnaître le même enfant (prénom, date de naissance, téléphone de la mère) et compléter le dossier existant. L'agent tranche en cas de doute ; l'éducatrice ne voit jamais cet écran. Si les deux numéros diffèrent, garder les deux.
 - [ ] **Confidentialité des annonces** : ciblage calculé par le serveur, au moins une vingtaine de familles par envoi, aucune donnée d'enfant dans un message de masse, désabonnement (répondre « 0 »), une à deux annonces par semaine au plus, journal (qui a enregistré, qui a validé, quand, combien de familles).
 - [ ] **Carte dans le tableau de bord** de pilotage.

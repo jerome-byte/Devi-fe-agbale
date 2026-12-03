@@ -126,11 +126,19 @@ create policy lecture_par_role on public.messages for select to authenticated
     and exists (select 1 from public.children c where c.id = messages.child_id)
   );
 
+-- Alertes : chaque rôle seulement celles qui lui sont destinées, dans son centre ou sa
+-- garderie (17_alertes_risque.sql, 3 décembre).
 drop policy if exists lecture_par_role on public.alerts;
 create policy lecture_par_role on public.alerts for select to authenticated
   using (
-    (public.mon_role() is distinct from 'educatrice' or target_role = 'educatrice')
-    and exists (select 1 from public.children c where c.id = alerts.child_id)
+    public.mon_role() = 'admin'
+    or exists (
+      select 1 from public.children c
+       where c.id = alerts.child_id
+         and ((public.mon_role() = 'agent' and alerts.target_role = 'agent'
+               and coalesce(alerts.center_id, c.center_id) = public.mon_centre())
+           or (public.mon_role() = 'educatrice' and alerts.target_role = 'educatrice'
+               and c.daycare_id = public.ma_garderie())))
   );
 
 -- ---------- 5. Vues nominatives : plus accessibles avec la clé publique --

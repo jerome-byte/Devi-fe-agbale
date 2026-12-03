@@ -22,7 +22,7 @@ export default function Garderie() {
 
   const inscrits = useMemo(() => [...perimetre].sort((a, b) => a.prenom.localeCompare(b.prenom)), [perimetre]);
   const presents = inscrits.filter((e) => e.presences.includes(auJour));
-  const avecAlertes = useMemo(() => inscrits.map((e) => ({ e, a: alertesEnfant(e, auJour) })), [inscrits, auJour]);
+  const avecAlertes = useMemo(() => inscrits.map((e) => ({ e, a: alertesEnfant(e, auJour, "educatrice") })), [inscrits, auJour]);
   const mesures = avecAlertes.filter((x) => x.a.some((a) => a.type === "pesee" || a.type === "croissance")).map((x) => x.e);
   const depistages = avecAlertes.filter((x) => x.a.some((a) => a.type === "depistage")).map((x) => x.e);
 

@@ -3,6 +3,7 @@
 import {
   Activity,
   Baby,
+  BellRing,
   CalendarClock,
   Check,
   CheckCircle2,
@@ -29,7 +30,7 @@ import { useMemo, useState } from "react";
 import { ageMois, dateCourte, dateSansAnnee, ecartJours, heure, libelleAge, relatif } from "@/lib/dates";
 import { etatCroissance, LIBELLE_NIVEAU, type NiveauCroissance } from "@/lib/oms";
 import { calendrierEnfant, COULEUR_VACCIN, couvertureEnfant, type RendezVous } from "@/lib/pev";
-import { AGES_DEPISTAGE, alertesEnfant } from "@/lib/regles";
+import { AGES_DEPISTAGE, alertesATraiter, alertesEnfant } from "@/lib/regles";
 import { useAuJour, useEnfant, useStore, type EtapeSimulation } from "@/lib/store";
 import type { Enfant } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -92,7 +93,8 @@ export function Carnet({ id }: { id: string }) {
   }
 
   // L'acte de naissance reste du ressort de l'agent de santé : jamais affiché côté garderie.
-  const alertes = alertesEnfant(enfant, auJour).filter((a) => !educ || ["pesee", "depistage", "croissance"].includes(a.type));
+  // Alertes de la base (filtrées par rôle et par centre) et rappels d'agenda.
+  const alertes = alertesEnfant(enfant, auJour, educ ? "educatrice" : "agent");
 
   const onglets: { valeur: Onglet; libelle: string; icone: typeof LayoutGrid; compte?: number }[] = educ
     ? [
@@ -170,6 +172,45 @@ export function Carnet({ id }: { id: string }) {
   );
 }
 
+/* --------------------------------------------------- alertes de la base */
+
+/** Alertes ouvertes de la table alerts pour cet enfant : l'agent les prend en charge ou les résout. */
+function AlertesDossier({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
+  const traiter = useStore((s) => s.traiterAlerte);
+  const alertes = alertesATraiter(enfant, auJour);
+  if (!alertes.length) return null;
+  return (
+    <Carte>
+      <CarteEntete titre="Alertes" description="Créées par le moteur de règles, fermées seules quand la cause disparaît" icone={BellRing} />
+      <ul className="divide-y divide-line">
+        {alertes.map((a) => (
+          <li key={a.base!.id} className="px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <PastilleAlerte a={a} />
+              {a.base!.statut === "acknowledged" && (
+                <Pastille ton="info" taille="sm">
+                  Prise en charge
+                </Pastille>
+              )}
+            </div>
+            <p className="mt-1 text-[0.85rem] text-muted">{a.detail}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {a.base!.statut === "open" && (
+                <Bouton taille="sm" variante="secondaire" onClick={() => traiter(enfant.id, a.base!.id, "prise_en_charge")}>
+                  Je m&apos;en occupe
+                </Bouton>
+              )}
+              <Bouton taille="sm" variante="secondaire" icone={Check} onClick={() => traiter(enfant.id, a.base!.id, "resolue")}>
+                Résolue
+              </Bouton>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Carte>
+  );
+}
+
 /* ------------------------------------------------------------ vue d'ensemble */
 
 function Apercu({ enfant, auJour, educ, scanne, versOnglet }: { enfant: Enfant; auJour: string; educ: boolean; scanne: boolean; versOnglet: (o: Onglet) => void }) {
@@ -243,6 +284,7 @@ function Apercu({ enfant, auJour, educ, scanne, versOnglet }: { enfant: Enfant; 
       </div>
 
       <div className="space-y-4">
+        {!educ && <AlertesDossier enfant={enfant} auJour={auJour} />}
         <Carte>
           <CarteEntete titre="Informations" icone={Info} />
           <dl className="divide-y divide-line px-4 py-1">
