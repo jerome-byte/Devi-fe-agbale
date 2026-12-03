@@ -20,6 +20,7 @@ git pull origin master
 
 - **Langue** : on reste sur l'éwé seul pour le moment. Pas de mina ni de kabiyè pour la finale.
 - **Éveil : supprimé** (2 décembre). Ni vidéos d'éveil, ni activité d'éveil chaque semaine.
+- **Voix : audios générés à l'avance** (2 décembre). La voix fabriquée au moment de l'envoi (n'importe quel prénom, n'importe quel centre) est abandonnée pour la finale : il faut l'héberger, et Hugging Face fait désormais payer. Le travail est rangé dans `_archive/voix_dynamique/` (ignoré par git) pour le pilote. Jérôme génère les audios dans Colab ; à l'inscription, les enfants prennent un des prénoms qui ont leurs audios.
 - **Garderie : la règle (2 décembre).**
   - **L'éducatrice voit le numéro de la mère**, pour pouvoir appeler les parents. Elle ne voit jamais les vaccins ni l'acte de naissance.
   - **L'agent de santé n'est jamais alerté.**
@@ -53,9 +54,8 @@ git pull origin master
 
 ### Voix et langues (NLP)
 - [ ] **Vocal du déparasitage.** Le texte français est dans `voix/catalogue_messages.xlsx` (ligne `rappel_deparasitage`, à faire relire par Gerson) : traduire, relancer `02_generation_audios.ipynb`, `npm run audio:sync`, ajouter `DEPARASITAGE` dans `apps/backend/app/catalogue.py`, redéployer, puis essai complet.
-- [x] **Voix avec le vrai prénom et le vrai centre.** Fait le 2 décembre : un prénom ou un centre sans audio déjà généré est lu par la voix au moment de l'envoi (service `apps/voix`). Les lettres c, j, q sont converties (j → dz, q → k, c → k ou s). Bouton « Écouter » à l'inscription et à la création d'un centre ; si ça sonne faux, on écrit le nom comme il se dit. Les audios déjà générés restent utilisés.
-- [ ] **Jérôme : mettre en ligne la voix** (voir `apps/voix/README.md`) : 1. exécuter `sql/15_voix_noms.sql` sur Supabase ; 2. créer le Space Hugging Face (Docker, CPU gratuit) avec les 4 fichiers de `apps/voix` et le secret `VOIX_TOKEN` ; 3. sur Render, ajouter `VOIX_SERVICE_URL` et `VOIX_SERVICE_TOKEN` ; 4. pousser et redéployer ; 5. essai : inscrire « Edem », écouter son prénom, puis un rappel. Avant la démo, ouvrir l'adresse du Space pour le réveiller.
-- [ ] **Écouter les noms des centres** : Djidjolé (voix corrigée « Dzidzolé »), Hanoukopé, Adidogomé, Agoè, Baguida, avec le bouton « Écouter » ou après la relance de `02_generation_audios.ipynb`.
+- [ ] **Voix des 7 centres de santé.** Les audios existent pour 6 centres. Djidjolé n'était pas généré, car la voix ne lit pas la lettre « j » : voix corrigée en « Dzidzolé » dans `prononciation.json` (2 déc.). Relancer `02_generation_audios.ipynb`, écouter Djidjolé, Hanoukopé, Adidogomé, Agoè et Baguida (accents é/è), puis `npm run audio:sync`. Ensuite, ajouter les 5 centres dans l'application (elle ne connaît que Bè-Kpota et Sylvanus Olympio) et retirer Bè-Kpota mis par défaut.
+- [ ] **Centre créé par le pilotage** : son nom n'a pas d'audio tant que Jérôme ne l'a pas ajouté à `prononciation.json` et n'a pas relancé la génération. Pour la finale, on garde les centres de la démo ; voix fabriquée à la demande prévue pour le pilote (`_archive/voix_dynamique/`).
 - [ ] **Traduire les nouveaux textes** de `voix/catalogue_messages.xlsx` (ajoutés le 2 déc., statut « À traduire ») : conseils de nutrition par âge (0-5 mois, 6-8, 9-11, 12-23, 2-5 ans), annonces polio, paludisme et chaleur, phrases de l'appel vocal automatique (accueil, menu 1/2/3, erreur, fin ; avec Blaise), consentement des parents, rappel de la vitamine A. Gerson relit le français avant la traduction. Le vocal de la garderie est enregistré par l'éducatrice elle-même : rien à générer.
 - [ ] **Assistant WhatsApp qui répond en vocal aux questions fréquentes** (dossier), avec Cherif. Uniquement à partir de réponses validées par Gerson ; toute question médicale sérieuse va à l'agent.
 - [ ] **Inscription par la famille sur WhatsApp, en vocal** (dossier), avec Blaise : comprendre le prénom, la date de naissance et le centre dits par la mère ; un agent valide ensuite.

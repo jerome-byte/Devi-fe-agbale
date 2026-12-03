@@ -21,7 +21,6 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useMemo, useState } from "react";
-import { EcouterNom } from "@/components/ecouter-nom";
 import { TelephoneWhatsApp } from "@/components/telephone-whatsapp";
 import { Bouton, Carte, CarteCorps, CarteEntete, Champ, EntetePage, LienBouton, LigneInfo, Pastille, Selecteur, Tableau } from "@/components/ui";
 import { ajouterJours, dateCourte, ecartJours, libelleAge } from "@/lib/dates";
@@ -49,8 +48,6 @@ const ETAPES = [
 
 type Formulaire = {
   prenom: string;
-  /** Prénom écrit comme il se dit, si la voix le prononce mal (facultatif). */
-  prononciation: string;
   nom: string;
   sexe: Sexe | null;
   naissance: string;
@@ -98,7 +95,6 @@ export default function Inscription() {
   const isEducatrice = session?.role === "educatrice";
   const vide: Formulaire = {
     prenom: "",
-    prononciation: "",
     nom: "",
     sexe: null,
     naissance: auJour,
@@ -125,7 +121,7 @@ export default function Inscription() {
   // L'éducatrice n'a que deux écrans : le suivi médical (acte de naissance, vaccins) n'est
   // pas de son ressort, donc le quartier se valide dès l'écran « La famille ».
   const etapes = isEducatrice ? ETAPES.slice(0, 2) : ETAPES;
-  const enfantValide = !!f.prenom.trim() && f.nom.trim().length > 1 && !!f.sexe && !!f.naissance && ageJours >= 0 && ageJours <= 6 * 365;
+  const enfantValide = !!f.prenom && f.nom.trim().length > 1 && !!f.sexe && !!f.naissance && ageJours >= 0 && ageJours <= 6 * 365;
   const familleValide = f.mere.trim().length > 2 && chiffres.length === 8;
   const valide = isEducatrice ? [enfantValide, familleValide && !!f.quartier] : [enfantValide, familleValide, f.acte !== null && !!f.quartier];
 
@@ -162,8 +158,7 @@ export default function Inscription() {
     setErreur(null);
     try {
       const id = await inscrire({
-      prenom: f.prenom.trim(),
-      prononciation: f.prononciation.trim() || undefined,
+      prenom: f.prenom,
       nom: f.nom.trim(),
       sexe: f.sexe!,
       naissance: f.naissance,
@@ -244,24 +239,9 @@ export default function Inscription() {
             {etape === 0 && (
               <>
                 <div>
-                  <Champ label="Prénom">
-                    <input
-                      className="input"
-                      value={f.prenom}
-                      onChange={(e) => maj("prenom", e.target.value)}
-                      placeholder="Ex. Edem"
-                      maxLength={60}
-                    />
-                  </Champ>
-                  <EcouterNom
-                    type="prenom"
-                    className="mt-2"
-                    nom={f.prenom}
-                    prononciation={f.prononciation}
-                    onPrononciation={(v) => maj("prononciation", v)}
-                  />
-                  <p className="mb-2 mt-3 flex items-center gap-1.5 text-[0.82rem] text-muted">
-                    <Volume2 size={14} /> Prénoms de la démonstration :
+                  <p className="label">Prénom</p>
+                  <p className="mb-2 flex items-center gap-1.5 text-[0.82rem] text-muted">
+                    <Volume2 size={14} /> Ces prénoms ont leurs messages vocaux enregistrés en éwé.
                   </p>
                   <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
                     {PRENOMS.map((p) => (
@@ -271,7 +251,7 @@ export default function Inscription() {
                         className="h-10 text-center"
                         onClick={() => {
                           const s = SEXE_PRENOM[prenomCanonique(p) ?? ""] ?? null;
-                          setF((x) => ({ ...x, prenom: p, prononciation: "", sexe: s ?? x.sexe }));
+                          setF((x) => ({ ...x, prenom: p, sexe: s ?? x.sexe }));
                         }}
                       >
                         {p}

@@ -3,7 +3,6 @@
 import { AlertCircle, Building2, CheckCircle2, Hospital, Plus, Store, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { EcouterNom } from "@/components/ecouter-nom";
 import { Bouton, Carte, CarteEntete, Champ, Chargement, EntetePage, Indicateur, LienBouton, Onglets, Pastille, Selecteur, Tableau, Vide, type Ton } from "@/components/ui";
 import {
   LIBELLE_TYPE,
@@ -33,7 +32,6 @@ export default function Structures() {
   // Formulaire
   const [type, setType] = useState<TypeStructure>("centre");
   const [nom, setNom] = useState("");
-  const [prononciation, setPrononciation] = useState("");
   const [zone, setZone] = useState("");
   const [centre, setCentre] = useState("");
   const [nouvelleZone, setNouvelleZone] = useState("");
@@ -58,16 +56,9 @@ export default function Structures() {
         setNouvelleZone("");
         setCommune("");
       }
-      const r = await creerStructure({
-        type,
-        nom: nom.trim(),
-        zone_id: zoneId,
-        centre_id: type === "garderie" && centre ? Number(centre) : null,
-        prononciation: type !== "garderie" && prononciation.trim() ? prononciation.trim() : null,
-      });
+      const r = await creerStructure({ type, nom: nom.trim(), zone_id: zoneId, centre_id: type === "garderie" && centre ? Number(centre) : null });
       setRetour({ ok: true, texte: `${LIBELLE_TYPE[r.type]} « ${r.nom} » enregistré${r.type === "garderie" ? "e" : ""}.`, id: r.id, type: r.type });
       setNom("");
-      setPrononciation("");
       setCentre("");
       recharger();
     } catch (err) {
@@ -200,9 +191,6 @@ export default function Structures() {
                 minLength={3}
               />
             </Champ>
-            {type !== "garderie" && (
-              <EcouterNom type="centre" nom={nom} prononciation={prononciation} onPrononciation={setPrononciation} />
-            )}
             <Champ label="Zone">
               <Selecteur value={zone} onChange={(e) => setZone(e.target.value)} required>
                 <option value="">Choisir une zone</option>

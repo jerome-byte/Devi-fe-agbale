@@ -32,10 +32,10 @@ import { AGES_DEPISTAGE, alertesEnfant } from "@/lib/regles";
 import { useAuJour, useEnfant, useStore, type EtapeSimulation } from "@/lib/store";
 import type { Enfant } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { CENTRES, messageCatalogue, texteMessage } from "@/lib/voix";
+import { CENTRES, audioPour, messageCatalogue, texteMessage } from "@/lib/voix";
 import { CourbeCroissance, LegendeCroissance } from "./courbe-croissance";
 import { PastilleAlerte } from "./enfant-ui";
-import { AudioMessage } from "./audio-message";
+import { LecteurAudio } from "./lecteur-audio";
 import { TelephoneWhatsApp } from "./telephone-whatsapp";
 import { BoutonProtection } from "./protection";
 import { FenetreQuestionnaire, PastilleDepistage } from "./questionnaire";
@@ -546,6 +546,7 @@ function Journal({ enfant }: { enfant: Enfant }) {
           </thead>
           <tbody>
             {fil.map((m) => {
+              const a = audioPour(m.messageId, enfant);
               return (
                 <tr key={m.id}>
                   <td className="tnum whitespace-nowrap">
@@ -556,16 +557,7 @@ function Journal({ enfant }: { enfant: Enfant }) {
                     <span className="block font-medium">{messageCatalogue(m.messageId)?.declencheur}</span>
                     <span className="line-clamp-2 text-[0.85rem] text-muted">{texteMessage(m.messageId, enfant).fr}</span>
                   </td>
-                  <td>
-                    <AudioMessage
-                      messageId={m.messageId}
-                      enfant={enfant}
-                      compact
-                      nbBarres={22}
-                      onLecture={() => ecouter(m.id)}
-                      sinon={<span className="text-muted">Pas d&apos;audio</span>}
-                    />
-                  </td>
+                  <td>{a ? <LecteurAudio src={a.src} duree={a.duree} compact nbBarres={22} onLecture={() => ecouter(m.id)} /> : <span className="text-muted">Pas d&apos;audio</span>}</td>
                   <td className="whitespace-nowrap">
                     {m.reponse ? (
                       <Pastille ton={m.reponse === "1" ? "ok" : "danger"} point>

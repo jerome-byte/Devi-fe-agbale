@@ -137,8 +137,6 @@ class NouvelleStructure(BaseModel):
     nom: str = Field(min_length=3, max_length=120)
     zone_id: int
     centre_id: int | None = None  # garderie : centre de santé partenaire
-    # Centre ou hôpital : nom écrit comme il se dit, si la voix le prononce mal.
-    prononciation: str | None = Field(default=None, max_length=80)
 
     @field_validator("nom", mode="before")
     @classmethod
@@ -199,10 +197,9 @@ async def creer_structure(request: Request, corps: NouvelleStructure):
         else:
             ligne = await (
                 await conn.execute(
-                    """insert into health_centers (id, name, zone_id, kind, name_voice)
-                       values ((select coalesce(max(id), 0) + 1 from health_centers), %s, %s, %s,
-                               nullif(btrim(%s), '')) returning id""",
-                    (corps.nom, corps.zone_id, corps.type, corps.prononciation or ""),
+                    """insert into health_centers (id, name, zone_id, kind)
+                       values ((select coalesce(max(id), 0) + 1 from health_centers), %s, %s, %s) returning id""",
+                    (corps.nom, corps.zone_id, corps.type),
                 )
             ).fetchone()
     return {"type": corps.type, "id": ligne["id"], "nom": corps.nom}

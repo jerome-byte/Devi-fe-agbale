@@ -9,8 +9,8 @@ import { heure } from "@/lib/dates";
 import { useStore } from "@/lib/store";
 import type { Enfant, MessageEnvoye } from "@/lib/types";
 import { cn, codeCarte, masquerTelephone } from "@/lib/utils";
-import { messageCatalogue, texteMessage } from "@/lib/voix";
-import { AudioMessage } from "./audio-message";
+import { audioPour, messageCatalogue, texteMessage } from "@/lib/voix";
+import { LecteurAudio } from "./lecteur-audio";
 
 export function TelephoneWhatsApp({ enfant, className }: { enfant: Enfant; className?: string }) {
   const tous = useStore((s) => s.messages);
@@ -85,6 +85,7 @@ function Bulle({
   onEcoute: () => void;
 }) {
   const cat = messageCatalogue(m.messageId);
+  const audio = audioPour(m.messageId, enfant);
   const texte = texteMessage(m.messageId, enfant);
   const [voirTexte, setVoirTexte] = useState(false);
   if (!cat) return null;
@@ -99,14 +100,11 @@ function Bulle({
       className="mb-2"
     >
       <div className="max-w-[86%] rounded-2xl rounded-tl-sm bg-white px-2.5 pb-1.5 pt-2 shadow-sm">
-        <AudioMessage
-          messageId={m.messageId}
-          enfant={enfant}
-          variante="whatsapp"
-          nbBarres={26}
-          onLecture={onEcoute}
-          sinon={<p className="text-[13px] text-[#111b21]">{texte.fr}</p>}
-        />
+        {audio ? (
+          <LecteurAudio src={audio.src} duree={audio.duree} variante="whatsapp" nbBarres={26} onLecture={onEcoute} />
+        ) : (
+          <p className="text-[13px] text-[#111b21]">{texte.fr}</p>
+        )}
         {voirTexte && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="mt-2 space-y-1.5 border-t border-black/10 pt-2 text-[12px] leading-snug">
             <p className="text-[#111b21]">{texte.ewe}</p>

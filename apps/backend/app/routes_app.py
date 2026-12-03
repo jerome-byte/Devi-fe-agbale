@@ -5,7 +5,6 @@ par ici, avec la connexion serveur : la base peut rester fermée à la clé publ
 Les calculs (dates de rendez-vous, z-score, statut, tendance) restent ceux de la base.
 """
 
-import base64
 from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
@@ -14,10 +13,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from .catalogue import AudioIntrouvable
 from .envoi import envoyer_lot
-from .phonetique import dictionnaire, voix_centre, voix_prenom
-from .synthese import TexteIllisible, VoixIndisponible
 from .securite import admin
 
 router = APIRouter(prefix="/app", dependencies=[Depends(admin)])
@@ -36,8 +32,6 @@ class DoseFaite(Dose):
 
 class Inscription(BaseModel):
     prenom: str = Field(min_length=1)
-    # Prénom écrit comme il se dit, si la voix le prononce mal (« Christelle » -> « Kristel »).
-    prononciation: str | None = Field(default=None, max_length=60)
     sexe: Literal["F", "M"]
     naissance: date
     # Clé du catalogue audio : be_kpota | sylvanus_olympio. Facultatif : une éducatrice qui
@@ -248,15 +242,14 @@ async def inscrire(
         # Le déclencheur de la base crée le calendrier vaccinal de l'enfant.
         enfant = await (
             await conn.execute(
-                """insert into children (first_name, first_name_voice, birth_date, sex, center_id, daycare_id,
-                                         has_birth_certificate, zone_id, created_by)
-                   values (%s, nullif(btrim(%s), ''), %s, %s, %s, %s, %s,
+                """insert into children (first_name, birth_date, sex, center_id, daycare_id, has_birth_certificate,
+                                         zone_id, created_by)
+                   values (%s, %s, %s, %s, %s, %s,
                            coalesce((select zone_id from health_centers where id = %s), %s),
                            (select id from profiles where id = %s))
                    returning id""",
                 (
                     corps.prenom,
-                    corps.prononciation or "",
                     corps.naissance,
                     corps.sexe,
                     centre_id,
@@ -627,75 +620,3 @@ async def ecoute(request: Request, message_id: UUID):
             (message_id,),
         )
     return {"ok": True}
-
-
-# ---------- Voix : écouter un prénom, un centre, un message ----------
-
-
-class Ecoute(BaseModel):
-    type: Literal["prenom", "centre"] = "prenom"
-    texte: str = Field(min_length=1, max_length=120)
-    prononciation: str | None = Field(default=None, max_length=60)
-
-
-def _audio_json(chemin, lu: str) -> dict:
-    return {"lu": lu, "audio": base64.b64encode(chemin.read_bytes()).decode(), "format": "audio/ogg"}
-
-
-@router.post("/voix/ecouter")
-async def ecouter(
-    request: Request,
-    corps: Ecoute,
-    utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
-):
-    """Fait dire un prénom (inscription) ou un nom de centre (pilotage), tel que la voix le lira
-    dans les messages, pour corriger la prononciation avant d'enregistrer."""
-    s = request.app.state
-    async with s.pool.connection() as conn:
-        if utilisateur is not None and await _role(conn, utilisateur) is None:
-            raise HTTPException(403, "compte inconnu ou désactivé")
-    racine = s.catalogue.racine
-    if corps.type == "prenom":
-        lu = voix_prenom(corps.texte, corps.prononciation, racine)
-    else:
-        lu = voix_centre(corps.texte, corps.prononciation, racine)
-    if not lu:
-        raise HTTPException(422, "rien à lire : écrivez le nom avec des lettres")
-    vitesse = float(dictionnaire(racine).get("reglages", {}).get("vitesse_prenom_seul", 0.9))
-    try:
-        chemin = await s.catalogue.fabrique.fabriquer(lu, vitesse)
-    except VoixIndisponible as e:
-        raise HTTPException(503, f"la voix ne répond pas pour le moment, réessayez dans une minute ({e})") from e
-    except TexteIllisible as e:
-        raise HTTPException(422, str(e)) from e
-    return _audio_json(chemin, lu)
-
-
-@router.get("/enfants/{enfant_id}/voix/{message_id}")
-async def voix_message(
-    request: Request,
-    enfant_id: UUID,
-    message_id: str,
-    utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
-):
-    """Audio d'un message pour cet enfant (téléphone simulé, carnet) quand il n'existe pas
-    d'audio déjà généré pour son prénom ou son centre."""
-    s = request.app.state
-    async with s.pool.connection() as conn:
-        await _enfant_accessible(conn, utilisateur, enfant_id, ("agent", "educatrice"))
-        e = await (
-            await conn.execute(
-                """select c.first_name, c.first_name_voice, hc.name as centre, hc.name_voice as centre_voice
-                   from children c left join health_centers hc on hc.id = c.center_id where c.id = %s""",
-                (enfant_id,),
-            )
-        ).fetchone()
-    try:
-        audio = await s.catalogue.audio(
-            message_id, e["first_name"], e["centre"], e["first_name_voice"], e["centre_voice"]
-        )
-    except AudioIntrouvable as err:
-        raise HTTPException(404, str(err)) from err
-    except VoixIndisponible as err:
-        raise HTTPException(503, f"la voix ne répond pas pour le moment ({err})") from err
-    return _audio_json(audio.chemin, "")

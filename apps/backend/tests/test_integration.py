@@ -129,39 +129,3 @@ async def test_circuit_complet(pool):
     await traiter_accuse(pool, Accuse("wamid.boutons3", "listened"))
     await traiter_accuse(pool, Accuse("wamid.boutons3", "delivered"))
     assert (await _statuts(pool))[("Ama", "MISSED_3")]["status"] == "listened"
-
-
-async def test_prenom_hors_demo_avec_service_de_voix(pool, tmp_path):
-    """Avec le service de voix, Enyonam reçoit son rappel, fabriqué avec son prénom ;
-    si le service dort, le message est reporté (pas perdu)."""
-    from app.synthese import Fabrique, VoixIndisponible
-
-    class Fab(Fabrique):
-        endormi = True
-        textes: list = []
-
-        async def fabriquer(self, texte, vitesse=1.0):
-            if self.endormi:
-                raise VoixIndisponible("service en veille")
-            self.textes.append(texte)
-            f = self.chemin(texte, vitesse)
-            f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_bytes(b"OggS")
-            return f
-
-    settings = Settings(database_url=URL, whatsapp_mode="live", destinataires_autorises=f"{AMA},{ENYONAM}")
-    client = FauxClient()
-    fab = Fab("http://voix.test", "jeton", tmp_path)
-    catalogue = Catalogue(RACINE_DEPOT, fab)
-
-    rapport = await envoyer_lot(pool, catalogue, client, settings)
-    assert (rapport.envoyes, rapport.echecs, rapport.reportes) == (2, 0, 1)
-    assert (await _statuts(pool))[("Enyonam", "J-1")]["status"] == "scheduled"
-
-    fab.endormi = False
-    rapport = await envoyer_lot(pool, catalogue, client, settings)
-    assert rapport.envoyes == 1
-    s = await _statuts(pool)
-    assert s[("Enyonam", "J-1")]["status"] == "sent"
-    assert s[("Enyonam", "J-1")]["audio_url"].startswith("voix-fabriquee/")
-    assert "enyonam" in fab.textes[0] and "bè-kpota" in fab.textes[0]

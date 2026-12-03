@@ -15,8 +15,6 @@ const AUTORISEES: { motif: RegExp; roles: Role[] }[] = [
   { motif: /^app\/annonces$/, roles: ["pilotage", "admin"] },
   // Alertes graves des garderies (urgence vitale, enfant en danger) : l'UNICEF les prend en charge.
   { motif: /^app\/(signalements|protection)\/[^/]+\/vu$/, roles: ["pilotage", "admin"] },
-  // Écouter un prénom (inscription) ou un nom de centre (création par le pilotage) avant de l'enregistrer.
-  { motif: /^app\/voix\/ecouter$/, roles: ["agent", "educatrice", "pilotage", "admin"] },
   { motif: /^app\//, roles: ["agent", "educatrice", "admin"] },
   { motif: /^admin\/demo\//, roles: ["agent", "educatrice", "pilotage", "admin"] },
   { motif: /^simulation\/reponse$/, roles: ["agent", "educatrice", "pilotage", "admin"] },
