@@ -1,10 +1,101 @@
 -- =====================================================================
 -- 04_rules.sql : moteur de règles + avance rapide pour la démo
--- Exécuter après 01_schema.sql. Idempotent : peut tourner autant de fois que voulu.
+-- Exécuter après 01_schema.sql. Idempotent : peut tourner autant de fois que voulu,
+-- avant ou après 06_securite_roles.sql (il ne rouvre plus rien aux visiteurs).
 -- Production : select * from run_rules();   (pg_cron toutes les heures, ou appel serveur)
+--
+-- Sécurité (3 décembre) : les fonctions appelables depuis l'application
+-- (run_rules, demo_fast_forward, demo_reset_child, ack_alert, resolve_alert) sont
+-- « security definer » : elles passent outre les règles d'accès (RLS). Chacune vérifie
+-- donc elle-même qui l'appelle :
+--   - le serveur (backend, scripts : connexion directe sans jeton) peut tout faire ;
+--   - l'administrateur peut tout faire ;
+--   - l'agent de santé n'agit que sur les enfants et les alertes de son centre ;
+--   - l'éducatrice seulement sur les alertes qui lui sont destinées, dans sa garderie ;
+--   - le pilotage et les visiteurs non connectés n'agissent sur rien.
+-- Les fonctions de démonstration se coupent en production :
+--   update parametres set valeur = 'false' where cle = 'demo_active';
 -- =====================================================================
 
 set search_path = public, extensions;
+
+-- ---------- 0. Qui appelle ? -------------------------------------------
+-- Paramètres de l'application, lus par les fonctions. Personne ne les lit depuis le
+-- navigateur (RLS sans règle) : on les change dans le SQL Editor.
+create table if not exists parametres (
+  cle    text primary key,
+  valeur text not null
+);
+alter table parametres enable row level security;
+-- La démo reste active sur la base de démonstration ; à mettre à 'false' en production.
+insert into parametres (cle, valeur) values ('demo_active', 'true') on conflict (cle) do nothing;
+
+-- Vrai pour une connexion serveur : connexion directe à la base sans jeton (backend,
+-- scripts), ou jeton « service_role ». L'API de Supabase pose toujours un jeton
+-- (rôle anon ou authenticated) : un navigateur n'est jamais pris pour le serveur.
+create or replace function appel_serveur() returns boolean
+language plpgsql stable set search_path = public, extensions as $$
+declare
+  v_role text;
+begin
+  v_role := coalesce(
+    nullif(current_setting('request.jwt.claim.role', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role');
+  return v_role is null or v_role = 'service_role';
+end $$;
+
+create or replace function demo_active() returns boolean
+language sql stable security definer set search_path = public, extensions as $$
+  select coalesce((select valeur = 'true' from parametres where cle = 'demo_active'), false)
+$$;
+
+-- Rôle, centre et garderie de l'utilisateur connecté : mon_role(), mon_centre() et
+-- ma_garderie() (06_securite_roles.sql, 07_comptes_structures.sql), lus à l'exécution.
+-- Vrai si l'appelant peut agir sur cet enfant avec l'un des rôles donnés.
+create or replace function peut_agir_sur_enfant(p_child_id uuid, p_roles text[] default array['agent'])
+returns boolean
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare
+  v_role text;
+  c record;
+begin
+  if appel_serveur() then return true; end if;
+  v_role := mon_role();
+  if v_role is null then return false; end if;
+  if v_role = 'admin' then return true; end if;
+  if not v_role = any(p_roles) then return false; end if;
+  select center_id, daycare_id into c from children where id = p_child_id;
+  if not found then return false; end if;
+  return (v_role = 'agent' and c.center_id is not null and c.center_id = mon_centre())
+      or (v_role = 'educatrice' and c.daycare_id is not null and c.daycare_id = ma_garderie());
+end $$;
+
+-- Vrai si l'appelant peut prendre en charge ou résoudre cette alerte : l'agent pour les
+-- alertes « agent » de son centre, l'éducatrice pour les alertes « éducatrice » de sa garderie.
+create or replace function peut_traiter_alerte(p_id uuid) returns boolean
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare
+  v_role text;
+  a record;
+begin
+  if appel_serveur() then return true; end if;
+  v_role := mon_role();
+  if v_role is null then return false; end if;
+  if v_role = 'admin' then return true; end if;
+  select x.target_role, coalesce(x.center_id, c.center_id) as center_id, c.daycare_id
+    into a
+    from alerts x join children c on c.id = x.child_id
+   where x.id = p_id;
+  if not found then return false; end if;
+  return (v_role = 'agent' and a.target_role = 'agent' and a.center_id = mon_centre())
+      or (v_role = 'educatrice' and a.target_role = 'educatrice' and a.daycare_id = ma_garderie());
+end $$;
+
+create or replace function refuser(p_message text) returns void
+language plpgsql as $$
+begin
+  raise exception '%', p_message using errcode = '42501';  -- insufficient_privilege
+end $$;
 
 -- ---------- 1. Calendrier vaccinal créé à l'inscription ---------------
 -- (les enfants is_demo reçoivent leurs rendez-vous du seed)
@@ -40,6 +131,21 @@ declare
   v_off int;
   v_tpl text;
 begin
+  -- Tout le district : serveur ou administrateur. Un enfant : l'agent de son centre.
+  -- Une date simulée ou des messages « simulés » : seulement si la démo est active.
+  if not appel_serveur() then
+    if p_child_id is null then
+      if mon_role() is distinct from 'admin' then
+        perform refuser('run_rules : réservé au serveur pour tout le district');
+      end if;
+    elsif not peut_agir_sur_enfant(p_child_id, array['agent']) then
+      perform refuser('run_rules : enfant hors de votre centre');
+    end if;
+    if (p_simulated or p_as_of is distinct from current_date) and not demo_active() then
+      perform refuser('run_rules : fonctions de démonstration désactivées');
+    end if;
+  end if;
+
   -- R1 : rappels J-2, J-1, J0 — UN message par enfant et par contact vaccinal
   foreach v_off in array array[2, 1, 0] loop
     v_tpl := case v_off when 2 then 'J-2' when 1 then 'J-1' else 'J0' end;
@@ -389,6 +495,12 @@ language plpgsql security definer set search_path = public, extensions as $$
 declare
   v_due date; v_as_of date;
 begin
+  if not demo_active() then
+    perform refuser('Fonctions de démonstration désactivées');
+  end if;
+  if not peut_agir_sur_enfant(p_child_id, array['agent']) then
+    perform refuser('Avance rapide : enfant hors de votre centre');
+  end if;
   -- rendez-vous cible : le plus proche, planifié OU déjà manqué (pour enchaîner J-2 -> +3 j -> +7 j)
   select min(due_date) into v_due from appointments
    where child_id = p_child_id and status in ('planned','missed') and due_date >= current_date - 1;
@@ -405,32 +517,54 @@ begin
   return query select v_as_of, r.rule, r.n from run_rules(v_as_of, p_child_id, true) r;
 end $$;
 
--- Annuler la simulation d'un enfant (remettre la démo à zéro entre deux répétitions)
+-- Annuler la simulation d'un enfant (remettre la démo à zéro entre deux répétitions).
+-- Réservé à l'agent du centre de l'enfant (ou au serveur), et seulement quand la démo est active :
+-- avant le 3 décembre, n'importe quel compte connecté pouvait effacer les messages et les
+-- alertes de n'importe quel enfant.
+-- (Elle passe de « language sql » à plpgsql : même nom, mêmes paramètres, même résultat.)
 create or replace function demo_reset_child(p_child_id uuid) returns void
-language sql security definer set search_path = public, extensions as $$
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not demo_active() then
+    perform refuser('Fonctions de démonstration désactivées');
+  end if;
+  if not peut_agir_sur_enfant(p_child_id, array['agent']) then
+    perform refuser('Remise à zéro : enfant hors de votre centre');
+  end if;
   delete from messages where child_id = p_child_id;
   delete from alerts   where child_id = p_child_id;
   update appointments set status = 'planned', done_at = null
    where child_id = p_child_id and status = 'missed';
-$$;
+end $$;
 
 -- ---------- 5. Actions du tableau de bord ----------------------------
--- Prendre en charge / résoudre une alerte (écran /alertes).
+-- Prendre en charge / résoudre une alerte. Seulement une alerte destinée à son rôle,
+-- dans son centre (agent) ou sa garderie (éducatrice).
 create or replace function ack_alert(p_id uuid)
 returns setof alerts
-language sql security definer set search_path = public, extensions as $$
-  update alerts set status = 'acknowledged'
-   where id = p_id and status = 'open'
-  returning *;
-$$;
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not peut_traiter_alerte(p_id) then
+    perform refuser('Alerte hors de votre centre');
+  end if;
+  return query
+    update alerts set status = 'acknowledged'
+     where id = p_id and status = 'open'
+    returning *;
+end $$;
 
 create or replace function resolve_alert(p_id uuid)
 returns setof alerts
-language sql security definer set search_path = public, extensions as $$
-  update alerts set status = 'resolved', resolved_at = now()
-   where id = p_id and status in ('open','acknowledged')
-  returning *;
-$$;
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not peut_traiter_alerte(p_id) then
+    perform refuser('Alerte hors de votre centre');
+  end if;
+  return query
+    update alerts set status = 'resolved', resolved_at = now()
+     where id = p_id and status in ('open','acknowledged')
+    returning *;
+end $$;
 
 -- ---------- Réponse « 2 » de la mère : alerte pour l'agent ---------------
 -- La mère répond « 2 » (empêchement) à la relance MISSED_3 : le backend enregistre
@@ -459,21 +593,34 @@ create trigger messages_reponse_empechement
   after update of response_key on messages
   for each row execute function trg_reponse_empechement();
 
--- Droits : commandes de démonstration appelées par le tableau de bord.
+-- Droits. Postgres (et Supabase, par ses droits par défaut) ouvre toute nouvelle fonction
+-- à tout le monde : on retire donc explicitement le droit d'exécuter aux visiteurs non
+-- connectés (anon) et à public. Les utilisateurs connectés gardent le droit d'appeler ;
+-- chaque fonction vérifie ensuite leur rôle et leur centre. Rejouer ce script après
+-- 06_securite_roles.sql ne rouvre donc plus rien.
 do $$
+declare
+  f text;
 begin
+  foreach f in array array[
+    'run_rules(date, uuid, boolean, integer)', 'demo_fast_forward(uuid, text)', 'demo_reset_child(uuid)',
+    'ack_alert(uuid)', 'resolve_alert(uuid)',
+    'appel_serveur()', 'demo_active()', 'peut_agir_sur_enfant(uuid, text[])', 'peut_traiter_alerte(uuid)',
+    'refuser(text)'
+  ] loop
+    execute format('revoke execute on function public.%s from public', f);
+    if exists (select 1 from pg_roles where rolname = 'anon') then
+      execute format('revoke execute on function public.%s from anon', f);
+    end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then
+      execute format('grant execute on function public.%s to authenticated', f);
+    end if;
+  end loop;
+  -- Paramètres : jamais lus ni écrits depuis l'application.
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    grant execute on function run_rules(date, uuid, boolean, integer) to anon;
-    grant execute on function demo_fast_forward(uuid, text) to anon;
-    grant execute on function demo_reset_child(uuid) to anon;
-    grant execute on function ack_alert(uuid) to anon;
-    grant execute on function resolve_alert(uuid) to anon;
+    revoke all on public.parametres from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    grant execute on function run_rules(date, uuid, boolean, integer) to authenticated;
-    grant execute on function demo_fast_forward(uuid, text) to authenticated;
-    grant execute on function demo_reset_child(uuid) to authenticated;
-    grant execute on function ack_alert(uuid) to authenticated;
-    grant execute on function resolve_alert(uuid) to authenticated;
+    revoke all on public.parametres from authenticated;
   end if;
 end $$;

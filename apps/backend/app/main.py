@@ -16,7 +16,7 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
@@ -26,6 +26,7 @@ from .catalogue import Catalogue
 from .comptes import router as router_comptes
 from .config import Settings, chiffres, get_settings
 from .envoi import envoyer_lot
+from .routes_app import enfant_accessible
 from .routes_app import router as router_app
 from .securite import admin
 from .reponses import Reponse, lire_evenements, signature_valide, traiter_accuse, traiter_reponse
@@ -198,20 +199,35 @@ async def admin_messages(
 
 
 Evenement = Literal["J-2", "J-1", "J0", "MISSED_3", "MISSED_7"]
+Utilisateur = Annotated[UUID | None, Header(alias="x-devi-utilisateur")]
+
+
+async def _demo_permise(conn, utilisateur: UUID | None, child_id: UUID) -> None:
+    """Démo active (table parametres) et enfant du centre de l'agent connecté.
+
+    Avant le 3 décembre, n'importe quel compte connecté pouvait effacer les messages et les
+    alertes de n'importe quel enfant par ces routes.
+    """
+    actif = await (await conn.execute("select demo_active() as actif")).fetchone()
+    if not actif["actif"]:
+        raise HTTPException(403, "fonctions de démonstration désactivées")
+    await enfant_accessible(conn, utilisateur, child_id, ("agent",))
 
 
 @app.post("/admin/demo/{child_id}/reset", dependencies=[Depends(admin)])
-async def admin_demo_reset(request: Request, child_id: UUID):
+async def admin_demo_reset(request: Request, child_id: UUID, utilisateur: Utilisateur = None):
     """Remet l'enfant à zéro entre deux répétitions (sql/06_demo_envoi.sql)."""
-    async with request.app.state.pool.connection() as conn:
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        await _demo_permise(conn, utilisateur, child_id)
         await conn.execute("select demo_reset_envoi(%s)", (child_id,))
     return {"ok": True}
 
 
 @app.post("/admin/demo/{child_id}/{evenement}", dependencies=[Depends(admin)])
-async def admin_demo(request: Request, child_id: UUID, evenement: Evenement):
+async def admin_demo(request: Request, child_id: UUID, evenement: Evenement, utilisateur: Utilisateur = None):
     """Avance rapide de la démo, avec envoi réel sur WhatsApp (sql/06_demo_envoi.sql)."""
-    async with request.app.state.pool.connection() as conn:
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        await _demo_permise(conn, utilisateur, child_id)
         cur = await conn.execute("select * from demo_envoyer(%s, %s)", (child_id, evenement))
         regles = await cur.fetchall()
     return {"regles": regles, "envoi": asdict(await envoyer(request.app))}
@@ -225,10 +241,32 @@ class ReponseSimulee(BaseModel):
     cle: Literal[1, 2]
 
 
+# Un enfant de ce numéro suivi dans le centre de l'agent connecté.
+SQL_NUMERO_DU_CENTRE = r"""
+select 1 from guardians g join children c on c.id = g.child_id
+where regexp_replace(g.phone, '\D', '', 'g') = %(tel)s
+  and c.center_id = (select center_id from profiles where id = %(utilisateur)s and role = 'agent' and coalesce(active, true))
+limit 1
+"""
+
+
 @app.post("/simulation/reponse", dependencies=[Depends(admin)])
-async def simuler_reponse(request: Request, corps: ReponseSimulee):
+async def simuler_reponse(request: Request, corps: ReponseSimulee, utilisateur: Utilisateur = None):
     if not request.app.state.settings.simulation:
         raise HTTPException(409, "disponible seulement en mode simulation")
+    if utilisateur is not None:
+        # L'agent ne simule que la réponse d'une famille de son centre.
+        async with request.app.state.pool.connection() as conn:
+            role = await (
+                await conn.execute("select role from profiles where id = %s and coalesce(active, true)", (utilisateur,))
+            ).fetchone()
+            if role is None or (
+                role["role"] != "admin"
+                and not await (
+                    await conn.execute(SQL_NUMERO_DU_CENTRE, {"tel": chiffres(corps.telephone), "utilisateur": utilisateur})
+                ).fetchone()
+            ):
+                raise HTTPException(403, "ce numéro n'est pas celui d'une famille de votre centre")
     resultat = await traiter_reponse(request.app.state.pool, Reponse(chiffres(corps.telephone), corps.cle))
     if resultat is None:
         raise HTTPException(404, "aucune relance MISSED_3 envoyée à ce numéro")

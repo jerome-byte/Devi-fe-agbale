@@ -206,7 +206,9 @@ function MenuCompte() {
           </button>
         ))}
         <div className="my-1 h-px bg-line" />
-        {confirme ? (
+        {/* La remise à zéro efface les messages et alertes des enfants avancés dans le temps :
+            seule l'agente du centre peut le faire (vérifié aussi par le backend et la base). */}
+        {session.role !== "agent" ? null : confirme ? (
           <div className="flex items-center gap-2 px-3 py-2">
             <span className="flex-1 text-sm text-muted">Remettre la démo à zéro ?</span>
             <button

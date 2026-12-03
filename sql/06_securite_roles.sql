@@ -146,17 +146,26 @@ begin
   end loop;
 end $$;
 
--- ---------- 6. Fonctions de démonstration : utilisateurs connectés -----
+-- ---------- 6. Fonctions du moteur : utilisateurs connectés -----------
+-- Mêmes droits que 04_rules.sql : chaque fonction vérifie ensuite le rôle et le centre de
+-- l'appelant (agent de son centre, administrateur, serveur). demo_envoyer et
+-- demo_reset_envoi (backend) ne s'appellent que depuis le serveur.
 do $$
 declare f text;
 begin
   foreach f in array array[
     'run_rules(date, uuid, boolean, integer)', 'demo_fast_forward(uuid, text)', 'demo_reset_child(uuid)',
-    'ack_alert(uuid)', 'resolve_alert(uuid)', 'demo_envoyer(uuid, text)', 'demo_reset_envoi(uuid)'
+    'ack_alert(uuid)', 'resolve_alert(uuid)'
   ] loop
     begin
       execute format('revoke execute on function public.%s from anon, public', f);
       execute format('grant execute on function public.%s to authenticated', f);
+    exception when undefined_function then null;
+    end;
+  end loop;
+  foreach f in array array['demo_envoyer(uuid, text)', 'demo_reset_envoi(uuid)'] loop
+    begin
+      execute format('revoke execute on function public.%s from anon, authenticated, public', f);
     exception when undefined_function then null;
     end;
   end loop;

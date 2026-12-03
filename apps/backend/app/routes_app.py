@@ -155,7 +155,7 @@ async def _garderie_de(conn, utilisateur: UUID | None) -> dict | None:
     ).fetchone()
 
 
-async def _enfant_accessible(conn, utilisateur: UUID | None, enfant_id: UUID, roles: tuple[str, ...]) -> dict:
+async def enfant_accessible(conn, utilisateur: UUID | None, enfant_id: UUID, roles: tuple[str, ...]) -> dict:
     """Vérifie que l'utilisateur peut agir sur cet enfant, et renvoie l'enfant.
 
     Éducatrice : enfants de sa garderie. Agent : enfants de son centre. Sans en-tête
@@ -358,7 +358,7 @@ async def presence(
 ):
     """Arrivée de l'enfant à la garderie (present = true), ou annulation d'un pointage erroné."""
     async with request.app.state.pool.connection() as conn, conn.transaction():
-        enfant = await _enfant_accessible(conn, utilisateur, enfant_id, ("educatrice",))
+        enfant = await enfant_accessible(conn, utilisateur, enfant_id, ("educatrice",))
         if corps.present:
             await conn.execute(
                 """insert into attendances (child_id, day, daycare_id, recorded_by)
@@ -381,7 +381,7 @@ async def depistage(
     """Résultat d'un dépistage. « À orienter » envoie aussitôt le vocal d'orientation aux parents."""
     s = request.app.state
     async with s.pool.connection() as conn, conn.transaction():
-        enfant = await _enfant_accessible(conn, utilisateur, enfant_id, ("educatrice", "agent"))
+        enfant = await enfant_accessible(conn, utilisateur, enfant_id, ("educatrice", "agent"))
         await conn.execute(
             """insert into screenings (child_id, age_months, result, screened_at, daycare_id, recorded_by, answers)
                values (%s, %s, %s, %s, %s, (select id from profiles where id = %s), %s)
@@ -422,7 +422,7 @@ async def proteger(
     réponse ne renvoie rien d'autre qu'un accusé de réception.
     """
     async with request.app.state.pool.connection() as conn, conn.transaction():
-        enfant = await _enfant_accessible(conn, utilisateur, enfant_id, ("educatrice", "agent"))
+        enfant = await enfant_accessible(conn, utilisateur, enfant_id, ("educatrice", "agent"))
         role = await _role(conn, utilisateur)
         # Prénom, numéro des parents et garderie copiés : l'UNICEF (pilotage) doit pouvoir agir
         # sans lire le dossier de l'enfant.
@@ -461,7 +461,7 @@ async def signaler(
     """Problème signalé par l'éducatrice. Urgence vitale : l'UNICEF est alerté tout de suite.
     La suite (secours, parents, clôture) passe par PATCH /signalements/{id}."""
     async with request.app.state.pool.connection() as conn, conn.transaction():
-        enfant = await _enfant_accessible(conn, utilisateur, enfant_id, ("educatrice",))
+        enfant = await enfant_accessible(conn, utilisateur, enfant_id, ("educatrice",))
         ligne = await (
             await conn.execute(
                 """insert into daycare_incidents (child_id, daycare_id, center_id, kind, note, life_threatening,
@@ -505,7 +505,7 @@ async def suite_signalement(
             raise HTTPException(404, "signalement introuvable")
         if sig["closed_at"] is not None:
             raise HTTPException(409, "ce signalement est déjà clos")
-        await _enfant_accessible(conn, utilisateur, sig["child_id"], ("educatrice",))
+        await enfant_accessible(conn, utilisateur, sig["child_id"], ("educatrice",))
 
         if corps.action == "grave":
             # Le problème est devenu grave : l'UNICEF est alerté ; l'écran propose d'appeler les secours.

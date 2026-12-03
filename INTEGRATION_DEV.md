@@ -106,8 +106,9 @@ Toutes les tables sont dans le schéma `public`.
   pas les tables brutes.
 - Les **vues** sont accordées à `anon` et `authenticated` (elles contournent RLS
   car elles appartiennent au propriétaire).
-- Les fonctions du moteur sont `security definer` et exécutables par `anon` et
-  `authenticated` (démo).
+- Les fonctions du moteur sont `security definer` : depuis le 3 décembre, `anon` ne
+  peut plus les exécuter, et chacune vérifie le rôle et le centre de l'utilisateur
+  connecté (voir section 10).
 - **Conséquence pour la plateforme** : une écriture directe dans `children`,
   `weigh_ins`, `appointments` ou `alerts` avec la clé publishable sera refusée.
   Deux options :
@@ -427,11 +428,17 @@ Le backend utilise la clé service role. Aucune clé WhatsApp dans le navigateur
 - `profiles.role` : `agent`, `educatrice`, `pilotage`, `admin`.
 - `profiles.id` = `auth.users.id`.
 - Le rôle `pilotage` ne doit lire que les vues agrégées.
-- Les fonctions de démo (`run_rules`, `demo_*`) sont ouvertes à `anon` pour le
-  prototype. En production :
-  - les restreindre à `authenticated` ou à un rôle `admin` ;
-  - déplacer `run_rules` côté serveur (cron) ;
-  - ajouter des politiques RLS par rôle pour les écritures agent.
+- Fonctions du moteur (`run_rules`, `demo_fast_forward`, `demo_reset_child`,
+  `ack_alert`, `resolve_alert`) : fermées à `anon` ; chacune vérifie l'appelant
+  (`sql/04_rules.sql`, 3 décembre) :
+  - serveur (connexion directe sans jeton) et `admin` : tout ;
+  - `agent` : enfants et alertes « agent » de son centre ; `run_rules` sans enfant
+    (tout le district) reste réservé au serveur ;
+  - `educatrice` : alertes « éducatrice » de sa garderie ; `pilotage` : rien.
+- `demo_envoyer` et `demo_reset_envoi` (backend) ne s'appellent que depuis le serveur ;
+  le backend vérifie d'abord que l'utilisateur est l'agent du centre de l'enfant.
+- Démo coupée en production : `update parametres set valeur = 'false' where cle = 'demo_active';`
+- Les écritures des agents passent toutes par le backend, qui vérifie la session et le rôle.
 - Le token QR ne doit jamais être exposé dans une vue publique : passer par une
   route serveur authentifiée.
 

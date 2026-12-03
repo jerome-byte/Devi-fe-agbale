@@ -156,9 +156,18 @@ rendez-vous à J+2 et efface ses messages.
   `demo_reset_child(child_id)` remet l'enfant à zéro entre deux répétitions.
 - Actions d'alerte : `ack_alert(alert_id)` (open → acknowledged),
   `resolve_alert(alert_id)` (→ resolved, avec `resolved_at`).
-- Ces fonctions sont `security definer` et exécutables par `anon` et
-  `authenticated` pour le prototype. En production, les restreindre et déplacer
-  `run_rules` côté serveur.
+- **Sécurité (3 déc.)** : ces fonctions sont `security definer` (elles passent outre la
+  RLS), donc chacune vérifie qui l'appelle (`peut_agir_sur_enfant`, `peut_traiter_alerte`) :
+  - serveur (backend, scripts : connexion directe sans jeton) et administrateur : tout ;
+  - agent : les enfants et les alertes « agent » de son centre ; `run_rules` pour tout le
+    district reste réservé au serveur ;
+  - éducatrice : seulement les alertes « éducatrice » de sa garderie ;
+  - pilotage et visiteurs non connectés : rien (`anon` n'a plus le droit d'exécuter).
+- Rejouer `04_rules.sql` après `06_securite_roles.sql` ne rouvre plus rien : le script
+  retire lui-même le droit d'exécuter à `anon` et à `public`.
+- **Couper la démo en production** (avance rapide, remise à zéro, dates simulées) :
+  `update parametres set valeur = 'false' where cle = 'demo_active';`
+  La table `parametres` n'est lisible que dans le SQL Editor.
 
 ## Tableau de bord
 
