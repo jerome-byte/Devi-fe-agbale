@@ -96,6 +96,13 @@ appelle toujours les parents en premier. Le script ajoute leur réponse « d'acc
 appeler les secours », qui déclenche l'appel du 118 ou du 8200 et l'alerte à l'UNICEF.
 Sans danger pour la version en ligne : peut être exécuté avant le déploiement. Rejouable.
 
+### Sécurité : connexion et vues (3 déc.)
+
+`15_securite_connexion.sql`, après `14` : table `connexions_essais` (blocage de la connexion
+après 5 échecs par e-mail en 15 minutes, ou 20 par adresse IP), et vues agrégées du pilotage
+fermées à la clé publique. Rapport complet : `docs/audit_securite_3dec.md`. Sans danger pour la
+version en ligne. Rejouable.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux

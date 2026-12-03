@@ -24,6 +24,7 @@ from pydantic import BaseModel
 
 from .catalogue import Catalogue
 from .comptes import router as router_comptes
+from .connexion import router as router_connexion
 from .config import Settings, chiffres, get_settings
 from .envoi import envoyer_lot
 from .routes_app import enfant_accessible
@@ -89,6 +90,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="ɖevi ƒe agbalẽ — backend", lifespan=lifespan)
 app.include_router(router_app)
 app.include_router(router_comptes)
+app.include_router(router_connexion)
 
 
 async def envoyer(app: FastAPI):
@@ -135,12 +137,13 @@ async def verifier_webhook(
 async def webhook(request: Request, taches: BackgroundTasks):
     settings: Settings = request.app.state.settings
     corps = await request.body()
-    if settings.whatsapp_app_secret and not signature_valide(
-        settings.whatsapp_app_secret, corps, request.headers.get("x-hub-signature-256")
-    ):
-        raise HTTPException(401, "signature invalide")
-    if not settings.whatsapp_app_secret and not settings.simulation:
+    # Toujours signé par Meta, simulation comprise : sans secret, n'importe qui sur Internet
+    # pouvait envoyer de fausses réponses « 1 » / « 2 » (audit du 3 décembre). En simulation,
+    # les réponses passent par /simulation/reponse, protégée par le jeton du backend.
+    if not settings.whatsapp_app_secret:
         raise HTTPException(503, "WHATSAPP_APP_SECRET non configuré")
+    if not signature_valide(settings.whatsapp_app_secret, corps, request.headers.get("x-hub-signature-256")):
+        raise HTTPException(401, "signature invalide")
 
     try:
         reponses, accuses = lire_evenements(json.loads(corps))

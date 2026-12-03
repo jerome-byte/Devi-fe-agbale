@@ -60,7 +60,9 @@ Garde-fous :
 | `POST /app/enfants/{id}/vaccins` | Doses faites ce jour |
 | `POST /app/enfants/{id}/pesees` | Pesée (et taille) ; renvoie le z-score et le statut calculés par la base |
 | `PATCH /app/enfants/{id}/acte` | Acte de naissance obtenu ou non |
-| `POST /app/messages/{id}/ecoute` | Vocal écouté dans le téléphone simulé |
+| `POST /app/messages/{id}/ecoute` | Vocal écouté dans le téléphone simulé (simulation seulement) |
+| `POST /connexion/verifier` `{"email", "ip"}` | Connexion bloquée ? (5 échecs par e-mail en 15 min, 20 par IP) ; appelé par `/api/connexion` de l'application |
+| `POST /connexion/resultat` `{"email", "ip", "reussi"}` | Note un essai de connexion |
 
 ### Structures et comptes (pilotage)
 
@@ -77,6 +79,8 @@ Garde-fous :
 Ces routes créent les comptes dans Supabase Auth avec `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY`, qui ne vivent que sur le serveur du backend. Dans l'application, seul le rôle pilotage peut les appeler. Exécuter d'abord `sql/07_comptes_structures.sql`.
 
 Les routes `/app` servent l'application (`apps/frontend`), qui les appelle par sa route serveur `/api/backend`. Les routes `/app`, `/admin` et `/simulation` exigent l'en-tête `Authorization: Bearer <ADMIN_TOKEN>`. La documentation interactive est sur `/docs`.
+
+**Contrôles d'accès (audit du 3 décembre, `docs/audit_securite_3dec.md`)** : le relais transmet l'utilisateur connecté (`x-devi-utilisateur`) ; chaque route `/app/enfants/{id}/…` vérifie qu'il agit sur un enfant de son centre (agent) ou de sa garderie (éducatrice) ; vaccins et acte de naissance : agent seulement. `/admin/demo/…` et `/simulation/reponse` : agent du centre de l'enfant, et seulement si la démo est active (`parametres.demo_active`). `/admin/zones|structures|comptes` et `/app/annonces` : pilotage ou administrateur, revérifié dans la base. Le webhook WhatsApp exige toujours `WHATSAPP_APP_SECRET` (signature de Meta), même en simulation.
 
 ## Brancher WhatsApp (mode live)
 

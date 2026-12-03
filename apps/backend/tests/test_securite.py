@@ -70,3 +70,37 @@ def test_demo_coupee_en_production():
         asyncio.run(main._demo_permise(_Connexion(demo=False), AGENT, ENFANT))
     assert e.value.status_code == 403
     assert "désactivées" in e.value.detail
+
+
+# ---------- Blocage de la connexion -------------------------------------------
+
+from datetime import datetime, timedelta, timezone  # noqa: E402
+
+from app.connexion import ECHECS_EMAIL, ECHECS_IP, FENETRE, etat_blocage  # noqa: E402
+
+MAINTENANT = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
+
+
+def _compteurs(echecs_email=0, echecs_ip=0, il_y_a=timedelta(minutes=1)):
+    dernier = MAINTENANT - il_y_a
+    return {"echecs_email": echecs_email, "dernier_email": dernier if echecs_email else None,
+            "echecs_ip": echecs_ip, "dernier_ip": dernier if echecs_ip else None}
+
+
+def test_quatre_echecs_ne_bloquent_pas():
+    e = etat_blocage(_compteurs(echecs_email=ECHECS_EMAIL - 1), MAINTENANT)
+    assert not e["bloque"] and e["essais_restants"] == 1
+
+
+def test_cinq_echecs_bloquent_quinze_minutes():
+    e = etat_blocage(_compteurs(echecs_email=ECHECS_EMAIL), MAINTENANT)
+    assert e["bloque"] and e["attendre_s"] == int((FENETRE - timedelta(minutes=1)).total_seconds())
+
+
+def test_blocage_leve_apres_quinze_minutes():
+    e = etat_blocage(_compteurs(echecs_email=ECHECS_EMAIL, il_y_a=FENETRE + timedelta(seconds=1)), MAINTENANT)
+    assert not e["bloque"]
+
+
+def test_trop_d_echecs_depuis_une_adresse_ip():
+    assert etat_blocage(_compteurs(echecs_ip=ECHECS_IP), MAINTENANT)["bloque"]

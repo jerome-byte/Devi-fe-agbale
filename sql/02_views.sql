@@ -187,7 +187,6 @@ select coalesce(z.id, 0) as zone_id, coalesce(z.name, 'Toutes zones') as zone,
 from v_child_risk r
 join zones z on z.id = r.zone_id
 group by grouping sets ((z.id, z.name), ());
-grant select on v_risk_by_zone to anon, authenticated;
 
 -- ========== VUES DE COMPATIBILITÉ ====================================
 -- Noms et colonnes attendus par les notices de donnees_sante/ (Blaise) :
@@ -269,22 +268,29 @@ where c.is_demo
 order by (c.first_name = 'Kosi') desc, c.created_at
 limit 1;
 
--- Droits : le rôle pilotage lit uniquement les vues agrégées.
--- Sur un projet Supabase neuf, les rôles anon et authenticated doivent pouvoir
--- lire les vues pour que l'application fonctionne avec la clé publishable.
+-- Droits (audit du 3 décembre). Supabase ouvre toute nouvelle vue à anon : on fixe donc
+-- les droits explicitement, et rejouer ce script après 06_securite_roles.sql ne rouvre rien.
+--   - référentiels (rien de personnel) : tout le monde ;
+--   - vues agrégées du pilotage : utilisateurs connectés seulement ;
+--   - vues par enfant (prénoms) : serveur seulement (backend, scripts).
 do $$
 declare
-  vues text := 'v_kpis, v_zone_summary, v_coverage_by_zone, v_penta_dropout,
-                v_birth_cert, v_message_engagement, v_alerts_summary,
-                v_growth_by_zone, v_coverage_trend, v_demo_banner,
-                calendrier_vaccinal, oms_reference, v_message_log,
-                v_alerts_list, v_demo_child, calendrier_vitamine_a,
-                v_zones, v_health_centers, v_daycares';
+  referentiels text := 'calendrier_vaccinal, oms_reference, calendrier_vitamine_a';
+  agregees text := 'v_kpis, v_zone_summary, v_coverage_by_zone, v_penta_dropout,
+                    v_birth_cert, v_message_engagement, v_alerts_summary,
+                    v_growth_by_zone, v_coverage_trend, v_demo_banner, v_risk_by_zone,
+                    v_zones, v_health_centers, v_daycares';
+  nominatives text := 'v_message_log, v_alerts_list, v_demo_child, v_child_risk,
+                       v_last_weigh_in, v_appt_due';
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    execute format('grant select on %s to anon', vues);
+    execute format('grant select on %s to anon', referentiels);
+    execute format('revoke all on %s from anon', agregees);
+    execute format('revoke all on %s from anon', nominatives);
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    execute format('grant select on %s to authenticated', vues);
+    execute format('grant select on %s to authenticated', referentiels);
+    execute format('grant select on %s to authenticated', agregees);
+    execute format('revoke all on %s from authenticated', nominatives);
   end if;
 end $$;

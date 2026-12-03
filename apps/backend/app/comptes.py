@@ -27,9 +27,10 @@ import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
-from .securite import admin
+from .securite import admin, roles_permis
 
-router = APIRouter(prefix="/admin", dependencies=[Depends(admin)])
+# Pilotage et administrateur seulement : le relais le vérifie, le backend le revérifie.
+router = APIRouter(prefix="/admin", dependencies=[Depends(admin), Depends(roles_permis("pilotage", "admin"))])
 
 TypeStructure = Literal["hopital", "centre", "garderie"]
 RoleGere = Literal["agent", "educatrice"]

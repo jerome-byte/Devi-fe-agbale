@@ -52,7 +52,13 @@ async function relayer(req: NextRequest, { params }: { params: Promise<{ chemin:
   if (!url || !jeton) {
     return NextResponse.json({ detail: "BACKEND_URL ou BACKEND_TOKEN non configuré" }, { status: 503 });
   }
-  const chemin = (await params).chemin.map(encodeURIComponent).join("/");
+  const morceaux = (await params).chemin;
+  // Pas de « . » ni de « .. » : `app/../admin/messages` passait le filtre des rôles (motif `app/`),
+  // puis fetch le normalisait en `/admin/messages` (audit du 3 décembre).
+  if (morceaux.some((m) => m === "" || m === "." || m === ".." || /[\\/]/.test(m))) {
+    return NextResponse.json({ detail: "route non autorisée" }, { status: 404 });
+  }
+  const chemin = morceaux.map(encodeURIComponent).join("/");
   const regle = AUTORISEES.find((r) => r.motif.test(chemin));
   if (!regle) {
     return NextResponse.json({ detail: "route non autorisée" }, { status: 404 });

@@ -81,9 +81,27 @@ async function profilDe(userId: string, email: string | undefined): Promise<Sess
   };
 }
 
-/** Connexion par e-mail et mot de passe. Renvoie la session de l'application (rôle, nom, lieu). */
+/**
+ * Connexion par e-mail et mot de passe. Renvoie la session de l'application (rôle, nom, lieu).
+ * Elle passe par le serveur de l'application (/api/connexion), qui bloque la connexion après
+ * plusieurs essais ratés, puis ouvre la session Supabase avec les jetons reçus.
+ */
 export async function seConnecter(email: string, motDePasse: string): Promise<Session> {
-  const { data, error } = await supabase().auth.signInWithPassword({ email: email.trim(), password: motDePasse });
+  let r: Response;
+  try {
+    r = await fetch("/api/connexion", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: email.trim(), motDePasse }),
+    });
+  } catch {
+    throw new ErreurReseau();
+  }
+  const corps = (await r.json().catch(() => ({}))) as { detail?: string; access_token?: string; refresh_token?: string };
+  if (!r.ok || !corps.access_token || !corps.refresh_token) {
+    throw new Error(corps.detail || "E-mail ou mot de passe incorrect.");
+  }
+  const { data, error } = await supabase().auth.setSession({ access_token: corps.access_token, refresh_token: corps.refresh_token });
   if (error || !data.user) throw new Error("E-mail ou mot de passe incorrect.");
   try {
     return await profilDe(data.user.id, data.user.email);

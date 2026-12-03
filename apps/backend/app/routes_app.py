@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from .envoi import envoyer_lot
-from .securite import admin
+from .securite import admin, roles_permis
 
 router = APIRouter(prefix="/app", dependencies=[Depends(admin)])
 
@@ -290,17 +290,23 @@ async def inscrire(
     return {"id": str(enfant_id)}
 
 
+Utilisateur = Annotated[UUID | None, Header(alias="x-devi-utilisateur")]
+
+
 @router.post("/enfants/{enfant_id}/vaccins")
-async def vacciner(request: Request, enfant_id: UUID, corps: Vaccination):
+async def vacciner(request: Request, enfant_id: UUID, corps: Vaccination, utilisateur: Utilisateur = None):
     async with request.app.state.pool.connection() as conn, conn.transaction():
+        # Les vaccins : l'agent de santé du centre de l'enfant, jamais l'éducatrice.
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent",))
         for d in corps.doses:
             await conn.execute(SQL_DOSE_FAITE, {"enfant": enfant_id, "code": d.code, "dose": d.dose, "date": corps.date})
     return {"ok": True}
 
 
 @router.post("/enfants/{enfant_id}/pesees", status_code=201)
-async def peser(request: Request, enfant_id: UUID, corps: Pesee):
+async def peser(request: Request, enfant_id: UUID, corps: Pesee, utilisateur: Utilisateur = None):
     async with request.app.state.pool.connection() as conn, conn.transaction():
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent", "educatrice"))
         # Une seule mesure par jour : une nouvelle saisie corrige celle du jour.
         await conn.execute(
             "delete from weigh_ins where child_id = %s and measured_at = %s", (enfant_id, corps.date)
@@ -317,8 +323,10 @@ async def peser(request: Request, enfant_id: UUID, corps: Pesee):
 
 
 @router.patch("/enfants/{enfant_id}/acte")
-async def acte(request: Request, enfant_id: UUID, corps: Acte):
-    async with request.app.state.pool.connection() as conn:
+async def acte(request: Request, enfant_id: UUID, corps: Acte, utilisateur: Utilisateur = None):
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        # L'acte de naissance : l'agent de santé seulement (caché à l'éducatrice).
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent",))
         await conn.execute(
             """update children set has_birth_certificate = %s,
                       birth_cert_resolved_at = case when %s then current_date end
@@ -329,7 +337,7 @@ async def acte(request: Request, enfant_id: UUID, corps: Acte):
 
 
 @router.post("/enfants/{enfant_id}/orientation", status_code=201)
-async def orientation(request: Request, enfant_id: UUID):
+async def orientation(request: Request, enfant_id: UUID, utilisateur: Utilisateur = None):
     """Vocal d'orientation après un dépistage « à orienter ».
 
     Il part par WhatsApp comme les autres messages : il apparaît dans le journal de
@@ -337,7 +345,8 @@ async def orientation(request: Request, enfant_id: UUID):
     la ligne restait dans le navigateur de l'éducatrice.
     """
     s = request.app.state
-    async with s.pool.connection() as conn:
+    async with s.pool.connection() as conn, conn.transaction():
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent", "educatrice"))
         ligne = await (
             await conn.execute(SQL_ORIENTATION, {"enfant": enfant_id, "simule": s.settings.simulation})
         ).fetchone()
@@ -583,7 +592,7 @@ async def protection_vu(
     return {"ok": True}
 
 
-@router.post("/annonces", status_code=201)
+@router.post("/annonces", status_code=201, dependencies=[Depends(roles_permis("pilotage", "admin"))])
 async def annoncer(request: Request, corps: Annonce):
     """Annonce vocale ciblée : un message par famille, pas une ligne de campagne.
 
@@ -613,8 +622,19 @@ async def annoncer(request: Request, corps: Annonce):
 
 
 @router.post("/messages/{message_id}/ecoute")
-async def ecoute(request: Request, message_id: UUID):
-    async with request.app.state.pool.connection() as conn:
+async def ecoute(request: Request, message_id: UUID, utilisateur: Utilisateur = None):
+    """La mère a écouté le vocal sur le téléphone simulé de la démo.
+
+    Avec le vrai WhatsApp, l'écoute vient des accusés de lecture (webhook) : cette route ne sert
+    qu'en simulation, et seulement pour un enfant du centre de l'agent connecté.
+    """
+    if not request.app.state.settings.simulation:
+        raise HTTPException(409, "disponible seulement en mode simulation")
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        m = await (await conn.execute("select child_id from messages where id = %s", (message_id,))).fetchone()
+        if m is None:
+            raise HTTPException(404, "message introuvable")
+        await enfant_accessible(conn, utilisateur, m["child_id"], ("agent",))
         await conn.execute(
             "update messages set status = 'listened' where id = %s and status in ('sent', 'delivered')",
             (message_id,),
