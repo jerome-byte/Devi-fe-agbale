@@ -405,7 +405,7 @@ export const useStore = create<Etat & Actions>()(
         revenirAujourdhui: () => set({ decalageJours: 0 }),
 
         reinitialiser: () => {
-          // Remise à zéro dans la base (sql/06_demo_envoi.sql) des enfants avancés dans le temps :
+          // Remise à zéro dans la base (sql/06b_demo_envoi.sql) des enfants avancés dans le temps :
           // messages et alertes effacés, rendez-vous manqués repassés à « prévu », vaccins faits gardés.
           const ids = get().simules;
           set({ decalageJours: 0, dernierInscrit: null, simules: [] });

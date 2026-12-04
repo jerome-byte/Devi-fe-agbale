@@ -1,5 +1,5 @@
 -- =====================================================================
--- 05_whatsapp.sql : colonnes utilisées par le backend d'envoi WhatsApp
+-- 05b_whatsapp.sql : colonnes utilisées par le backend d'envoi WhatsApp
 -- À exécuter après 01_schema.sql (Cherif). Idempotent, n'ajoute que des colonnes.
 -- =====================================================================
 

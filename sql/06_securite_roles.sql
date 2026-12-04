@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 06_securite_roles.sql : connexion et règles de sécurité par rôle
--- À exécuter après 01 à 05 (et après apps/backend/sql/05 à 07). Rejouable.
+-- À exécuter après 01 à 05 (et après sql/05b à 07b). Rejouable.
 --
 -- Principe :
 --   - personne ne lit les tables sans être connecté (Supabase Auth) ;
@@ -18,19 +18,23 @@ set search_path = public, extensions;
 
 -- ---------- 1. Rôle de l'utilisateur connecté --------------------------
 -- security definer : lisent profiles sans dépendre des règles de profiles.
+-- Mêmes fonctions que 07_comptes_structures.sql (un compte désactivé ne lit plus rien) :
+-- rejouer ce script après le 07 ne doit pas retirer cette vérification.
+alter table public.profiles add column if not exists active boolean not null default true;
+
 create or replace function public.mon_role() returns text
 language sql stable security definer set search_path = public as $$
-  select role from profiles where id = auth.uid()
+  select role from profiles where id = auth.uid() and active
 $$;
 
 create or replace function public.mon_centre() returns int
 language sql stable security definer set search_path = public as $$
-  select center_id from profiles where id = auth.uid()
+  select center_id from profiles where id = auth.uid() and active
 $$;
 
 create or replace function public.ma_garderie() returns int
 language sql stable security definer set search_path = public as $$
-  select daycare_id from profiles where id = auth.uid()
+  select daycare_id from profiles where id = auth.uid() and active
 $$;
 
 grant execute on function public.mon_role(), public.mon_centre(), public.ma_garderie() to authenticated;

@@ -65,7 +65,7 @@ git fetch --prune
 - `app/comptes.py` (nouveau) : routes `/admin/zones`, `/admin/structures` et `/admin/comptes`, dont `POST /admin/comptes/{id}/supprimer`. La suppression détache d'abord le compte (`children.created_by`, `appointments.recorded_by`, `weigh_ins.recorded_by`, `profiles.created_by`), puis supprime le profil et le compte Supabase Auth dans une même transaction. La clé d'administration de Supabase reste sur le serveur. Avec les nouvelles clés `sb_secret_…`, elle passe dans l'en-tête `apikey` seulement. Tests : `tests/test_comptes.py`.
 - `DESTINATAIRES_AUTORISES` ne s'applique plus qu'en mode `live`. En simulation, tous les messages s'affichent dans le téléphone simulé (`Settings.filtre_destinataires`).
 - `catalogue.py` : les codes PESEE, CROISSANCE et VITAMINE_A sont reliés à leurs audios. DEPARASITAGE attend son enregistrement.
-- `sql/06_demo_envoi.sql` : `demo_reset_envoi` ne remet à « prévu » que les rendez-vous manqués.
+- `sql/06b_demo_envoi.sql` : `demo_reset_envoi` ne remet à « prévu » que les rendez-vous manqués.
 - `tests/test_integration.py` sait tourner contre le backend en ligne.
 
 ## 4. Cherif : ce qui a changé dans la base et les données

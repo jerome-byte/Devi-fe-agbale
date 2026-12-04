@@ -1,5 +1,5 @@
 -- =====================================================================
--- 07_app.sql : ce dont l'application a besoin en plus du schéma de Cherif
+-- 07b_app.sql : ce dont l'application a besoin en plus du schéma de Cherif
 -- Idempotent. À intégrer dans 01_schema.sql quand Cherif l'aura validé.
 -- =====================================================================
 

@@ -1,5 +1,5 @@
 -- =====================================================================
--- 06_demo_envoi.sql : boutons de démo qui envoient de VRAIS messages WhatsApp
+-- 06b_demo_envoi.sql : boutons de démo qui envoient de VRAIS messages WhatsApp
 -- À exécuter après 04_rules.sql (Cherif). N'écrase aucune fonction existante.
 --
 -- demo_fast_forward (Cherif) crée des messages « simulés », déjà marqués envoyés :

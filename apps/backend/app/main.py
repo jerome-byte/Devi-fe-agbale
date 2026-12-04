@@ -222,7 +222,7 @@ async def _demo_permise(conn, utilisateur: UUID | None, child_id: UUID) -> None:
 
 @app.post("/admin/demo/{child_id}/reset", dependencies=[Depends(admin)])
 async def admin_demo_reset(request: Request, child_id: UUID, utilisateur: Utilisateur = None):
-    """Remet l'enfant à zéro entre deux répétitions (sql/06_demo_envoi.sql)."""
+    """Remet l'enfant à zéro entre deux répétitions (sql/06b_demo_envoi.sql)."""
     async with request.app.state.pool.connection() as conn, conn.transaction():
         await _demo_permise(conn, utilisateur, child_id)
         await conn.execute("select demo_reset_envoi(%s)", (child_id,))
@@ -232,7 +232,7 @@ async def admin_demo_reset(request: Request, child_id: UUID, utilisateur: Utilis
 
 @app.post("/admin/demo/{child_id}/{evenement}", dependencies=[Depends(admin)])
 async def admin_demo(request: Request, child_id: UUID, evenement: Evenement, utilisateur: Utilisateur = None):
-    """Avance rapide de la démo, avec envoi réel sur WhatsApp (sql/06_demo_envoi.sql)."""
+    """Avance rapide de la démo, avec envoi réel sur WhatsApp (sql/06b_demo_envoi.sql)."""
     async with request.app.state.pool.connection() as conn, conn.transaction():
         await _demo_permise(conn, utilisateur, child_id)
         cur = await conn.execute("select * from demo_envoyer(%s, %s)", (child_id, evenement))

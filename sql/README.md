@@ -2,7 +2,52 @@
 
 ## Appliquer le schéma et les données
 
-### Méthode recommandée : le script du projet
+Tous les scripts SQL du projet sont dans ce dossier (ceux du backend aussi : `05b`, `06b`, `07b`).
+Tous sont rejouables.
+
+| Script | Rôle |
+|---|---|
+| `01_schema.sql` | Tables, calendrier PEV, migrations douces |
+| `02_views.sql` | Vues du tableau de bord et droits des vues (filtre par district après `20`) |
+| `03_seed_demo.sql` | 300 enfants fictifs (1,6 Mo : trop gros pour le SQL Editor, passer par `npm run db:init`) |
+| `04_rules.sql` | Moteur de règles `run_rules`, déclencheurs, fonctions de démo sécurisées, paramètres |
+| `05_demo.sql` | Enfant de démonstration (Kossi) |
+| `05b_whatsapp.sql`, `06b_demo_envoi.sql`, `07b_app.sql` | Colonnes et fonctions du backend |
+| `06_securite_roles.sql`, `07_comptes_structures.sql` | Connexion obligatoire, lecture par rôle, comptes |
+| `08_alertes_croissance.sql` | Rattrapage des alertes de croissance (21 nov.) |
+| `09_reset_demo.sql` | Remise à zéro de la démo avant une répétition (pas une migration) |
+| `10` à `14` | Garderie : présences, dépistages, acte de naissance, cas graves, secours |
+| `15` à `23` | Sécurité, journal, alertes, doublons, annonces, districts, spécialiste, tableau de bord, poids pour la taille |
+| `24_retrait_mere_relais.sql` | Retire la mère relais si l'ancien script avait été exécuté |
+| `25_reference_poids_taille.sql` | Tables OMS du poids pour la taille (comme `npm run db:reference`) |
+| `controles.sql` | Contrôles après une installation ou une mise en ligne (ne modifie rien) |
+
+### Mise en ligne du 4 décembre (base en ligne : `01` à `14` déjà passés)
+
+**Avant** de déployer le backend et l'application. Dans le SQL Editor de Supabase, un fichier
+après l'autre (copier tout le fichier, **Run**, attendre « Success ») :
+
+1. `04_rules.sql`
+2. `06b_demo_envoi.sql`
+3. `02_views.sql`
+4. `15_securite_connexion.sql`, `16_journal_actions.sql`, `17_alertes_risque.sql`, `18_doublons.sql`,
+   `19_annonces.sql`, `20_districts.sql`, `21_specialiste.sql`, `22_tableau_de_bord.sql`,
+   `23_poids_taille.sql`, `24_retrait_mere_relais.sql`
+5. `02_views.sql` à nouveau (vues filtrées par district, **après** `20`)
+6. `25_reference_poids_taille.sql`
+7. `controles.sql` : comparer chaque résultat au résultat attendu
+
+Avec Node, la même chose en une commande : `cd scripts && npm run db:4dec`.
+
+Inutile de rejouer `01`, `06_securite_roles.sql` et `10_garderie.sql` sur la base en ligne : leur
+ajout du 3 décembre (lecture des alertes) est déjà fait par `17`.
+
+Sans danger pour la version en ligne : le backend et l'application actuels continuent de
+fonctionner sur la base migrée. Vérifié sur une copie locale (Postgres 16) : migration depuis
+l'état en ligne et installation neuve donnent la même structure (vues, fonctions, droits,
+règles d'accès, contraintes).
+
+### Installation d'une base neuve
 
 ```powershell
 cd scripts
@@ -10,59 +55,9 @@ npm install
 npm run db:init
 ```
 
-Cette commande installe une base neuve, dans l'ordre :
-
-1. `01_schema.sql`, `02_views.sql`, `04_rules.sql` : tables, vues, moteur de règles
-2. `03_seed_demo.sql` puis `05_demo.sql` : 300 enfants fictifs et l'enfant de démonstration (Kossi)
-3. `apps/backend/sql/05` à `07` : tables du backend
-4. `06_securite_roles.sql`, `07_comptes_structures.sql`, `08_alertes_croissance.sql`
-5. `10_garderie.sql` à `24_retrait_mere_relais.sql`
-6. `02_views.sql` à nouveau (vues filtrées par district, qui ont besoin de `20`)
-7. `scripts/load-reference.mjs` : référentiels de `donnees_sante/` et recalcul des z-scores
-
-`npm run db:reference` recharge seulement les référentiels (calendrier et tables OMS)
-sans toucher aux enfants.
-
-### Méthode manuelle (SQL Editor)
-
-Exécuter `01`, `02`, `04` puis `03` dans cet ordre. Le seed fait 1,6 Mo et près de
-12 000 lignes : l'éditeur web le refuse, il faut passer par le script ou découper le
-fichier.
-
-### Sécurité et comptes (après les scripts du backend `apps/backend/sql/05` à `07`)
-
-1. `06_securite_roles.sql` : connexion obligatoire, chaque rôle ne lit que ses enfants (agent : son centre ; éducatrice : sa garderie ; pilotage : vues agrégées seulement).
-2. `07_comptes_structures.sql` : type de structure (hôpital ou centre de santé), e-mail et état des comptes. Un compte désactivé ne lit plus rien, même avec une session ouverte. Les structures et les comptes se créent ensuite depuis les pages Structures et Comptes du pilotage.
-
-Les deux scripts sont rejouables.
-
-### Mise en ligne du 4 décembre (travail de Cherif fusionné dans master)
-
-Sur la base en ligne (scripts `01` à `14` déjà passés), **avant** de déployer le backend et
-l'application, en une commande : `cd scripts && npm run db:4dec`. Elle remplace `db:3dec`, et
-l'ordre ci-dessous remplace ceux de `docs/audit_securite_3dec.md` et de `README_FINALE.md` :
-
-1. `04_rules.sql` : fonctions sécurisées, paramètres, règles R12 à R14
-2. `apps/backend/sql/06_demo_envoi.sql` : fonctions de démo réservées au serveur
-3. `02_views.sql` : droits des vues et vue `zones_visibles` (dont `22` a besoin)
-4. `15_securite_connexion.sql` à `24_retrait_mere_relais.sql`, dans l'ordre des numéros
-5. `02_views.sql` à nouveau : vues filtrées par district (**après** `20`)
-6. `scripts/load-reference.mjs` : tables OMS, dont le poids pour la taille (`23`)
-
-Inutile de rejouer `01`, `06_securite_roles.sql` et `10_garderie.sql` sur la base en ligne : leur
-ajout du 3 décembre (lecture des alertes) est déjà fait par `17`. `09_reset_demo.sql` ne sert qu'avant une répétition.
-
-Sans danger pour la version en ligne : le backend et l'application actuels continuent de
-fonctionner sur la base migrée. Vérifié sur une copie locale (Postgres 16) : migration depuis
-l'état en ligne, installation neuve, rejeu complet ; mêmes fonctions, vues, règles d'accès et
-droits dans les deux cas.
-
-Contrôles après la migration (SQL Editor) :
-
-    select rule, n from run_rules();                                    -- répond, sans erreur
-    select has_function_privilege('anon', 'run_rules(date,uuid,boolean,integer)', 'execute');  -- false
-    select cle, valeur from parametres order by cle;                    -- demo_active = true
-    select count(*) from who_weight_for_height;                         -- > 0 après load-reference
+Ordre appliqué : `01`, `02`, `04`, `03`, `05`, `05b`, `06b`, `07b`, `06`, `07`, `08`, `10` à `24`,
+`02` à nouveau, `25`, puis `scripts/load-reference.mjs` (référentiels de `donnees_sante/` et
+recalcul des z-scores). `npm run db:reference` recharge seulement les référentiels.
 
 ### Rattrapage des alertes de croissance (21 nov.)
 

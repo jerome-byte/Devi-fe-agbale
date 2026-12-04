@@ -44,7 +44,7 @@ async def pool():
     await pool.open()
     async with pool.connection() as conn:
         await conn.execute((ICI / "schema_test.sql").read_text())
-        await conn.execute((ICI.parent / "sql" / "05_whatsapp.sql").read_text())
+        await conn.execute((ICI.parents[2] / "sql" / "05b_whatsapp.sql").read_text())
         await conn.execute(
             """
             insert into health_centers values (1, 'Centre de santé de Bè-Kpota'), (2, 'Centre de santé de Hanoukopé');
