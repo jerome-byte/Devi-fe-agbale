@@ -216,7 +216,7 @@ begin
   select count(*) into v_n from ins;
   rule := 'relance WhatsApp MISSED_3'; n := v_n; return next;
 
-  -- R4 : contact manqué depuis 7 jours -> UNE alerte agent de santé (+ mère relais)
+  -- R4 : contact manqué depuis 7 jours -> UNE alerte agent de santé
   with ins as (
     insert into alerts (child_id, appointment_id, type, target_role, center_id)
     select rep.child_id, rep.id, 'missed_7d', 'agent', c.center_id
@@ -232,34 +232,6 @@ begin
     returning 1)
   select count(*) into v_n from ins;
   rule := 'alertes manqué +7 j'; n := v_n; return next;
-
-  -- R4b : même contact manqué depuis 7 jours -> alerte « visite » à la mère relais du quartier,
-  -- s'il y en a une (sql/24_mere_relais.sql : profiles.zone_id, rôle relais).
-  if exists (select 1 from information_schema.columns
-              where table_schema = 'public' and table_name = 'profiles' and column_name = 'zone_id') then
-    execute $r4b$
-      with ins as (
-        insert into alerts (child_id, appointment_id, type, target_role, center_id)
-        select rep.child_id, rep.id, 'relais_visite', 'relais', c.center_id
-          from (select distinct on (a.child_id, s.contact_no) a.id, a.child_id
-                  from appointments a join vaccine_schedule s on s.id = a.schedule_id
-                 where a.status = 'missed' and a.due_date + 7 <= $1
-                   and a.due_date >= $1 - $3
-                   and ($2::uuid is null or a.child_id = $2)
-                 order by a.child_id, s.contact_no, s.id) rep
-          join children c on c.id = rep.child_id
-         where exists (select 1 from profiles p
-                        where p.role = 'relais' and p.zone_id = c.zone_id and coalesce(p.active, true))
-           and not exists (select 1 from alerts x where x.child_id = rep.child_id
-                            and x.appointment_id = rep.id and x.type = 'relais_visite'
-                            and x.status in ('open', 'acknowledged'))
-        returning 1)
-      select count(*) from ins $r4b$
-      into v_n using p_as_of, p_child_id, p_lookback_days;
-  else
-    v_n := 0;
-  end if;
-  rule := 'alertes mère relais +7 j'; n := v_n; return next;
 
   -- R5 : acte de naissance manquant -> message + alerte
   with ins as (

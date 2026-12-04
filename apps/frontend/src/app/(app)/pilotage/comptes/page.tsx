@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, BarChart3, Building2, CheckCircle2, Copy, Crown, DoorOpen, KeyRound, Power, PowerOff, ShieldCheck, Store, Trash2, UserPlus, Users } from "lucide-react";
+import { AlertCircle, BarChart3, Building2, CheckCircle2, Copy, Crown, KeyRound, Power, PowerOff, ShieldCheck, Store, Trash2, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
@@ -66,7 +66,7 @@ function MotDePasseUnique({ email, nom, motDePasse, fermer }: { email: string; n
   );
 }
 
-const ICONE_ROLE: Record<RoleGere, typeof Building2> = { agent: Building2, educatrice: Store, relais: DoorOpen, pilotage: BarChart3, admin: Crown };
+const ICONE_ROLE: Record<RoleGere, typeof Building2> = { agent: Building2, educatrice: Store, pilotage: BarChart3, admin: Crown };
 
 function PageComptes() {
   const parametres = useSearchParams();
@@ -75,7 +75,7 @@ function PageComptes() {
   const comptes = useChargement(chargerComptes);
   const structures = useChargement(chargerStructures);
   const districts = useChargement(chargerDistricts, admin);
-  const roles: RoleGere[] = admin ? ["agent", "educatrice", "relais", "pilotage", "admin"] : ["agent", "educatrice", "relais"];
+  const roles: RoleGere[] = admin ? ["agent", "educatrice", "pilotage", "admin"] : ["agent", "educatrice"];
   const liste = useMemo(() => comptes.donnees ?? [], [comptes.donnees]);
   const toutesStructures = useMemo(() => structures.donnees?.structures ?? [], [structures.donnees]);
   const [filtre, setFiltre] = useState<Filtre>("actifs");
@@ -113,7 +113,6 @@ function PageComptes() {
         role,
         structure_id: role === "agent" || role === "educatrice" ? Number(structure) : null,
         district_id: role === "pilotage" ? Number(structure) : null,
-        zone_id: role === "relais" ? Number(structure) : null,
       });
       setAcces({ email: r.email, nom: r.nom, motDePasse: r.mot_de_passe });
       setNom("");
@@ -342,18 +341,6 @@ function PageComptes() {
                   {choix.map((s) => (
                     <option key={`${s.type}-${s.id}`} value={s.id}>
                       {s.nom}
-                    </option>
-                  ))}
-                </Selecteur>
-              </Champ>
-            )}
-            {role === "relais" && (
-              <Champ label="Quartier (zone)" aide="Elle reçoit les visites à faire dans ce quartier : vaccin manqué depuis 7 jours.">
-                <Selecteur value={structure} onChange={(e) => setStructure(e.target.value)} required>
-                  <option value="">Choisir</option>
-                  {(structures.donnees?.zones ?? []).map((z) => (
-                    <option key={z.id} value={z.id}>
-                      {z.nom}
                     </option>
                   ))}
                 </Selecteur>

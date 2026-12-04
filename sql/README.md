@@ -16,7 +16,7 @@ Cette commande installe une base neuve, dans l'ordre :
 2. `03_seed_demo.sql` puis `05_demo.sql` : 300 enfants fictifs et l'enfant de démonstration (Kossi)
 3. `apps/backend/sql/05` à `07` : tables du backend
 4. `06_securite_roles.sql`, `07_comptes_structures.sql`, `08_alertes_croissance.sql`
-5. `10_garderie.sql` à `24_mere_relais.sql`
+5. `10_garderie.sql` à `24_retrait_mere_relais.sql`
 6. `02_views.sql` à nouveau (vues filtrées par district, qui ont besoin de `20`)
 7. `scripts/load-reference.mjs` : référentiels de `donnees_sante/` et recalcul des z-scores
 
@@ -42,16 +42,15 @@ Sur la base en ligne (scripts `01` à `14` déjà passés), **avant** de déploy
 l'application, en une commande : `cd scripts && npm run db:4dec`. Elle remplace `db:3dec`, et
 l'ordre ci-dessous remplace ceux de `docs/audit_securite_3dec.md` et de `README_FINALE.md` :
 
-1. `04_rules.sql` : fonctions sécurisées, paramètres, règles R4b et R12 à R14
+1. `04_rules.sql` : fonctions sécurisées, paramètres, règles R12 à R14
 2. `apps/backend/sql/06_demo_envoi.sql` : fonctions de démo réservées au serveur
 3. `02_views.sql` : droits des vues et vue `zones_visibles` (dont `22` a besoin)
-4. `15_securite_connexion.sql` à `24_mere_relais.sql`, dans l'ordre des numéros
+4. `15_securite_connexion.sql` à `24_retrait_mere_relais.sql`, dans l'ordre des numéros
 5. `02_views.sql` à nouveau : vues filtrées par district (**après** `20`)
 6. `scripts/load-reference.mjs` : tables OMS, dont le poids pour la taille (`23`)
 
-Inutile de rejouer `01`, `06_securite_roles.sql` et `10_garderie.sql` sur la base en ligne : leurs
-ajouts du 3 décembre sont déjà faits par `24` (alerte `relais_visite`) et `17` (lecture des
-alertes). `09_reset_demo.sql` ne sert qu'avant une répétition.
+Inutile de rejouer `01`, `06_securite_roles.sql` et `10_garderie.sql` sur la base en ligne : leur
+ajout du 3 décembre (lecture des alertes) est déjà fait par `17`. `09_reset_demo.sql` ne sert qu'avant une répétition.
 
 Sans danger pour la version en ligne : le backend et l'application actuels continuent de
 fonctionner sur la base migrée. Vérifié sur une copie locale (Postgres 16) : migration depuis
@@ -234,14 +233,12 @@ calculé à chaque mesure, avec la table couchée sous 87 cm et la table debout 
 `cd scripts && npm run db:reference`. Le z-score n'entre pas encore dans le statut ni dans les
 alertes (seuils à valider par Gerson). Rejouable.
 
-### Mère relais (3 déc.)
+### Mère relais : retirée (4 déc.)
 
-`24_mere_relais.sql`, après `23` et le `04` du 3 décembre : rôle `relais`, rattaché à une zone
-(`profiles.zone_id`). La règle R4b de `run_rules` crée une alerte `relais_visite` quand un enfant
-du quartier a manqué un vaccin depuis 7 jours (en même temps que l'alerte de l'agent). La mère
-relais ne lit que `v_relais_visites` (prénom et âge, mère et téléphone, vaccin manqué) : aucun
-dossier. Le vaccin fait ferme aussi son alerte. Compte de démonstration : créer
-`relais@example.com` dans Supabase Auth, puis rejouer le script (quartier de Bè-Kpota). Rejouable.
+L'équipe ne garde pas le rôle de mère relais. `24_retrait_mere_relais.sql` retire tout ce que
+l'ancien `24_mere_relais.sql` (3 déc.) avait pu créer (vue, fonction, alertes `relais_visite`,
+comptes, `profiles.zone_id`) ; sans effet sur une base où il n'a jamais été exécuté. Rejouable.
+Si le compte `relais@example.com` a été créé, le supprimer dans Supabase (Authentication > Users).
 
 ### Conseil nutrition de la semaine (3 et 4 déc.)
 

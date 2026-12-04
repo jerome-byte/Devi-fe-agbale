@@ -29,7 +29,6 @@ const ROLES: Record<string, string> = {
   educatrice: "éducatrice",
   pilotage: "pilotage",
   admin: "administrateur",
-  relais: "mère relais",
   serveur: "système",
 };
 

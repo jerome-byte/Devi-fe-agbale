@@ -1,4 +1,4 @@
-export type Role = "agent" | "educatrice" | "pilotage" | "relais";
+export type Role = "agent" | "educatrice" | "pilotage";
 
 /** Les 7 centres qui ont leurs audios (voix/prononciation.json, index des messages). */
 export type CentreId = "sylvanus_olympio" | "be_kpota" | "hanoukope" | "adidogome" | "agoe" | "djidjole" | "baguida";

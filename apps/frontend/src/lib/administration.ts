@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { backend } from "./base";
 
 export type TypeStructure = "hopital" | "centre" | "garderie";
-export type RoleGere = "agent" | "educatrice" | "relais" | "pilotage" | "admin";
+export type RoleGere = "agent" | "educatrice" | "pilotage" | "admin";
 
 export type Zone = { id: number; nom: string; district_id?: number | null; district?: string | null };
 
@@ -49,7 +49,6 @@ export const LIBELLE_TYPE: Record<TypeStructure, string> = {
 export const LIBELLE_ROLE_GERE: Record<RoleGere, string> = {
   agent: "Agent de santé",
   educatrice: "Éducatrice",
-  relais: "Mère relais",
   pilotage: "Pilotage du district",
   admin: "Administrateur national",
 };
@@ -70,7 +69,7 @@ export const creerDistrict = (corps: { nom: string; region: string | null }) => 
 export const creerStructure = (corps: { type: TypeStructure; nom: string; zone_id: number; centre_id: number | null }) =>
   backend<{ type: TypeStructure; id: number; nom: string }>("admin/structures", "POST", corps);
 
-export const creerCompte = (corps: { nom: string; email: string; role: RoleGere; structure_id?: number | null; district_id?: number | null; zone_id?: number | null }) =>
+export const creerCompte = (corps: { nom: string; email: string; role: RoleGere; structure_id?: number | null; district_id?: number | null }) =>
   backend<{ id: string; email: string; nom: string; structure: string; mot_de_passe: string }>("admin/comptes", "POST", corps);
 
 export const changerEtat = (id: string, actif: boolean) => backend(`admin/comptes/${id}`, "PATCH", { actif });

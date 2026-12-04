@@ -19,7 +19,7 @@ create table if not exists public.journal_actions (
   at          timestamptz not null default now(),
   acteur      uuid,                 -- profiles.id ; null pour le serveur (règles, scripts)
   acteur_nom  text,
-  acteur_role text,                 -- agent, educatrice, pilotage, admin, relais, serveur
+  acteur_role text,                 -- agent, educatrice, pilotage, admin, serveur
   action      text not null check (action in (
                 'inscription', 'consultation', 'vaccination', 'pesee', 'acte_naissance',
                 'presence', 'depistage', 'orientation', 'specialiste', 'signalement',

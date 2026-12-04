@@ -125,7 +125,7 @@ function rappels(e: Enfant, cal: RendezVous[], auJour: string, dejaLa: Set<TypeA
       out.push({
         type: "perdu",
         titre: pire.joursRetard > 730 ? "Perdu de vue depuis plus de 2 ans" : `Perdu de vue depuis ${Math.floor(pire.joursRetard / 30)} mois`,
-        detail: `${pire.libelle} jamais fait. Visite à domicile ou relais du quartier.`,
+        detail: `${pire.libelle} jamais fait. Visite à domicile.`,
         poids: 45,
         ton: "jaune",
       });

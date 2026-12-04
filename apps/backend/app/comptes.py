@@ -36,10 +36,9 @@ from .securite import admin, roles_permis
 router = APIRouter(prefix="/admin", dependencies=[Depends(admin), Depends(roles_permis("pilotage", "admin"))])
 
 TypeStructure = Literal["hopital", "centre", "garderie"]
-RoleGere = Literal["agent", "educatrice", "relais", "pilotage", "admin"]
+RoleGere = Literal["agent", "educatrice", "pilotage", "admin"]
 # Rôles que le pilotage d'un district peut gérer ; l'administrateur gère tous les rôles.
-# Mère relais : rattachée à une zone (quartier), sql/24_mere_relais.sql.
-ROLES_DU_PILOTAGE = ("agent", "educatrice", "relais")
+ROLES_DU_PILOTAGE = ("agent", "educatrice")
 
 # Lettres et chiffres sans ambiguïté à la lecture (pas de 0/O, 1/l/I).
 ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -320,15 +319,11 @@ class NouveauCompte(BaseModel):
     structure_id: int | None = None
     # Pilotage : district (l'administrateur seul crée ces comptes).
     district_id: int | None = None
-    # Mère relais : zone (quartier).
-    zone_id: int | None = None
 
     @model_validator(mode="after")
     def rattachement(self):
         if self.role in ("agent", "educatrice") and self.structure_id is None:
             raise ValueError("un agent ou une éducatrice se rattache à une structure")
-        if self.role == "relais" and self.zone_id is None:
-            raise ValueError("une mère relais se rattache à une zone")
         if self.role == "pilotage" and self.district_id is None:
             raise ValueError("un compte de pilotage se rattache à un district")
         return self
@@ -354,15 +349,14 @@ select p.id, p.full_name as nom, p.email, p.role, p.active as actif, p.created_a
        case when p.role = 'educatrice' then 'garderie'
             when h.kind = 'hopital' then 'hopital'
             when p.center_id is not null then 'centre' end as type_structure,
-       coalesce(d.name, h.name, zr.name, dt.name) as structure, coalesce(p.daycare_id, p.center_id, p.zone_id) as structure_id,
+       coalesce(d.name, h.name, dt.name) as structure, coalesce(p.daycare_id, p.center_id) as structure_id,
        u.last_sign_in_at as derniere_connexion,
-       coalesce(zd.district_id, zh.district_id, zr.district_id, p.district_id) as district_id
+       coalesce(zd.district_id, zh.district_id, p.district_id) as district_id
 from profiles p
 left join health_centers h on h.id = p.center_id
 left join zones zh on zh.id = h.zone_id
 left join daycares d on d.id = p.daycare_id
 left join zones zd on zd.id = d.zone_id
-left join zones zr on zr.id = p.zone_id
 left join districts dt on dt.id = p.district_id
 left join auth.users u on u.id = p.id
 where p.role = any(%(roles)s::text[])
@@ -379,7 +373,6 @@ def roles_geres(a: dict) -> tuple[str, ...]:
 SQL_DISTRICT_DU_COMPTE = """
 select coalesce((select z.district_id from daycares d join zones z on z.id = d.zone_id where d.id = p.daycare_id),
                 (select z.district_id from health_centers h join zones z on z.id = h.zone_id where h.id = p.center_id),
-                (select z.district_id from zones z where z.id = p.zone_id),
                 p.district_id) as district_id
 from profiles p where p.id = %s
 """
@@ -440,10 +433,6 @@ async def creer_compte(request: Request, corps: NouveauCompte, utilisateur: Util
             ).fetchone()
             if not s:
                 raise HTTPException(422, "un agent se rattache à un hôpital ou un centre de santé existant")
-        elif corps.role == "relais":
-            s = await (await conn.execute("select name, district_id from zones where id = %s", (corps.zone_id,))).fetchone()
-            if not s:
-                raise HTTPException(422, "une mère relais se rattache à une zone existante")
         elif corps.role == "pilotage":
             s = await (
                 await conn.execute("select name, id as district_id from districts where id = %s", (corps.district_id,))
@@ -466,8 +455,8 @@ async def creer_compte(request: Request, corps: NouveauCompte, utilisateur: Util
             if utilisateur and await (await conn.execute("select 1 from profiles where id = %s", (utilisateur,))).fetchone():
                 createur = utilisateur
             await conn.execute(
-                """insert into profiles (id, full_name, role, center_id, daycare_id, district_id, zone_id, email, active, created_by)
-                   values (%s, %s, %s, %s, %s, %s, %s, %s, true, %s)""",
+                """insert into profiles (id, full_name, role, center_id, daycare_id, district_id, email, active, created_by)
+                   values (%s, %s, %s, %s, %s, %s, %s, true, %s)""",
                 (
                     uid,
                     corps.nom,
@@ -475,7 +464,6 @@ async def creer_compte(request: Request, corps: NouveauCompte, utilisateur: Util
                     corps.structure_id if corps.role == "agent" else None,
                     corps.structure_id if corps.role == "educatrice" else None,
                     corps.district_id if corps.role == "pilotage" else None,
-                    corps.zone_id if corps.role == "relais" else None,
                     corps.email,
                     createur,
                 ),

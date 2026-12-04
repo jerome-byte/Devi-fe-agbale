@@ -69,7 +69,7 @@ git pull origin master
 - [x] **Mise en ligne le 2 décembre** : scripts `10` à `13` exécutés sur Supabase, version déployée sur Vercel et Render.
 - [x] **Ordre corrigé le 2 décembre** : `sql/14_accord_secours.sql` exécuté, version déployée (parents d'abord, secours avec leur accord). Remplacé le 4 décembre par la règle validée par Gerson : en urgence vitale, les secours d'abord.
 - [x] **Bug corrigé le 2 décembre** : un enfant inscrit par une éducatrice n'était pas rattaché à sa garderie, et disparaissait de son écran au rechargement. `sql/10_garderie.sql` rattache aussi les enfants déjà inscrits.
-- [x] **Fusion du travail de Cherif dans master (4 décembre)** : sécurité, journal, districts, alertes, doublons, annonces, carte, spécialiste, courbes OMS, mère relais, nutrition. Mise en ligne : `cd scripts && npm run db:4dec` (ordre et contrôles dans `sql/README.md`), puis déploiement du backend (Render) et de l'application (Vercel).
+- [x] **Fusion du travail de Cherif dans master (4 décembre)** : sécurité, journal, districts, alertes, doublons, annonces, carte, spécialiste, courbes OMS, nutrition (mère relais retirée ensuite). Mise en ligne : `cd scripts && npm run db:4dec` (ordre et contrôles dans `sql/README.md`), puis déploiement du backend (Render) et de l'application (Vercel).
 
 ## 5. Blaise : applications, WhatsApp, appels vocaux
 
@@ -112,8 +112,7 @@ git pull origin master
   - Fait le 3 décembre : `sql/21_specialiste.sql` et règle R12 de `run_rules` (alerte à l'agent 30 jours après, si le passage n'est pas noté) ; l'agent note le passage dans l'onglet Développement, l'alerte se ferme.
 - [x] **Courbes « taille pour l'âge » et « poids pour la taille »** (dossier). Les tables existent déjà dans la base ; Gerson valide.
   - Fait les 3 et 4 décembre, refait d'après les fiches PCIME fournies par Gerson : quatre courbes OMS dans l'onglet Croissance (poids pour l'âge, taille pour l'âge, poids pour taille couchée/debout, IMC pour l'âge), de la naissance à 5 ans en valeurs du z, sept lignes colorées, cassures à 2 ans et à 87 cm, points reliés, lecture de l'OMS (position, interprétation, allure de la courbe). Tables OMS du poids pour la taille téléchargées sur who.int (`donnees_sante/README.md`). Reste à Gerson : relire les libellés de lecture et valider les seuils d'action du poids pour la taille.
-- [x] **Rôle de mère relais**, qui reçoit l'alerte à 7 jours (dossier), avec Blaise pour l'écran.
-  - Fait le 3 décembre : `sql/24_mere_relais.sql` et règle R4b de `run_rules` ; page « Mes visites » (appeler, visite faite, famille pas trouvée, note pour le centre), sans accès au dossier ; comptes créés par le pilotage (rattachés à un quartier). Écran simple : à affiner avec Blaise. Compte de démo `relais@example.com` à créer dans Supabase Auth.
+- [x] **Rôle de mère relais : retiré** (décision de l'équipe, 4 décembre). Le rôle, la règle R4b, la page « Mes visites » et le compte de démo ont été supprimés ; `sql/24_retrait_mere_relais.sql` nettoie une base où l'ancien script aurait été exécuté.
 - [x] **Conseil nutrition chaque semaine**, suivi de « Avez-vous pu le faire ? » (dossier) : la règle d'envoi. Textes de Gerson, voix de Jérôme.
   - Fait le 3 décembre : règles R13 (conseil par tranche d'âge, tous les 7 jours) et R14 (« Avez-vous pu le faire ? » 3 jours après, réponse 1 ou 2 notée).
   - 4 décembre : les 5 vocaux de nutrition existent ; R13 couvre les 5 tranches, coupée par défaut (`parametres.conseil_nutrition_actif`). R14 a son propre interrupteur (`parametres.suivi_nutrition_actif`), coupé tant que le vocal `nutrition_suivi` manque (Jérôme). Commandes pour activer : `sql/README.md`.

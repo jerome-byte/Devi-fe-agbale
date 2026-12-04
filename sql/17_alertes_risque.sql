@@ -30,7 +30,7 @@ create policy lecture_par_role on public.alerts for select to authenticated
   );
 
 -- ---------- 2. Alertes fermées quand leur cause disparaît ---------------
--- Vaccin fait : les alertes « vaccin manqué », « empêchement » et « visite de la mère relais »
+-- Vaccin fait : les alertes « vaccin manqué » et « empêchement »
 -- du même contact vaccinal (même visite) sont résolues.
 create or replace function public.trg_rdv_fait_resout() returns trigger
 language plpgsql security definer set search_path = public, extensions as $$
@@ -42,7 +42,7 @@ begin
      where a.appointment_id = x.id
        and x.child_id = new.child_id
        and sx.contact_no = (select s.contact_no from vaccine_schedule s where s.id = new.schedule_id)
-       and a.type in ('missed_7d', 'reply_unavailable', 'relais_visite')
+       and a.type in ('missed_7d', 'reply_unavailable')
        and a.status in ('open', 'acknowledged');
   end if;
   return new;

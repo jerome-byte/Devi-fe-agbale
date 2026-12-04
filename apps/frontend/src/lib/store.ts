@@ -12,7 +12,6 @@ export const COMPTES_DEMO: Record<Role, Pick<Session, "role" | "nom" | "fonction
   agent: { role: "agent", nom: "Akouvi Lawson", fonction: "Infirmière, agente de santé" },
   educatrice: { role: "educatrice", nom: "Delali Agbo", fonction: "Éducatrice" },
   pilotage: { role: "pilotage", nom: "Équipe de pilotage", fonction: "District sanitaire du Golfe" },
-  relais: { role: "relais", nom: "Afiwa Mensah", fonction: "Mère relais du quartier" },
 };
 
 export type EtapeSimulation = "j2" | "veille" | "jour_j" | "manque_3j" | "manque_7j";

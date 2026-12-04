@@ -40,21 +40,18 @@ export const EMAILS_DEMO: Record<Role, string> = {
   agent: "agent@example.com",
   educatrice: "educatrice@example.com",
   pilotage: "pilotage@example.com",
-  relais: "relais@example.com",
 };
 
 const FONCTIONS: Record<Role, string> = {
   agent: "Agent de santé",
   educatrice: "Éducatrice",
   pilotage: "District sanitaire du Golfe",
-  relais: "Mère relais du quartier",
 };
 
 type LigneProfil = {
   full_name: string | null;
   active?: boolean;
   district_id?: number | null;
-  zone_id?: number | null;
   role: Role | "admin";
   health_centers: { name: string } | null;
   daycares: { name: string } | null;
@@ -79,12 +76,6 @@ async function profilDe(userId: string, email: string | undefined): Promise<Sess
     const d = await supabase().from("districts").select("name").eq("id", p.district_id).maybeSingle();
     district = (d.data as { name: string } | null)?.name ?? null;
   }
-  // Mère relais : son quartier (sql/24_mere_relais.sql).
-  let quartier: string | null = null;
-  if (p.role === "relais" && p.zone_id) {
-    const z = await supabase().from("zones").select("name").eq("id", p.zone_id).maybeSingle();
-    quartier = (z.data as { name: string } | null)?.name ?? null;
-  }
   // Le lieu sert de périmètre : pour une éducatrice c'est sa garderie, jamais son centre.
   const lieu =
     role === "educatrice"
@@ -94,7 +85,7 @@ async function profilDe(userId: string, email: string | undefined): Promise<Sess
     role,
     nom: p.full_name || email || "Utilisateur",
     fonction: admin ? "Administration nationale" : role === "pilotage" && district ? `District sanitaire du ${district}` : FONCTIONS[role],
-    lieu: admin ? "Tous les districts" : role === "pilotage" && district ? `District du ${district}` : role === "relais" ? (quartier ?? "Quartier") : lieu,
+    lieu: admin ? "Tous les districts" : role === "pilotage" && district ? `District du ${district}` : lieu,
     admin,
     district,
   };

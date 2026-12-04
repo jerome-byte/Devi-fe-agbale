@@ -7,7 +7,7 @@
 // Zones, structures et comptes : pilotage seulement.
 import { NextResponse, type NextRequest } from "next/server";
 
-type Role = "agent" | "educatrice" | "pilotage" | "admin" | "relais";
+type Role = "agent" | "educatrice" | "pilotage" | "admin";
 
 // Routes du backend accessibles depuis l'application, et rôles autorisés.
 const AUTORISEES: { motif: RegExp; roles: Role[] }[] = [
@@ -16,8 +16,6 @@ const AUTORISEES: { motif: RegExp; roles: Role[] }[] = [
   { motif: /^app\/annonces(\/|$)/, roles: ["pilotage", "admin"] },
   // Urgences vitales signalées par les garderies : l'UNICEF les prend en charge.
   { motif: /^app\/signalements\/[^/]+\/vu$/, roles: ["pilotage", "admin"] },
-  // Mère relais : ses visites seulement (quartier vérifié par le backend).
-  { motif: /^app\/relais\/[^/]+$/, roles: ["relais", "admin"] },
   { motif: /^app\//, roles: ["agent", "educatrice", "admin"] },
   // Démo (avance rapide, remise à zéro, réponse simulée de la mère) : l'agent, sur les enfants
   // de son centre seulement (vérifié par le backend et par la base).
