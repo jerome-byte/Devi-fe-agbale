@@ -2,6 +2,8 @@
 
 - Réponse de la famille « 1 » / « 2 » à `manque_3j` : enregistrée sur la ligne MISSED_3,
   puis `reponse_vient` ou `reponse_empechement` est mis en file d'envoi.
+- Réponse « 1 » / « 2 » à « Avez-vous pu le faire ? » (NUTRITION_SUIVI, conseil nutrition de
+  la semaine) : enregistrée sur ce message, sans message en retour ni alerte.
 - Réponse « 0 » : la famille ne veut plus recevoir les annonces de masse (désabonnement,
   sql/19_annonces.sql). Les rappels de vaccins de son enfant continuent.
 - Accusés (distribué, lu, échec) : mettent à jour le statut de la ligne.
@@ -84,13 +86,16 @@ def lire_evenements(payload: dict) -> tuple[list[Reponse], list[Accuse]]:
     return reponses, accuses
 
 
-# Dernière relance MISSED_3 envoyée à ce numéro ; celle citée par la réponse passe en premier.
+# Messages qui attendent une réponse 1 / 2.
+QUESTIONS = ("MISSED_3", "NUTRITION_SUIVI")
+
+# Dernière question envoyée à ce numéro ; celle citée par la réponse passe en premier.
 SQL_REPONSE = r"""
 with cible as (
   select m.id
   from messages m
   join guardians g on g.id = m.guardian_id
-  where m.template_code = 'MISSED_3'
+  where m.template_code = any(%(questions)s::text[])
     and m.status in ('sent', 'delivered', 'listened')
     and regexp_replace(g.phone, '\D', '', 'g') = %(tel)s
     and m.sent_at >= now() - interval '30 days'
@@ -102,7 +107,7 @@ update messages m
 set response_key = %(cle)s, responded_at = now()
 from cible
 where m.id = cible.id
-returning m.id, m.child_id, m.guardian_id, m.appointment_id, m.language
+returning m.id, m.child_id, m.guardian_id, m.appointment_id, m.language, m.template_code
 """
 
 # Une seule réponse « vient » / « empêchement » par rendez-vous (contrainte unique de la table).
@@ -146,16 +151,25 @@ async def traiter_reponse(pool: AsyncConnectionPool, reponse: Reponse) -> dict |
     async with pool.connection() as conn, conn.transaction():
         ligne = await (
             await conn.execute(
-                SQL_REPONSE, {"tel": reponse.telephone, "cle": reponse.cle, "contexte": reponse.contexte}
+                SQL_REPONSE,
+                {"tel": reponse.telephone, "cle": reponse.cle, "contexte": reponse.contexte, "questions": list(QUESTIONS)},
             )
         ).fetchone()
         if ligne is None:
-            log.info("réponse %s de %s : aucune relance MISSED_3 en attente", reponse.cle, reponse.telephone)
+            log.info("réponse %s de %s : aucune question en attente", reponse.cle, reponse.telephone)
             return None
-        code = REPONSES[reponse.cle]
-        await conn.execute(SQL_FILE_REPONSE, {**ligne, "code": code})
-    log.info("réponse %s enregistrée pour le message %s", reponse.cle, ligne["id"])
-    return {"message_id": str(ligne["id"]), "child_id": str(ligne["child_id"]), "reponse": reponse.cle, "renvoi": code}
+        # Seule la relance du vaccin manqué reçoit un vocal en retour (viendra / empêchement).
+        code = REPONSES[reponse.cle] if ligne["template_code"] == "MISSED_3" else None
+        if code:
+            await conn.execute(SQL_FILE_REPONSE, {**ligne, "code": code})
+    log.info("réponse %s enregistrée pour le message %s (%s)", reponse.cle, ligne["id"], ligne["template_code"])
+    return {
+        "message_id": str(ligne["id"]),
+        "child_id": str(ligne["child_id"]),
+        "question": ligne["template_code"],
+        "reponse": reponse.cle,
+        "renvoi": code,
+    }
 
 
 async def traiter_accuse(pool: AsyncConnectionPool, accuse: Accuse) -> None:

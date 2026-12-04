@@ -209,6 +209,21 @@ relais ne lit que `v_relais_visites` (prénom et âge, mère et téléphone, vac
 dossier. Le vaccin fait ferme aussi son alerte. Compte de démonstration : créer
 `relais@example.com` dans Supabase Auth, puis rejouer le script (quartier de Bè-Kpota). Rejouable.
 
+### Conseil nutrition de la semaine (3 déc.)
+
+Règles R13 et R14 de `run_rules` (`04_rules.sql`) : un conseil nutrition par enfant tous les 7
+jours selon son âge (`NUTRITION_0_5`, `_6_8`, `_9_11`, `_12_23`, `_24_59`), puis trois jours
+après « Avez-vous pu le faire ? » (`NUTRITION_SUIVI`, boutons 1 oui / 2 non, réponse notée sur
+le message, sans alerte). **Coupé par défaut** tant que les vocaux manquent (textes de Gerson,
+voix de Jérôme) ; seules les tranches listées sont envoyées (6-23 mois ont déjà `nutrition_1`) :
+
+    update parametres set valeur = 'true' where cle = 'conseil_nutrition_actif';
+    update parametres set valeur = '0_5,6_8,9_11,12_23,24_59' where cle = 'conseil_nutrition_tranches';
+
+Ids du catalogue attendus : `nutrition_0_5`, `nutrition_6_8`, `nutrition_9_11`,
+`nutrition_12_23`, `nutrition_24_59`, `nutrition_suivi` (avec les boutons 1 et 2). Ces conseils
+ne comptent pas dans le score de risque.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux

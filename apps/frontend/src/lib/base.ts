@@ -188,6 +188,13 @@ const CODES_BASE: Record<string, string> = {
   PESEE: "pesee",
   CROISSANCE: "croissance",
   VITAMINE_A: "annonce_vitamine_a",
+  // Conseil nutrition de la semaine (règle R13) : vocal 6-23 mois en attendant ceux de chaque tranche.
+  NUTRITION_6_8: "nutrition_1",
+  NUTRITION_9_11: "nutrition_1",
+  NUTRITION_12_23: "nutrition_1",
+  NUTRITION_0_5: "nutrition_0_5",
+  NUTRITION_24_59: "nutrition_24_59",
+  NUTRITION_SUIVI: "nutrition_suivi",
 };
 
 const LANGUES: Record<string, Langue> = { ewe: "ewe", mina: "mina", kabiye: "kabiye", fr: "francais" };

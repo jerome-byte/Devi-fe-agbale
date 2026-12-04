@@ -184,6 +184,8 @@ left join (select child_id, count(*) as unlistened from messages
              -- d'abandon : sinon diffuser une annonce à 300 familles ferait bondir
              -- le score de risque de tout le district.
              and template_code not in ('annonce_vaccination','annonce_vitamine_a','annonce_journee_sante','orientation')
+             -- Les conseils de la semaine (nutrition, éveil) ne disent rien d'un abandon des vaccins.
+             and template_code not like 'NUTRITION%' and template_code not like 'EVEIL%'
            group by child_id) u on u.child_id = c.id;
 
 -- Indicateurs clés en une ligne (cartes du haut du dashboard)

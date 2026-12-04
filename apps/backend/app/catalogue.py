@@ -25,6 +25,21 @@ CODES_BASE = {
     # Rappel individuel vitamine A : l'annonce de campagne, en attendant un audio dédié.
     "VITAMINE_A": "annonce_vitamine_a",
     # DEPARASITAGE : pas encore d'audio enregistré.
+    # Conseil nutrition de la semaine (règle R13) par tranche d'âge, puis la question
+    # « Avez-vous pu le faire ? » (R14, boutons 1 / 2). Textes de Gerson, voix de Jérôme.
+    "NUTRITION_0_5": "nutrition_0_5",
+    "NUTRITION_6_8": "nutrition_6_8",
+    "NUTRITION_9_11": "nutrition_9_11",
+    "NUTRITION_12_23": "nutrition_12_23",
+    "NUTRITION_24_59": "nutrition_24_59",
+    "NUTRITION_SUIVI": "nutrition_suivi",
+}
+
+# En attendant le vocal propre à une tranche, un vocal déjà enregistré qui convient.
+REPLIS = {
+    "nutrition_6_8": "nutrition_1",  # « Conseil hebdomadaire (6-23 mois) »
+    "nutrition_9_11": "nutrition_1",
+    "nutrition_12_23": "nutrition_1",
 }
 
 # Réponse de la famille -> message renvoyé
@@ -59,9 +74,11 @@ class Catalogue:
         self.messages: dict[str, dict] = {m["id"]: m for m in data["messages"]}
         self.centres: dict[str, str] = data["centres"]
 
-    @staticmethod
-    def id_message(template_code: str) -> str:
-        return CODES_BASE.get(template_code, template_code)
+    def id_message(self, template_code: str) -> str:
+        message_id = CODES_BASE.get(template_code, template_code)
+        if message_id not in self.messages and message_id in REPLIS:
+            return REPLIS[message_id]
+        return message_id
 
     def centre_cle(self, nom_centre: str | None) -> str | None:
         """« Centre de santé de Bè-Kpota » -> « be_kpota »."""

@@ -112,7 +112,8 @@ git pull origin master
   - Fait le 3 décembre : onglets « Poids pour l'âge », « Taille pour l'âge » et « Poids pour la taille » dans l'onglet Croissance du dossier. La taille pour l'âge est complète. **Le poids pour la taille attend les tables OMS** (elles ne sont pas dans la base, contrairement à ce qui était écrit) : fichiers à déposer par Gerson, voir `donnees_sante/README.md` ; tout le reste est prêt (`sql/23_poids_taille.sql`, chargement, courbe). Seuils à valider par Gerson avant d'entrer dans les alertes.
 - [x] **Rôle de mère relais**, qui reçoit l'alerte à 7 jours (dossier), avec Blaise pour l'écran.
   - Fait le 3 décembre : `sql/24_mere_relais.sql` et règle R4b de `run_rules` ; page « Mes visites » (appeler, visite faite, famille pas trouvée, note pour le centre), sans accès au dossier ; comptes créés par le pilotage (rattachés à un quartier). Écran simple : à affiner avec Blaise. Compte de démo `relais@example.com` à créer dans Supabase Auth.
-- [ ] **Conseil nutrition chaque semaine**, suivi de « Avez-vous pu le faire ? » (dossier) : la règle d'envoi. Textes de Gerson, voix de Jérôme.
+- [x] **Conseil nutrition chaque semaine**, suivi de « Avez-vous pu le faire ? » (dossier) : la règle d'envoi. Textes de Gerson, voix de Jérôme.
+  - Fait le 3 décembre : règles R13 (conseil par tranche d'âge, tous les 7 jours) et R14 (« Avez-vous pu le faire ? » 3 jours après, réponse 1 ou 2 notée) ; coupées par défaut (`parametres.conseil_nutrition_actif`) en attendant les vocaux. Ids attendus du catalogue et commandes pour activer : `sql/README.md`.
 
 ## 7. Gerson : contenus santé et terrain
 

@@ -29,6 +29,13 @@ create table if not exists parametres (
 alter table parametres enable row level security;
 -- La démo reste active sur la base de démonstration ; à mettre à 'false' en production.
 insert into parametres (cle, valeur) values ('demo_active', 'true') on conflict (cle) do nothing;
+-- Conseil nutrition de la semaine (R13, R14) : coupé tant que les vocaux de chaque tranche
+-- d'âge ne sont pas enregistrés (textes de Gerson, voix de Jérôme). Seules les tranches listées
+-- reçoivent le conseil ; 6-23 mois ont déjà leur vocal (nutrition_1).
+insert into parametres (cle, valeur) values
+  ('conseil_nutrition_actif', 'false'),
+  ('conseil_nutrition_tranches', '6_8,9_11,12_23')
+on conflict (cle) do nothing;
 
 -- Vrai pour une connexion serveur : connexion directe à la base sans jeton (backend,
 -- scripts), ou jeton « service_role ». L'API de Supabase pose toujours un jeton
@@ -441,6 +448,65 @@ begin
     v_n := 0;
   end if;
   rule := 'alertes spécialiste à vérifier'; n := v_n; return next;
+
+  -- R13 : conseil nutrition de la semaine, selon l'âge (0-5, 6-8, 9-11, 12-23, 24-59 mois),
+  -- un par enfant tous les 7 jours (parametres.conseil_nutrition_actif et _tranches).
+  if coalesce((select valeur = 'true' from parametres where cle = 'conseil_nutrition_actif'), false) then
+    with ins as (
+      insert into messages (child_id, guardian_id, template_code, channel, language,
+                            scheduled_for, sent_at, status, is_simulated)
+      select e.id, g.id, 'NUTRITION_' || e.tranche, 'whatsapp', g.language,
+             p_as_of::timestamptz + interval '9 hours',
+             case when p_simulated then now() end,
+             case when p_simulated then 'sent' else 'scheduled' end,
+             p_simulated
+        from (select c.id,
+                     case when c.mois < 6 then '0_5' when c.mois < 9 then '6_8' when c.mois < 12 then '9_11'
+                          when c.mois < 24 then '12_23' else '24_59' end as tranche
+                from (select c.id, (extract(year from age(p_as_of, c.birth_date)) * 12
+                                    + extract(month from age(p_as_of, c.birth_date)))::int as mois
+                        from children c
+                       where (p_child_id is null or c.id = p_child_id)) c
+               where c.mois between 0 and 59) e
+        join guardians g on g.child_id = e.id and g.is_primary
+       where e.tranche = any(string_to_array(coalesce(
+               (select valeur from parametres where cle = 'conseil_nutrition_tranches'), ''), ','))
+         and not exists (
+           select 1 from messages x
+            where x.child_id = e.id and x.template_code like 'NUTRITION%' and x.template_code <> 'NUTRITION_SUIVI'
+              and x.scheduled_for > p_as_of::timestamptz - interval '6 days')
+      returning 1)
+    select count(*) into v_n from ins;
+  else
+    v_n := 0;
+  end if;
+  rule := 'conseils nutrition de la semaine'; n := v_n; return next;
+
+  -- R14 : trois jours après le conseil, « Avez-vous pu le faire ? » (boutons 1 oui, 2 non).
+  -- La réponse est notée sur ce message (webhook) ; un « 2 » n'alerte personne.
+  if coalesce((select valeur = 'true' from parametres where cle = 'conseil_nutrition_actif'), false) then
+    with ins as (
+      insert into messages (child_id, guardian_id, template_code, channel, language,
+                            scheduled_for, sent_at, status, is_simulated)
+      select distinct on (m.child_id) m.child_id, m.guardian_id, 'NUTRITION_SUIVI', 'whatsapp', m.language,
+             p_as_of::timestamptz + interval '18 hours',
+             case when p_simulated then now() end,
+             case when p_simulated then 'sent' else 'scheduled' end,
+             p_simulated
+        from messages m
+       where m.template_code like 'NUTRITION%' and m.template_code <> 'NUTRITION_SUIVI'
+         and m.status in ('sent', 'delivered', 'listened')
+         and m.scheduled_for::date + 3 <= p_as_of and m.scheduled_for::date + 7 > p_as_of
+         and (p_child_id is null or m.child_id = p_child_id)
+         and not exists (select 1 from messages x where x.child_id = m.child_id
+                          and x.template_code = 'NUTRITION_SUIVI' and x.scheduled_for > m.scheduled_for)
+       order by m.child_id, m.scheduled_for desc
+      returning 1)
+    select count(*) into v_n from ins;
+  else
+    v_n := 0;
+  end if;
+  rule := 'questions « Avez-vous pu le faire ? »'; n := v_n; return next;
 end $$;
 
 -- ---------- 3. Pesée : z-score et tendance calculés à l'insertion ------
