@@ -126,11 +126,19 @@ create policy lecture_par_role on public.messages for select to authenticated
     and exists (select 1 from public.children c where c.id = messages.child_id)
   );
 
+-- Alertes : chaque rôle seulement celles qui lui sont destinées, dans son centre ou sa
+-- garderie (17_alertes_risque.sql, 3 décembre).
 drop policy if exists lecture_par_role on public.alerts;
 create policy lecture_par_role on public.alerts for select to authenticated
   using (
-    (public.mon_role() is distinct from 'educatrice' or target_role = 'educatrice')
-    and exists (select 1 from public.children c where c.id = alerts.child_id)
+    public.mon_role() = 'admin'
+    or exists (
+      select 1 from public.children c
+       where c.id = alerts.child_id
+         and ((public.mon_role() = 'agent' and alerts.target_role = 'agent'
+               and coalesce(alerts.center_id, c.center_id) = public.mon_centre())
+           or (public.mon_role() = 'educatrice' and alerts.target_role = 'educatrice'
+               and c.daycare_id = public.ma_garderie())))
   );
 
 -- ---------- 5. Vues nominatives : plus accessibles avec la clé publique --
@@ -146,17 +154,26 @@ begin
   end loop;
 end $$;
 
--- ---------- 6. Fonctions de démonstration : utilisateurs connectés -----
+-- ---------- 6. Fonctions du moteur : utilisateurs connectés -----------
+-- Mêmes droits que 04_rules.sql : chaque fonction vérifie ensuite le rôle et le centre de
+-- l'appelant (agent de son centre, administrateur, serveur). demo_envoyer et
+-- demo_reset_envoi (backend) ne s'appellent que depuis le serveur.
 do $$
 declare f text;
 begin
   foreach f in array array[
     'run_rules(date, uuid, boolean, integer)', 'demo_fast_forward(uuid, text)', 'demo_reset_child(uuid)',
-    'ack_alert(uuid)', 'resolve_alert(uuid)', 'demo_envoyer(uuid, text)', 'demo_reset_envoi(uuid)'
+    'ack_alert(uuid)', 'resolve_alert(uuid)'
   ] loop
     begin
       execute format('revoke execute on function public.%s from anon, public', f);
       execute format('grant execute on function public.%s to authenticated', f);
+    exception when undefined_function then null;
+    end;
+  end loop;
+  foreach f in array array['demo_envoyer(uuid, text)', 'demo_reset_envoi(uuid)'] loop
+    begin
+      execute format('revoke execute on function public.%s from anon, authenticated, public', f);
     exception when undefined_function then null;
     end;
   end loop;

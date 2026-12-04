@@ -25,6 +25,16 @@ CODES_BASE = {
     # Rappels individuels du mois de la dose (prénom de l'enfant), audios enregistrés le 4 déc.
     "VITAMINE_A": "rappel_vitamine_a",
     "DEPARASITAGE": "rappel_deparasitage",
+    # Conseil nutrition de la semaine (règle R13) par tranche d'âge, audios enregistrés le 4 déc.
+    # Textes de Gerson, voix de Jérôme.
+    "NUTRITION_0_5": "nutrition_0_5",
+    "NUTRITION_6_8": "nutrition_6_8",
+    "NUTRITION_9_11": "nutrition_9_11",
+    "NUTRITION_12_23": "nutrition_12_23",
+    "NUTRITION_24_59": "nutrition_24_59",
+    # « Avez-vous pu le faire ? » (règle R14, boutons 1 / 2) : pas encore d'audio, la règle
+    # reste coupée (parametres.suivi_nutrition_actif) tant qu'il n'est pas enregistré.
+    "NUTRITION_SUIVI": "nutrition_suivi",
 }
 
 # Réponse de la famille -> message renvoyé

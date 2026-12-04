@@ -12,6 +12,7 @@ export const COMPTES_DEMO: Record<Role, Pick<Session, "role" | "nom" | "fonction
   agent: { role: "agent", nom: "Akouvi Lawson", fonction: "Infirmière, agente de santé" },
   educatrice: { role: "educatrice", nom: "Delali Agbo", fonction: "Éducatrice" },
   pilotage: { role: "pilotage", nom: "Équipe de pilotage", fonction: "District sanitaire du Golfe" },
+  relais: { role: "relais", nom: "Afiwa Mensah", fonction: "Mère relais du quartier" },
 };
 
 export type EtapeSimulation = "j2" | "veille" | "jour_j" | "manque_3j" | "manque_7j";
@@ -41,6 +42,8 @@ type Etat = {
   simules: string[];
   /** Problèmes signalés par la garderie (l'éducatrice voit les siens, l'agent ceux transmis à son centre). */
   signalements: Signalement[];
+  /** Enfants dont la mère a répondu « 0 » dans le téléphone simulé (affichage de la démo). */
+  desabonnes: string[];
   /** Dernière erreur de lecture ou d'écriture dans la base (affichée en bandeau). */
   erreur: string | null;
   /** Pas de réseau au dernier essai : l'écran montre les données du dernier chargement. */
@@ -59,6 +62,13 @@ export type ActionEnAttente = {
   creeLe: string;
 };
 
+export type ResultatInscription = {
+  id: string;
+  /** Vrai si l'enfant était déjà inscrit (garderie ou centre) : son dossier a été complété. */
+  complete: boolean;
+  lieu?: string;
+};
+
 export type SuiteSignalement =
   | { action: "grave" }
   | { action: "secours" }
@@ -70,7 +80,8 @@ type Actions = {
   /** Session ouverte par la page de connexion (Supabase Auth). */
   ouvrirSession: (session: Session) => void;
   deconnecter: () => void;
-  inscrire: (data: NouvelEnfant) => Promise<string>;
+  /** Inscrit l'enfant, ou complète son dossier s'il était déjà inscrit (anti-doublon). */
+  inscrire: (data: NouvelEnfant, doublon?: { doublonDe?: string; pasDoublonDe?: string[] }) => Promise<ResultatInscription>;
   vacciner: (id: string, doses: string[]) => void;
   peser: (id: string, poidsKg: number, lieu: Pesee["lieu"], tailleCm?: number) => void;
   basculerActe: (id: string, valeur: boolean) => void;
@@ -78,6 +89,10 @@ type Actions = {
   repondre: (messageId: string, choix: "1" | "2") => void;
   ecouter: (messageId: string) => void;
   traiterEmpechement: (id: string) => void;
+  /** Dépistage « à orienter » : l'agent note le passage chez le spécialiste. */
+  noterSpecialiste: (id: string, age: number, vuLe: string, note?: string) => void;
+  /** Alerte de la base : prise en charge ou résolue (agent de son centre). */
+  traiterAlerte: (enfantId: string, alerteId: string, action: "prise_en_charge" | "resolue") => void;
   pointer: (id: string) => void;
   depister: (id: string, age: number, resultat: Enfant["depistages"][string], reponses?: Record<string, boolean>) => void;
   /** Crée un signalement et renvoie son identifiant. */
@@ -85,7 +100,8 @@ type Actions = {
   suivreSignalement: (signalementId: string, suite: SuiteSignalement) => Promise<void>;
   /** Pilotage (UNICEF) : urgence vitale prise en charge. */
   marquerPrisEnCharge: (id: string) => Promise<void>;
-  envoyerAnnonce: (messageId: string, cible: string, nbFamilles: number) => Promise<number>;
+  /** Téléphone simulé : la mère répond « 0 » et ne reçoit plus les annonces de masse. */
+  desabonner: (enfantId: string) => void;
   revenirAujourdhui: () => void;
   reinitialiser: () => void;
   rafraichir: () => Promise<void>;
@@ -116,19 +132,6 @@ const idMessage = () => `n${Date.now().toString(36)}${(compteur++).toString(36)}
 export const useStore = create<Etat & Actions>()(
   persist(
     (set, get) => {
-      const envoyer = (messageId: string, enfantId: string | null, extra: Partial<MessageEnvoye> = {}, minutes = 0) => {
-        const m: MessageEnvoye = {
-          id: idMessage(),
-          messageId,
-          enfantId,
-          date: horodatage(get().decalageJours, minutes),
-          statut: "envoye",
-          origine: "systeme",
-          ...extra,
-        };
-        set((s) => ({ messages: [m, ...s.messages] }));
-        return m;
-      };
       const majEnfant = (id: string, f: (e: Enfant) => Enfant) =>
         set((s) => ({ enfants: s.enfants.map((e) => (e.id === id ? f(e) : e)) }));
 
@@ -175,6 +178,7 @@ export const useStore = create<Etat & Actions>()(
         dernierInscrit: null,
         simules: [],
         signalements: [],
+        desabonnes: [],
         erreur: null,
         horsLigne: false,
         enAttente: [],
@@ -195,10 +199,10 @@ export const useStore = create<Etat & Actions>()(
           void seDeconnecter();
         },
 
-        inscrire: async (data) => {
+        inscrire: async (data, doublon) => {
           const { vaccinsFaits, poidsNaissance } = data;
           // La base crée le calendrier ; le backend envoie le message de bienvenue.
-          const { id } = await backend<{ id: string }>("app/enfants", "POST", {
+          const r = await backend<ResultatInscription>("app/enfants", "POST", {
             prenom: data.prenom,
             sexe: data.sexe,
             naissance: data.naissance,
@@ -209,12 +213,16 @@ export const useStore = create<Etat & Actions>()(
             acte_naissance: data.acteNaissance,
             vaccins_faits: Object.entries(vaccinsFaits).map(([dose, date]) => ({ ...doseVersBase(dose), date })),
             poids_kg: poidsNaissance,
+            ...(doublon?.doublonDe ? { doublon_de: doublon.doublonDe } : {}),
+            ...(doublon?.pasDoublonDe?.length ? { pas_doublon_de: doublon.pasDoublonDe } : {}),
           });
+          const id = r.id;
           await get().rafraichir();
           // Ce que la base ne stocke pas encore (nom de famille, garderie choisie) reste dans l'application.
-          majEnfant(id, (e) => ({ ...e, nom: data.nom, quartier: data.quartier, garderie: data.garderie }));
+          // (Dossier complété : on ne remplace pas la garderie déjà connue.)
+          majEnfant(id, (e) => ({ ...e, nom: data.nom || e.nom, quartier: data.quartier || e.quartier, garderie: data.garderie ?? e.garderie }));
           set({ dernierInscrit: id });
-          return id;
+          return { id, complete: !!r.complete, lieu: r.lieu };
         },
 
         vacciner: (id, doses) => {
@@ -222,7 +230,9 @@ export const useStore = create<Etat & Actions>()(
           majEnfant(id, (e) => {
             const vaccins = { ...e.vaccins };
             for (const d of doses) vaccins[d] = auJour;
-            return { ...e, vaccins, reponses: e.reponses.map((r) => ({ ...r, traitee: true })) };
+            // La base ferme les alertes « vaccin manqué » et « empêchement » du contact (déclencheur).
+            const alertesBase = (e.alertesBase ?? []).filter((a) => a.type !== "missed_7d" && a.type !== "reply_unavailable");
+            return { ...e, vaccins, alertesBase, reponses: e.reponses.map((r) => ({ ...r, traitee: true })) };
           });
           ecrire(() => backend(`app/enfants/${id}/vaccins`, "POST", { doses: doses.map(doseVersBase), date: auJour }));
         },
@@ -245,7 +255,11 @@ export const useStore = create<Etat & Actions>()(
         },
 
         basculerActe: (id, valeur) => {
-          majEnfant(id, (e) => ({ ...e, acteNaissance: valeur }));
+          majEnfant(id, (e) => ({
+            ...e,
+            acteNaissance: valeur,
+            alertesBase: valeur ? (e.alertesBase ?? []).filter((a) => a.type !== "birth_cert_missing") : e.alertesBase,
+          }));
           ecrire(() => backend(`app/enfants/${id}/acte`, "PATCH", { valeur }));
         },
 
@@ -288,8 +302,32 @@ export const useStore = create<Etat & Actions>()(
           if (!messageId.startsWith("n")) ecrire(() => backend(`app/messages/${messageId}/ecoute`, "POST"));
         },
 
-        traiterEmpechement: (id) =>
-          majEnfant(id, (e) => ({ ...e, reponses: e.reponses.map((r) => ({ ...r, traitee: true })) })),
+        traiterEmpechement: (id) => {
+          majEnfant(id, (e) => ({ ...e, reponses: e.reponses.map((r) => ({ ...r, traitee: true })) }));
+          // Les empêchements sont des alertes de la base : on les résout.
+          const e = get().enfants.find((x) => x.id === id);
+          for (const a of e?.alertesBase ?? []) if (a.type === "reply_unavailable") get().traiterAlerte(id, a.id, "resolue");
+        },
+
+        noterSpecialiste: (id, age, vuLe, note) => {
+          majEnfant(id, (e) => ({
+            ...e,
+            specialistes: { ...e.specialistes, [String(age)]: vuLe },
+            alertesBase: (e.alertesBase ?? []).filter((a) => a.type !== "referral"),
+          }));
+          ecrire(() => backend(`app/enfants/${id}/specialiste`, "POST", { age_mois: age, vu_le: vuLe, note: note || null }));
+        },
+
+        traiterAlerte: (enfantId, alerteId, action) => {
+          majEnfant(enfantId, (e) => ({
+            ...e,
+            alertesBase:
+              action === "resolue"
+                ? (e.alertesBase ?? []).filter((a) => a.id !== alerteId)
+                : (e.alertesBase ?? []).map((a) => (a.id === alerteId ? { ...a, statut: "acknowledged" as const } : a)),
+          }));
+          ecrire(() => backend(`app/alertes/${alerteId}`, "POST", { action }));
+        },
 
         pointer: (id) => {
           const auJour = auJourDe(get().decalageJours);
@@ -358,23 +396,11 @@ export const useStore = create<Etat & Actions>()(
           }
         },
 
-        envoyerAnnonce: async (messageId, cible, nbFamilles) => {
-          // Une annonce devient un message par famille ciblée : elle arrive sur le
-          // téléphone de chaque mère et se compte dans le journal de l'agent.
-          try {
-            const r = await backend<{ familles: number }>("app/annonces", "POST", {
-              modele: messageId,
-              zone: cible === "Tout le district" ? null : cible,
-            });
-            // Trace de campagne seulement une fois l'envoi accepté, avec le compte réel.
-            envoyer(messageId, null, { cible, nbFamilles: r.familles ?? nbFamilles });
-            await get().rafraichir();
-            return r.familles ?? nbFamilles;
-          } catch (e) {
-            // Rien n'est affiché comme envoyé : le bandeau du store explique l'échec.
-            set({ erreur: (e as Error).message });
-            throw e;
-          }
+        desabonner: (enfantId) => {
+          // Comme si la maman répondait « 0 » sur son téléphone : plus d'annonces de masse.
+          const tel = get().enfants.find((e) => e.id === enfantId)?.mere.telephone ?? "";
+          set({ desabonnes: [...new Set([...get().desabonnes, enfantId])] });
+          ecrire(() => backend("simulation/reponse", "POST", { telephone: tel, cle: 0 }));
         },
 
         revenirAujourdhui: () => set({ decalageJours: 0 }),

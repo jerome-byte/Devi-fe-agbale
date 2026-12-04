@@ -3,7 +3,7 @@
 import { Check, Download, Eye, Phone, ScanLine, SearchX, UserPlus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Alertes, Personne } from "@/components/enfant-ui";
+import { Alertes, PastilleRisque, Personne } from "@/components/enfant-ui";
 import { useEnfantsDuPerimetre } from "@/components/shell/compteurs";
 import { Bouton, Carte, EntetePage, LienBouton, MenuActions, Onglets, Pagination, Recherche, Selecteur, Tableau, Vide, usePagination } from "@/components/ui";
 import { ageMois, dateSansAnnee, libelleAge, relatif } from "@/lib/dates";
@@ -15,7 +15,7 @@ type Filtre = "tous" | "urgent" | "vaccin" | "croissance" | "acte" | "jour" | "p
 
 const TYPES: Partial<Record<Filtre, TypeAlerte[]>> = {
   vaccin: ["retard", "retard_grave", "empechement", "perdu"],
-  croissance: ["croissance", "pesee"],
+  croissance: ["croissance", "pesee", "specialiste"],
   acte: ["acte"],
   jour: ["aujourdhui"],
 };
@@ -37,7 +37,8 @@ export default function Enfants() {
   const params = useSearchParams();
   const educ = session.role === "educatrice";
   const base = useEnfantsDuPerimetre();
-  const liste = useMemo(() => prioriser(base, auJour), [base, auJour]);
+  // Agent : classée par score de risque d'abandon (base), puis par urgence des alertes.
+  const liste = useMemo(() => prioriser(base, auJour, educ ? "educatrice" : "agent"), [base, auJour, educ]);
 
   const initial = (params.get("filtre") as Filtre) ?? "tous";
   const [filtre, setFiltre] = useState<Filtre>(initial);
@@ -79,7 +80,7 @@ export default function Enfants() {
 
   const exporter = () => {
     const lignes = [
-      ["Code", "Prénom", "Nom", "Âge", "Quartier", "Mère", "Téléphone", "Alertes"],
+      ["Code", "Prénom", "Nom", "Âge", "Quartier", "Mère", "Téléphone", "Risque", "Alertes"],
       ...filtres.map((x) => [
         x.enfant.id,
         x.enfant.prenom,
@@ -88,6 +89,7 @@ export default function Enfants() {
         x.enfant.quartier,
         x.enfant.mere.nom,
         x.enfant.mere.telephone,
+        x.risque ?? "",
         x.alertes.map((a) => a.titre).join(" ; "),
       ]),
     ];
@@ -172,6 +174,7 @@ export default function Enfants() {
                 <th>Enfant</th>
                 <th className="hidden lg:table-cell">Quartier</th>
                 {educ ? <th>Arrivée</th> : <th className="hidden md:table-cell">Prochain vaccin</th>}
+                {!educ && <th>Risque</th>}
                 <th>Suivi</th>
                 <th className="hidden xl:table-cell">{educ ? "Parents" : "Mère"}</th>
                 <th className="w-10">
@@ -180,7 +183,7 @@ export default function Enfants() {
               </tr>
             </thead>
             <tbody>
-              {elements.map(({ enfant: e, alertes, prochain }) => {
+              {elements.map(({ enfant: e, alertes, prochain, risque }) => {
                 const visibles = educ ? alertes.filter((a) => ["pesee", "depistage", "croissance"].includes(a.type)) : alertes;
                 const present = e.presences.includes(auJour);
                 return (
@@ -210,12 +213,17 @@ export default function Enfants() {
                               {prochain.libelle}, {dateSansAnnee(prochain.date)}
                             </span>
                             <span className="block text-[0.82rem] text-muted">
-                              {prochain.joursRetard > 90 ? "Jamais fait, perdu de vue" : prochain.joursRetard ? `${prochain.joursRetard} j de retard` : relatif(prochain.date, auJour)}
+                              {prochain.joursRetard > 60 ? "Jamais fait, perdu de vue" : prochain.joursRetard ? `${prochain.joursRetard} j de retard` : relatif(prochain.date, auJour)}
                             </span>
                           </>
                         ) : (
                           <span className="text-muted">Calendrier terminé</span>
                         )}
+                      </td>
+                    )}
+                    {!educ && (
+                      <td className="whitespace-nowrap">
+                        <PastilleRisque risque={risque} />
                       </td>
                     )}
                     <td>

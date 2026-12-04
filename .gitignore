@@ -67,3 +67,6 @@ voix/audio/messages/*.wav
 
 # Travail mis de côté (voix fabriquée à la demande, 2 déc. 2026) : jamais poussé
 _archive/
+
+# Fichiers de verrouillage de Word et Excel (fichier ouvert)
+~$*

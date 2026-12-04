@@ -12,12 +12,24 @@
 
 set search_path = public, extensions;
 
+-- Sécurité (3 décembre) : ces deux fonctions ne sont appelées que par le backend, qui vérifie
+-- d'abord que l'utilisateur est l'agent du centre de l'enfant. Elles refusent tout appel venu
+-- de l'API de Supabase (navigateur), et se coupent avec la démo :
+--   update parametres set valeur = 'false' where cle = 'demo_active';
+-- appel_serveur() et demo_active() viennent de sql/04_rules.sql.
+
 create or replace function demo_envoyer(p_child_id uuid, p_event text)
 returns table(simulated_date date, rule text, n int)
-language plpgsql as $$
+language plpgsql set search_path = public, extensions as $$
 declare
   v_due date; v_as_of date;
 begin
+  if not appel_serveur() then
+    raise exception 'demo_envoyer : réservé au backend' using errcode = '42501';
+  end if;
+  if not demo_active() then
+    raise exception 'Fonctions de démonstration désactivées' using errcode = '42501';
+  end if;
   -- Même rendez-vous cible que demo_fast_forward.
   select min(due_date) into v_due from appointments
    where child_id = p_child_id and status in ('planned','missed') and due_date >= current_date - 1;
@@ -45,9 +57,32 @@ end $$;
 -- Seuls les rendez-vous « manqués » repassent à « prévu » : les vaccins déjà faits
 -- restent faits (comme demo_reset_child de Cherif).
 create or replace function demo_reset_envoi(p_child_id uuid) returns void
-language sql as $$
+language plpgsql set search_path = public, extensions as $$
+begin
+  if not appel_serveur() then
+    raise exception 'demo_reset_envoi : réservé au backend' using errcode = '42501';
+  end if;
+  if not demo_active() then
+    raise exception 'Fonctions de démonstration désactivées' using errcode = '42501';
+  end if;
   delete from messages where child_id = p_child_id;
   delete from alerts   where child_id = p_child_id;
   update appointments set status = 'planned', done_at = null
    where child_id = p_child_id and status = 'missed';
-$$;
+end $$;
+
+-- Personne d'autre que le serveur : ni visiteur, ni utilisateur connecté.
+do $$
+declare
+  f text;
+begin
+  foreach f in array array['demo_envoyer(uuid, text)', 'demo_reset_envoi(uuid)'] loop
+    execute format('revoke execute on function public.%s from public', f);
+    if exists (select 1 from pg_roles where rolname = 'anon') then
+      execute format('revoke execute on function public.%s from anon', f);
+    end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then
+      execute format('revoke execute on function public.%s from authenticated', f);
+    end if;
+  end loop;
+end $$;

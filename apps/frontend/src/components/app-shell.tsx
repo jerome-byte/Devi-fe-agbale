@@ -257,10 +257,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // l'agent de santé : la garderie ne voit ni les relances ni les réponses des familles.
   const dansPilotage = pathname === "/pilotage" || pathname.startsWith("/pilotage/");
   const journalAgent = pathname === "/messages" || pathname.startsWith("/messages/");
+  // La mère relais ne voit que ses visites (sql/24_mere_relais.sql).
   const horsPerimetre = Boolean(
     session &&
       ((session.role === "pilotage" && !dansPilotage) ||
         (session.role !== "pilotage" && dansPilotage) ||
+        (session.role === "relais" && pathname !== "/relais") ||
+        (session.role !== "relais" && pathname === "/relais") ||
         (journalAgent && session.role !== "agent")),
   );
   useEffect(() => {
@@ -323,7 +326,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {session.role !== "pilotage" && pathname !== "/scan" && (
+      {session.role !== "pilotage" && session.role !== "relais" && pathname !== "/scan" && (
         <Link
           href="/scan"
           className="fixed bottom-4 right-4 z-30 grid size-14 place-items-center rounded-full bg-primary-600 text-white shadow-lg shadow-primary-900/30 lg:hidden"

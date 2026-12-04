@@ -32,7 +32,7 @@ git pull origin master
 
 ## 3. À faire en premier (cette semaine)
 
-1. **Cherif** : corriger la faille des cinq fonctions SQL (voir sa partie). Le jury utilise les comptes de démo.
+1. **Cherif** : corriger la faille des cinq fonctions SQL (voir sa partie). Le jury utilise les comptes de démo. Fait le 3 décembre, fusionné dans master le 4 décembre.
 2. **Blaise** : vérifier comment part l'envoi WhatsApp et demander tout de suite l'approbation du modèle de message à Meta. Le délai ne dépend pas de nous.
 3. **Blaise** : brancher le vrai numéro WhatsApp de Meta.
 4. **Gerson** : validations de la garderie reçues le 4 décembre et intégrées (`docs/Validation_Gerson_garderie.docx`).
@@ -69,6 +69,7 @@ git pull origin master
 - [x] **Mise en ligne le 2 décembre** : scripts `10` à `13` exécutés sur Supabase, version déployée sur Vercel et Render.
 - [x] **Ordre corrigé le 2 décembre** : `sql/14_accord_secours.sql` exécuté, version déployée (parents d'abord, secours avec leur accord). Remplacé le 4 décembre par la règle validée par Gerson : en urgence vitale, les secours d'abord.
 - [x] **Bug corrigé le 2 décembre** : un enfant inscrit par une éducatrice n'était pas rattaché à sa garderie, et disparaissait de son écran au rechargement. `sql/10_garderie.sql` rattache aussi les enfants déjà inscrits.
+- [x] **Fusion du travail de Cherif dans master (4 décembre)** : sécurité, journal, districts, alertes, doublons, annonces, carte, spécialiste, courbes OMS, mère relais, nutrition. Mise en ligne : `cd scripts && npm run db:4dec` (ordre et contrôles dans `sql/README.md`), puis déploiement du backend (Render) et de l'application (Vercel).
 
 ## 5. Blaise : applications, WhatsApp, appels vocaux
 
@@ -87,20 +88,36 @@ git pull origin master
 
 ## 6. Cherif : base, règles, tableau de bord, sécurité
 
-- [ ] **Corriger la faille des cinq fonctions SQL** (`sql/04_rules.sql`) : `demo_reset_child`, `demo_fast_forward`, `run_rules`, `ack_alert`, `resolve_alert`. Elles contournent les règles d'accès sans vérifier le rôle : une éducatrice connectée peut effacer les messages et les alertes de n'importe quel enfant. Et réexécuter le script 04 après le 06 les rouvre aux visiteurs non connectés. Ajouter la vérification du rôle et du centre dans chaque fonction, et couper les fonctions de démonstration en production. En attendant : toujours réexécuter le 06 après le 04.
+- [x] **Corriger la faille des cinq fonctions SQL** (`sql/04_rules.sql`) : `demo_reset_child`, `demo_fast_forward`, `run_rules`, `ack_alert`, `resolve_alert`. Elles contournent les règles d'accès sans vérifier le rôle : une éducatrice connectée peut effacer les messages et les alertes de n'importe quel enfant. Et réexécuter le script 04 après le 06 les rouvre aux visiteurs non connectés. Ajouter la vérification du rôle et du centre dans chaque fonction, et couper les fonctions de démonstration en production. En attendant : toujours réexécuter le 06 après le 04.
+  - Fait le 3 décembre : chaque fonction vérifie le rôle et le centre (agent de son centre, administrateur, serveur) ; `anon` ne peut plus les exécuter, même si l'on rejoue le 04 après le 06 ; les routes de démo du backend vérifient aussi l'agent. Démo coupée en production par `update parametres set valeur = 'false' where cle = 'demo_active';`. À exécuter sur Supabase : la mise en ligne du 4 décembre (`cd scripts && npm run db:4dec`, détail dans `sql/README.md`).
 - [ ] **Audit de sécurité et test d'intrusion**, sur une copie de démonstration. Injection SQL : rien trouvé à la relecture du 2 décembre (le backend passe toujours les valeurs en paramètres) ; à confirmer avec sqlmap sur chaque route. Tester les règles d'accès avec chaque compte et avec la clé publique ; vérifier qu'aucune clé secrète n'est dans le navigateur ni dans git ; bloquer la connexion après plusieurs essais ratés ; conseiller de sécurité de Supabase, OWASP ZAP, `npm audit` et `pip-audit`. Écrire un court rapport : chaque faille et sa correction.
-- [ ] **Journal des actions** : qui a inscrit, vacciné, pesé ou consulté quel dossier, et quand.
-- [ ] **Plusieurs districts et plusieurs administrateurs.**
-- [ ] **Alertes lues depuis la table `alerts`**, filtrées par rôle et par centre, au lieu d'être recalculées dans le navigateur (`lib/regles.ts`).
-- [ ] **Liste de l'agent classée par risque** (vue `v_child_risk`).
-- [ ] **Anti-doublon entre garderie et centre de santé** : reconnaître le même enfant (prénom, date de naissance, téléphone de la mère) et compléter le dossier existant. L'agent tranche en cas de doute ; l'éducatrice ne voit jamais cet écran. Si les deux numéros diffèrent, garder les deux.
-- [ ] **Confidentialité des annonces** : ciblage calculé par le serveur, au moins une vingtaine de familles par envoi, aucune donnée d'enfant dans un message de masse, désabonnement (répondre « 0 »), une à deux annonces par semaine au plus, journal (qui a enregistré, qui a validé, quand, combien de familles).
-- [ ] **Carte dans le tableau de bord** de pilotage.
-- [ ] **Tableau de bord** : dépistages réalisés, taux d'écoute des messages, export des données (dossier).
-- [ ] **Vérifier le rendez-vous chez le spécialiste** après un dépistage « à orienter » (dossier).
-- [ ] **Courbes « taille pour l'âge » et « poids pour la taille »** (dossier). Les tables existent déjà dans la base ; Gerson valide.
-- [ ] **Rôle de mère relais**, qui reçoit l'alerte à 7 jours (dossier), avec Blaise pour l'écran.
-- [ ] **Conseil nutrition chaque semaine**, suivi de « Avez-vous pu le faire ? » (dossier) : la règle d'envoi. Textes de Gerson, voix de Jérôme.
+  - Fait le 3 décembre, sur une copie locale : rapport `docs/audit_securite_3dec.md` (10 failles corrigées, dont une traversée de chemin dans le relais `/api/backend`) ; règles d'accès testées avec chaque compte et la clé publique ; aucun secret dans git ; `npm audit` et `pip-audit` sans vulnérabilité ; connexion bloquée 15 minutes après 5 essais ratés (`sql/15_securite_connexion.sql`). Reste : sqlmap et OWASP ZAP sur une copie en ligne, conseiller de sécurité de Supabase (commandes dans le rapport).
+- [x] **Journal des actions** : qui a inscrit, vacciné, pesé ou consulté quel dossier, et quand.
+  - Fait le 3 décembre : table `journal_actions` (`sql/16_journal_actions.sql`), écrite par le backend à chaque action et à chaque ouverture d'un dossier ; ni modifiable ni effaçable ; onglet « Historique » du dossier pour l'agent ; les signalements d'enfant en danger restent visibles du seul administrateur.
+- [x] **Plusieurs districts et plusieurs administrateurs.**
+  - Fait le 3 décembre : `sql/20_districts.sql` (puis rejouer `02_views.sql`) ; le pilotage ne voit et ne gère que son district (chiffres, structures, comptes, annonces, alertes graves) ; l'administrateur national crée les districts et les comptes de pilotage et d'administration. Les cas graves d'un district vont au pilotage de ce district et aux administrateurs.
+- [x] **Alertes lues depuis la table `alerts`**, filtrées par rôle et par centre, au lieu d'être recalculées dans le navigateur (`lib/regles.ts`).
+  - Fait le 3 décembre : `sql/17_alertes_risque.sql` ; l'application lit la table `alerts` (règle de lecture par rôle et par centre) ; les alertes se ferment seules quand leur cause disparaît ; l'agent les prend en charge ou les résout depuis le dossier ; `lib/regles.ts` ne garde que les rappels d'agenda.
+- [x] **Liste de l'agent classée par risque** (vue `v_child_risk`).
+  - Fait le 3 décembre : vue `v_risque_enfants` (centre de l'agent) ; listes « À appeler en priorité » et « Enfants » classées par score, colonne « Risque ».
+- [x] **Anti-doublon entre garderie et centre de santé** : reconnaître le même enfant (prénom, date de naissance, téléphone de la mère) et compléter le dossier existant. L'agent tranche en cas de doute ; l'éducatrice ne voit jamais cet écran. Si les deux numéros diffèrent, garder les deux.
+  - Fait le 3 décembre : `sql/18_doublons.sql`, `apps/backend/app/doublons.py` ; les trois critères concordent : dossier existant complété ; doute : fenêtre « Cet enfant est peut-être déjà inscrit » à l'inscription par l'agent, et carte « Doublons à vérifier » sur son accueil (inscriptions faites par l'éducatrice) ; dossiers réunis dans le plus ancien, deux numéros gardés, ancienne carte QR valable.
+- [x] **Confidentialité des annonces** : ciblage calculé par le serveur, au moins une vingtaine de familles par envoi, aucune donnée d'enfant dans un message de masse, désabonnement (répondre « 0 »), une à deux annonces par semaine au plus, journal (qui a enregistré, qui a validé, quand, combien de familles).
+  - Fait le 3 décembre : `sql/19_annonces.sql`, `apps/backend/app/annonces.py`, page Annonces vocales (brouillon, validation par une autre personne, journal, écoutes) ; réponse « 0 » dans le webhook et dans le téléphone simulé. Pour la démo avec un seul compte de pilotage, voir `sql/README.md`.
+- [x] **Carte dans le tableau de bord** de pilotage.
+  - Fait le 3 décembre : onglet « Carte » du tableau de bord (`components/carte-zones.tsx`, `sql/22_tableau_de_bord.sql`) : un cercle par zone, taille selon les enfants suivis, couleur selon l'indicateur choisi (Penta 3, abandon, sans acte, risque). Positions des quartiers approximatives, à vérifier.
+- [x] **Tableau de bord** : dépistages réalisés, taux d'écoute des messages, export des données (dossier).
+  - Fait le 3 décembre : cartes « Dépistages aux âges clés » et « Écoute des messages » (par type), bouton « Exporter » (CSV des chiffres agrégés, sans nom).
+- [x] **Vérifier le rendez-vous chez le spécialiste** après un dépistage « à orienter » (dossier).
+  - Fait le 3 décembre : `sql/21_specialiste.sql` et règle R12 de `run_rules` (alerte à l'agent 30 jours après, si le passage n'est pas noté) ; l'agent note le passage dans l'onglet Développement, l'alerte se ferme.
+- [x] **Courbes « taille pour l'âge » et « poids pour la taille »** (dossier). Les tables existent déjà dans la base ; Gerson valide.
+  - Fait les 3 et 4 décembre, refait d'après les fiches PCIME fournies par Gerson : quatre courbes OMS dans l'onglet Croissance (poids pour l'âge, taille pour l'âge, poids pour taille couchée/debout, IMC pour l'âge), de la naissance à 5 ans en valeurs du z, sept lignes colorées, cassures à 2 ans et à 87 cm, points reliés, lecture de l'OMS (position, interprétation, allure de la courbe). Tables OMS du poids pour la taille téléchargées sur who.int (`donnees_sante/README.md`). Reste à Gerson : relire les libellés de lecture et valider les seuils d'action du poids pour la taille.
+- [x] **Rôle de mère relais**, qui reçoit l'alerte à 7 jours (dossier), avec Blaise pour l'écran.
+  - Fait le 3 décembre : `sql/24_mere_relais.sql` et règle R4b de `run_rules` ; page « Mes visites » (appeler, visite faite, famille pas trouvée, note pour le centre), sans accès au dossier ; comptes créés par le pilotage (rattachés à un quartier). Écran simple : à affiner avec Blaise. Compte de démo `relais@example.com` à créer dans Supabase Auth.
+- [x] **Conseil nutrition chaque semaine**, suivi de « Avez-vous pu le faire ? » (dossier) : la règle d'envoi. Textes de Gerson, voix de Jérôme.
+  - Fait le 3 décembre : règles R13 (conseil par tranche d'âge, tous les 7 jours) et R14 (« Avez-vous pu le faire ? » 3 jours après, réponse 1 ou 2 notée).
+  - 4 décembre : les 5 vocaux de nutrition existent ; R13 couvre les 5 tranches, coupée par défaut (`parametres.conseil_nutrition_actif`). R14 a son propre interrupteur (`parametres.suivi_nutrition_actif`), coupé tant que le vocal `nutrition_suivi` manque (Jérôme). Commandes pour activer : `sql/README.md`.
+- [x] **Activité d'éveil chaque semaine : supprimée** (décision du 2 décembre). La règle R15, ses ids du catalogue et l'envoi de vidéos ont été retirés le 4 décembre, lors de la fusion dans master.
 
 ## 7. Gerson : contenus santé et terrain
 

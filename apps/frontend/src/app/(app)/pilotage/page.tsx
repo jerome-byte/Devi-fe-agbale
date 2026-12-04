@@ -1,15 +1,16 @@
 "use client";
 
-import { AlertTriangle, BarChart3, Baby, ChevronRight, FileX2, Headphones, Info, LineChart as IconeCourbe, MapPin, Megaphone, RefreshCw, Ruler, ShieldAlert, Syringe, TableProperties } from "lucide-react";
+import { AlertTriangle, BarChart3, Baby, ChevronRight, Download, FileX2, Headphones, Info, LineChart as IconeCourbe, Map as IconeCarte, MapPin, Megaphone, RefreshCw, Ruler, ShieldAlert, Sparkles, Syringe, TableProperties } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AlertesGraves } from "@/components/alertes-graves";
-import { Aide, Carte, CarteEntete, EntetePage, Indicateur, Onglets, Pastille, Selecteur, Tableau } from "@/components/ui";
+import { CarteZones } from "@/components/carte-zones";
+import { Aide, Barre, Bouton, Carte, CarteEntete, EntetePage, Indicateur, Onglets, Pastille, Selecteur, Tableau } from "@/components/ui";
 import { dateLongue } from "@/lib/dates";
 import { chargerVuesPilotage, pilotageBase, zonesBase, type DonneesPilotage, type VuesPilotage } from "@/lib/pilotage";
 import { couleursGraphe, useSombre } from "@/lib/prefs";
-import { useAuJour } from "@/lib/store";
+import { useAuJour, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const CIBLE = 90;
@@ -25,6 +26,57 @@ const AIDE_RISQUE = (
   </>
 );
 const RAFRAICHIR_MS = 30_000;
+
+/** Types de messages lisibles (codes de la base et du catalogue). */
+const TYPES_MESSAGE: Record<string, string> = {
+  WELCOME: "Bienvenue",
+  "J-2": "Rappel J-2",
+  "J-1": "Rappel de la veille",
+  J0: "Rappel du jour J",
+  MISSED_3: "Relance vaccin manqué",
+  BIRTH_CERT: "Acte de naissance",
+  PESEE: "Pesée due",
+  CROISSANCE: "Croissance",
+  VITAMINE_A: "Vitamine A",
+  DEPARASITAGE: "Déparasitage",
+  orientation: "Orientation (dépistage)",
+  reponse_vient: "Réponse : viendra",
+  reponse_empechement: "Réponse : empêchement",
+  annonce_vaccination: "Annonce : vaccination",
+  annonce_vitamine_a: "Annonce : vitamine A",
+  annonce_journee_sante: "Annonce : journée de santé",
+};
+const typeMessage = (code: string) => TYPES_MESSAGE[code] ?? code;
+
+/** Export des chiffres affichés (agrégés, sans aucun nom) au format CSV, lisible dans Excel. */
+function exporterCsv(d: DonneesPilotage, zone: string, auJour: string, district: string) {
+  const l: (string | number)[][] = [
+    ["Tableau de bord", district, zone, auJour],
+    [],
+    ["Indicateur", "Valeur", "Détail"],
+    ["Enfants suivis", d.total, ""],
+    ["Penta 3 à jour (%)", Math.round(d.penta3.taux), `${d.penta3.faits} sur ${d.penta3.eligibles}`],
+    ["Abandon Penta 1 à 3 (%)", Math.round(d.abandon.taux), `${d.abandon.perdus} enfants`],
+    ["Sans acte de naissance (%)", Math.round(d.sansActe.taux), `${d.sansActe.n} enfants`],
+    ["Enfants à risque élevé", d.risque.n, `${Math.round(d.risque.taux)} %`],
+    ["Vocaux écoutés (%)", Math.round(d.ecoute.taux), d.ecoute.detail],
+    ["Dépistages : enfants dépistés", d.depistages.depistes, `sur ${d.depistages.eligibles} en âge`],
+    ["Dépistages : à orienter", d.depistages.aOrienter, `${d.depistages.specialisteVu} vus par le spécialiste`],
+    ["Alertes ouvertes", d.alertes, ""],
+    [],
+    ["Zone", "Enfants", "Penta 3 (%)", "Abandon (%)", "Sans acte (%)", "Risque élevé", "Rendez-vous manqués"],
+    ...d.zones.map((z) => [z.q, z.n, z.penta3, z.abandon, z.sansActe, z.risque, z.retards]),
+    [],
+    ["Type de message", "Envoyés", "Écoutés", "Taux d'écoute (%)"],
+    ...d.ecouteParType.map((e) => [typeMessage(e.code), e.envoyes, e.ecoutes, Math.round(e.taux)]),
+  ];
+  const csv = "\uFEFF" + l.map((r) => r.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(";")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `tableau_de_bord_${auJour}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
 
 /** Les vues agrégées de Cherif, relues toutes les 30 secondes. */
 function useDonneesPilotage(zone: string) {
@@ -79,8 +131,9 @@ function Infobulle({ titre, valeur, detail }: { titre: string; valeur: string; d
 export default function Pilotage() {
   const c = couleursGraphe(useSombre());
   const [zone, setZone] = useState<string>("0");
-  const [vue, setVue] = useState<"graphe" | "tableau">("graphe");
+  const [vue, setVue] = useState<"graphe" | "tableau" | "carte">("graphe");
   const { donnees: d, options, erreur, chargement, recharger, auJour } = useDonneesPilotage(zone);
+  const lieu = useStore((s) => s.session?.lieu ?? "");
 
   const axe = { tick: { fontSize: 12, fill: c.axe }, axisLine: false, tickLine: false } as const;
   const niveau = (v: number) => (v >= CIBLE ? { l: "Bon", t: "ok" as const } : v >= 75 ? { l: "Moyen", t: "warn" as const } : { l: "En difficulté", t: "danger" as const });
@@ -91,18 +144,28 @@ export default function Pilotage() {
         titre="Tableau de bord"
         description={
           <span className="first-letter:uppercase">
-            {dateLongue(auJour)} · données anonymes, agrégées par zone
+            {dateLongue(auJour)} · {lieu ? `${lieu} · ` : ""}données anonymes, agrégées par zone
           </span>
         }
         ariane={[{ libelle: "Pilotage" }, { libelle: "Tableau de bord" }]}
         actions={
-          <Selecteur value={zone} onChange={(e) => setZone(e.target.value)} className="w-60" aria-label="Zone">
-            {options.map((o) => (
-              <option key={o.valeur} value={o.valeur}>
-                {o.libelle}
-              </option>
-            ))}
-          </Selecteur>
+          <>
+            <Selecteur value={zone} onChange={(e) => setZone(e.target.value)} className="w-60" aria-label="Zone">
+              {options.map((o) => (
+                <option key={o.valeur} value={o.valeur}>
+                  {o.libelle}
+                </option>
+              ))}
+            </Selecteur>
+            <Bouton
+              variante="secondaire"
+              icone={Download}
+              disabled={!d}
+              onClick={() => d && exporterCsv(d, options.find((o) => o.valeur === zone)?.libelle ?? "", auJour, lieu)}
+            >
+              Exporter
+            </Bouton>
+          </>
         }
       />
 
@@ -158,11 +221,14 @@ export default function Pilotage() {
                 onChange={setVue}
                 onglets={[
                   { valeur: "graphe", libelle: "Graphique", icone: BarChart3 },
+                  { valeur: "carte", libelle: "Carte", icone: IconeCarte },
                   { valeur: "tableau", libelle: "Tableau", icone: TableProperties },
                 ]}
               />
             </div>
-            {vue === "graphe" ? (
+            {vue === "carte" ? (
+              <CarteZones zones={d.zones} onChoisir={(id) => setZone(zone === String(id) ? "0" : String(id))} />
+            ) : vue === "graphe" ? (
               <div className="px-2 py-3" style={{ height: Math.max(240, d.zones.length * 30 + 40) }}>
                 <ResponsiveContainer>
                   <BarChart data={d.zones} layout="vertical" margin={{ left: 4, right: 40, top: 14, bottom: 0 }} barCategoryGap={5}>
@@ -282,6 +348,66 @@ export default function Pilotage() {
                 </li>
               ))}
             </ul>
+          </Carte>
+
+          <Carte>
+            <CarteEntete
+              titre="Dépistages aux âges clés"
+              description="9, 18, 24, 36 et 48 mois : enfants dépistés parmi ceux en âge de l'être"
+              icone={Sparkles}
+            />
+            <div className="space-y-3 px-4 py-3">
+              <div className="flex items-baseline gap-2">
+                <span className="tnum text-[1.65rem] font-semibold leading-none">{Math.round(d.depistages.taux)} %</span>
+                <span className="text-[0.85rem] text-muted">
+                  {d.depistages.depistes} enfants dépistés sur {d.depistages.eligibles}
+                </span>
+              </div>
+              <Barre valeur={d.depistages.taux} ton={d.depistages.taux >= 70 ? "ok" : d.depistages.taux >= 40 ? "warn" : "danger"} />
+              <ul className="space-y-1 text-[0.88rem] text-fg-soft">
+                <li className="flex justify-between">
+                  <span>Rien à signaler</span>
+                  <span className="tnum font-medium text-fg">{d.depistages.ok}</span>
+                </li>
+                <li className="flex justify-between">
+                  <span>À surveiller</span>
+                  <span className="tnum font-medium text-fg">{d.depistages.aSurveiller}</span>
+                </li>
+                <li className="flex justify-between">
+                  <span>À orienter</span>
+                  <span className="tnum font-medium text-fg">{d.depistages.aOrienter}</span>
+                </li>
+                <li className="flex justify-between">
+                  <span>dont vus par le spécialiste</span>
+                  <span className="tnum font-medium text-fg">{d.depistages.specialisteVu}</span>
+                </li>
+                <li className="flex justify-between text-muted">
+                  <span>Dépistages des 30 derniers jours</span>
+                  <span className="tnum">{d.depistages.derniers30j}</span>
+                </li>
+              </ul>
+            </div>
+          </Carte>
+
+          <Carte>
+            <CarteEntete titre="Écoute des messages" description="Vocaux écoutés par la famille, par type de message" icone={Headphones} />
+            {d.ecouteParType.length ? (
+              <ul className="space-y-2.5 px-4 py-3">
+                {d.ecouteParType.slice(0, 10).map((e) => (
+                  <li key={e.code}>
+                    <div className="mb-1 flex justify-between gap-2 text-[0.85rem]">
+                      <span className="truncate">{typeMessage(e.code)}</span>
+                      <span className="tnum shrink-0 text-muted">
+                        {Math.round(e.taux)} % · {e.ecoutes}/{e.envoyes}
+                      </span>
+                    </div>
+                    <Barre valeur={e.taux} ton={e.taux >= 70 ? "ok" : e.taux >= 50 ? "warn" : "danger"} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-4 py-6 text-center text-[0.88rem] text-muted">Aucun message envoyé.</p>
+            )}
           </Carte>
 
           <Link href="/pilotage/annonces" className="card group flex items-center gap-3 px-4 py-3 transition-colors hover:border-primary-400">

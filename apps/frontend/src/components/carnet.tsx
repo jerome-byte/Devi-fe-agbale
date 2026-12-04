@@ -3,6 +3,7 @@
 import {
   Activity,
   Baby,
+  BellRing,
   CalendarClock,
   Check,
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
   FastForward,
   FileCheck2,
   FileX2,
+  History,
   Info,
   LayoutGrid,
   Lock,
@@ -26,14 +28,16 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ageMois, dateCourte, dateSansAnnee, ecartJours, heure, libelleAge, relatif } from "@/lib/dates";
-import { etatCroissance, LIBELLE_NIVEAU, type NiveauCroissance } from "@/lib/oms";
+import { INDICATEURS_OMS } from "@/lib/lecture-oms";
+import { etatCroissance, LIBELLE_NIVEAU, zOMS, type IndicateurOMS, type NiveauCroissance } from "@/lib/oms";
 import { calendrierEnfant, COULEUR_VACCIN, couvertureEnfant, type RendezVous } from "@/lib/pev";
-import { AGES_DEPISTAGE, alertesEnfant } from "@/lib/regles";
+import { AGES_DEPISTAGE, alertesATraiter, alertesEnfant } from "@/lib/regles";
 import { useAuJour, useEnfant, useStore, type EtapeSimulation } from "@/lib/store";
 import type { Enfant } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { audioPour, messageCatalogue, nomCentreEnfant, texteMessage } from "@/lib/voix";
-import { CourbeCroissance, LegendeCroissance } from "./courbe-croissance";
+import { AideLectureOMS, CourbeOMS, LectureCourbe } from "./courbe-oms";
+import { HistoriqueDossier, useNoterConsultation } from "./historique-dossier";
 import { PastilleAlerte } from "./enfant-ui";
 import { LecteurAudio } from "./lecteur-audio";
 import { TelephoneWhatsApp } from "./telephone-whatsapp";
@@ -56,7 +60,7 @@ import {
   type Ton,
 } from "./ui";
 
-type Onglet = "apercu" | "vaccins" | "croissance" | "messages" | "developpement" | "telephone";
+type Onglet = "apercu" | "vaccins" | "croissance" | "messages" | "developpement" | "telephone" | "historique";
 
 const LANGUE: Record<string, string> = { ewe: "Éwé", mina: "Mina", kabiye: "Kabiyè", francais: "Français" };
 const TON_NIVEAU: Record<NiveauCroissance, Ton> = { normal: "ok", a_surveiller: "warn", a_orienter: "danger", inconnu: "neutre" };
@@ -70,6 +74,8 @@ export function Carnet({ id }: { id: string }) {
   const educ = session.role === "educatrice";
   const [onglet, setOnglet] = useState<Onglet>((params.get("onglet") as Onglet) ?? "apercu");
   const nbMessages = useStore((s) => s.messages.filter((m) => m.enfantId === id).length);
+  // Journal des actions : chaque ouverture du dossier est notée (qui a consulté, et quand).
+  useNoterConsultation(id, !!enfant && session.role !== "pilotage");
 
   if (!enfant) {
     return (
@@ -87,7 +93,8 @@ export function Carnet({ id }: { id: string }) {
   }
 
   // L'acte de naissance reste du ressort de l'agent de santé : jamais affiché côté garderie.
-  const alertes = alertesEnfant(enfant, auJour).filter((a) => !educ || ["pesee", "depistage", "croissance"].includes(a.type));
+  // Alertes de la base (filtrées par rôle et par centre) et rappels d'agenda.
+  const alertes = alertesEnfant(enfant, auJour, educ ? "educatrice" : "agent");
 
   const onglets: { valeur: Onglet; libelle: string; icone: typeof LayoutGrid; compte?: number }[] = educ
     ? [
@@ -102,6 +109,7 @@ export function Carnet({ id }: { id: string }) {
         { valeur: "messages", libelle: "Messages", icone: MessageCircle, compte: nbMessages },
         { valeur: "developpement", libelle: "Développement", icone: Sparkles },
         { valeur: "telephone", libelle: "Téléphone de la mère", icone: Smartphone },
+        { valeur: "historique", libelle: "Historique", icone: History },
       ];
 
   return (
@@ -151,7 +159,8 @@ export function Carnet({ id }: { id: string }) {
       {onglet === "vaccins" && <Vaccins enfant={enfant} auJour={auJour} />}
       {onglet === "croissance" && <Croissance enfant={enfant} auJour={auJour} educ={educ} />}
       {onglet === "messages" && <Journal enfant={enfant} />}
-      {onglet === "developpement" && <Developpement enfant={enfant} auJour={auJour} />}
+      {onglet === "developpement" && <Developpement enfant={enfant} auJour={auJour} educ={educ} />}
+      {onglet === "historique" && !educ && <HistoriqueDossier enfantId={enfant.id} anciensIds={enfant.anciensIds} />}
       {onglet === "telephone" && (
         <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
           <AvanceRapide enfant={enfant} auJour={auJour} />
@@ -159,6 +168,45 @@ export function Carnet({ id }: { id: string }) {
         </div>
       )}
     </>
+  );
+}
+
+/* --------------------------------------------------- alertes de la base */
+
+/** Alertes ouvertes de la table alerts pour cet enfant : l'agent les prend en charge ou les résout. */
+function AlertesDossier({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
+  const traiter = useStore((s) => s.traiterAlerte);
+  const alertes = alertesATraiter(enfant, auJour);
+  if (!alertes.length) return null;
+  return (
+    <Carte>
+      <CarteEntete titre="Alertes" description="Créées par le moteur de règles, fermées seules quand la cause disparaît" icone={BellRing} />
+      <ul className="divide-y divide-line">
+        {alertes.map((a) => (
+          <li key={a.base!.id} className="px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <PastilleAlerte a={a} />
+              {a.base!.statut === "acknowledged" && (
+                <Pastille ton="info" taille="sm">
+                  Prise en charge
+                </Pastille>
+              )}
+            </div>
+            <p className="mt-1 text-[0.85rem] text-muted">{a.detail}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {a.base!.statut === "open" && (
+                <Bouton taille="sm" variante="secondaire" onClick={() => traiter(enfant.id, a.base!.id, "prise_en_charge")}>
+                  Je m&apos;en occupe
+                </Bouton>
+              )}
+              <Bouton taille="sm" variante="secondaire" icone={Check} onClick={() => traiter(enfant.id, a.base!.id, "resolue")}>
+                Résolue
+              </Bouton>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Carte>
   );
 }
 
@@ -235,6 +283,7 @@ function Apercu({ enfant, auJour, educ, scanne, versOnglet }: { enfant: Enfant; 
       </div>
 
       <div className="space-y-4">
+        {!educ && <AlertesDossier enfant={enfant} auJour={auJour} />}
         <Carte>
           <CarteEntete titre="Informations" icone={Info} />
           <dl className="divide-y divide-line px-4 py-1">
@@ -452,37 +501,36 @@ function Vaccins({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
 
 /* --------------------------------------------------------------- croissance */
 
+const COURBES: IndicateurOMS[] = ["poids_age", "taille_age", "poids_taille", "imc_age"];
+
+/**
+ * Onglet Croissance : les quatre courbes de l'OMS (fiches PCIME du Togo, de la naissance à 5 ans,
+ * valeurs du z), la lecture de la dernière mesure, puis les mesures. L'interprétation de l'OMS
+ * (insuffisance pondérale, retard de croissance, émaciation...) est réservée à l'agent de santé ;
+ * l'éducatrice voit la position du point et la conduite.
+ */
 function Croissance({ enfant, auJour, educ }: { enfant: Enfant; auJour: string; educ: boolean }) {
-  const etat = etatCroissance(enfant);
+  const [courbe, setCourbe] = useState<IndicateurOMS>("poids_age");
   const mesures = [...enfant.pesees].sort((a, b) => b.date.localeCompare(a.date));
   return (
-    <div className="grid gap-4 xl:grid-cols-3">
-      <Carte className="xl:col-span-2">
-        <CarteEntete
-          titre="Poids pour l'âge"
-          description={`Normes OMS 2006, ${enfant.sexe === "F" ? "filles" : "garçons"}`}
-          icone={Activity}
-          action={
-            <Pastille ton={TON_NIVEAU[etat.niveau]} point>
-              {LIBELLE_NIVEAU[etat.niveau]}
-            </Pastille>
-          }
-        />
-        <CarteCorps>
-          <CourbeCroissance enfant={enfant} auJour={auJour} />
-          <LegendeCroissance />
-          {etat.niveau !== "inconnu" && (
-            <p className="mt-3 text-[0.88rem] text-muted">
-              {etat.stagnation ? "Stagnation : " : ""}
-              {etat.detail}. Seuils : à surveiller sous -2, à orienter sous -3.
-            </p>
-          )}
+    <div className="space-y-4">
+      <Carte>
+        <CarteEntete titre="Courbes de croissance" description="Normes OMS de croissance de l'enfant, de la naissance à 5 ans (valeurs du z)" icone={Activity} />
+        <div className="px-3">
+          <Onglets valeur={courbe} onChange={setCourbe} onglets={COURBES.map((c) => ({ valeur: c, libelle: INDICATEURS_OMS[c].onglet }))} />
+        </div>
+        <CarteCorps className="space-y-3">
+          <CourbeOMS enfant={enfant} auJour={auJour} indicateur={courbe} />
+          <div className="grid gap-3 lg:grid-cols-2">
+            <LectureCourbe enfant={enfant} indicateur={courbe} interpretation={!educ} />
+            <AideLectureOMS />
+          </div>
         </CarteCorps>
       </Carte>
-      <div className="space-y-4">
+      <div className="grid gap-4 xl:grid-cols-2">
         <ActeDuJour enfant={enfant} auJour={auJour} educ={educ} scanne={false} />
         <Carte>
-          <CarteEntete titre="Historique des mesures" icone={Ruler} />
+          <CarteEntete titre="Historique des mesures" description={`z-score : ${INDICATEURS_OMS[courbe].onglet.toLowerCase()}`} icone={Ruler} />
           {mesures.length ? (
             <Tableau>
               <thead>
@@ -490,6 +538,7 @@ function Croissance({ enfant, auJour, educ }: { enfant: Enfant; auJour: string; 
                   <th>Date</th>
                   <th>Poids</th>
                   <th>Taille</th>
+                  <th className="text-right">z</th>
                   <th>Lieu</th>
                 </tr>
               </thead>
@@ -497,6 +546,7 @@ function Croissance({ enfant, auJour, educ }: { enfant: Enfant; auJour: string; 
                 {mesures.slice(0, 10).map((p, i) => {
                   const prec = mesures[i + 1];
                   const diff = prec ? Math.round((p.poidsKg - prec.poidsKg) * 10) / 10 : null;
+                  const z = zOMS(courbe, enfant.sexe, enfant.naissance, p);
                   return (
                     <tr key={p.date}>
                       <td className="tnum whitespace-nowrap">
@@ -508,6 +558,9 @@ function Croissance({ enfant, auJour, educ }: { enfant: Enfant; auJour: string; 
                         {diff !== null && <span className={cn("block text-[0.78rem]", diff > 0 ? "text-ok" : "text-danger")}>{diff > 0 ? "+" : ""}{diff.toLocaleString("fr-FR")}</span>}
                       </td>
                       <td className="tnum whitespace-nowrap text-fg-soft">{p.tailleCm ? `${p.tailleCm.toLocaleString("fr-FR")} cm` : ""}</td>
+                      <td className={cn("tnum whitespace-nowrap text-right", z !== null && z < -3 ? "font-semibold text-danger" : z !== null && z < -2 ? "font-semibold text-warn" : "text-fg-soft")}>
+                        {z === null ? "" : (Math.round(z * 10) / 10).toLocaleString("fr-FR")}
+                      </td>
                       <td className="text-fg-soft">{p.lieu === "garderie" ? "Garderie" : "Centre"}</td>
                     </tr>
                   );
@@ -581,7 +634,44 @@ function Journal({ enfant }: { enfant: Enfant }) {
 
 /* ------------------------------------------------------------- développement */
 
-function Developpement({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
+/** Après un dépistage « à orienter » : le passage chez le spécialiste, noté par l'agent. */
+function SuiviSpecialiste({ enfant, age, auJour, educ }: { enfant: Enfant; age: number; auJour: string; educ: boolean }) {
+  const noter = useStore((s) => s.noterSpecialiste);
+  const vuLe = enfant.specialistes?.[String(age)] ?? null;
+  const [ouvert, setOuvert] = useState(false);
+  const [date, setDate] = useState(auJour);
+  const [note, setNote] = useState("");
+  if (vuLe) return <p className="mt-1 text-[0.82rem] text-ok">Vu par le spécialiste le {dateCourte(vuLe)}</p>;
+  return (
+    <div className="mt-1">
+      <p className="text-[0.82rem] text-warn">Rendez-vous chez le spécialiste à vérifier</p>
+      {!educ &&
+        (ouvert ? (
+          <div className="mt-1.5 flex flex-wrap items-end gap-2">
+            <input type="date" className="input h-8 w-36" value={date} max={auJour} onChange={(e) => setDate(e.target.value)} aria-label="Date du passage" />
+            <input className="input h-8 min-w-40 flex-1" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ce qu'a dit le spécialiste (facultatif)" maxLength={500} />
+            <Bouton
+              taille="sm"
+              icone={Check}
+              disabled={!date}
+              onClick={() => {
+                noter(enfant.id, age, date, note.trim());
+                setOuvert(false);
+              }}
+            >
+              Enregistrer
+            </Bouton>
+          </div>
+        ) : (
+          <button onClick={() => setOuvert(true)} className="mt-0.5 text-[0.82rem] font-medium text-brand-fg hover:underline">
+            Le spécialiste a vu l&apos;enfant
+          </button>
+        ))}
+    </div>
+  );
+}
+
+function Developpement({ enfant, auJour, educ }: { enfant: Enfant; auJour: string; educ: boolean }) {
   const m = ageMois(enfant.naissance, auJour);
   const [age, setAge] = useState<number | null>(null);
   return (
@@ -606,7 +696,10 @@ function Developpement({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
                 <td className="font-medium">{a} mois</td>
                 <td>
                   {r ? (
-                    <PastilleDepistage r={r} />
+                    <>
+                      <PastilleDepistage r={r} />
+                      {r === "a_orienter" && <SuiviSpecialiste enfant={enfant} age={a} auJour={auJour} educ={educ} />}
+                    </>
                   ) : du ? (
                     <Pastille ton="info" point>À faire maintenant</Pastille>
                   ) : (

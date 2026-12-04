@@ -240,7 +240,8 @@ alter table weigh_ins add column if not exists status_indicator text;
 alter table alerts drop constraint if exists alerts_type_check;
 alter table alerts add constraint alerts_type_check check (type in
   ('missed_7d','growth_stagnation','growth_surveiller','growth_orient',
-   'birth_cert_missing','screening_due','referral','reply_unavailable'));
+   'birth_cert_missing','screening_due','referral','reply_unavailable',
+   'relais_visite'));   -- mère relais : sql/24_mere_relais.sql
 
 -- Codes alignés sur le calendrier PEV validé par Gerson (donnees_sante/calendrier_pev.csv).
 update vaccine_schedule s set vaccine_code = 'PNEUMO'
@@ -265,7 +266,7 @@ create table if not exists vitamin_a_schedule (
 -- Z-score OMS (méthode LMS), utilisé par le déclencheur des pesées.
 create or replace function lms_z(measure numeric, l numeric, m numeric, s numeric)
 returns numeric
-language sql immutable as $$
+language sql immutable set search_path = public, extensions as $$
   select case
     when measure is null or m is null or m = 0 or s is null then null
     when l = 0 then ln(measure / m) / s

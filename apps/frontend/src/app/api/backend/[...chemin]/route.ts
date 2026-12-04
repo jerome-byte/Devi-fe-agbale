@@ -7,18 +7,23 @@
 // Zones, structures et comptes : pilotage seulement.
 import { NextResponse, type NextRequest } from "next/server";
 
-type Role = "agent" | "educatrice" | "pilotage" | "admin";
+type Role = "agent" | "educatrice" | "pilotage" | "admin" | "relais";
 
 // Routes du backend accessibles depuis l'application, et rôles autorisés.
 const AUTORISEES: { motif: RegExp; roles: Role[] }[] = [
-  // Les annonces vocales partent du pilotage ; elles créent un message par famille.
-  { motif: /^app\/annonces$/, roles: ["pilotage", "admin"] },
+  // Les annonces vocales partent du pilotage (brouillon, validation par une autre personne, journal) ;
+  // elles créent un message par famille, calculé par le serveur.
+  { motif: /^app\/annonces(\/|$)/, roles: ["pilotage", "admin"] },
   // Urgences vitales signalées par les garderies : l'UNICEF les prend en charge.
   { motif: /^app\/signalements\/[^/]+\/vu$/, roles: ["pilotage", "admin"] },
+  // Mère relais : ses visites seulement (quartier vérifié par le backend).
+  { motif: /^app\/relais\/[^/]+$/, roles: ["relais", "admin"] },
   { motif: /^app\//, roles: ["agent", "educatrice", "admin"] },
-  { motif: /^admin\/demo\//, roles: ["agent", "educatrice", "pilotage", "admin"] },
-  { motif: /^simulation\/reponse$/, roles: ["agent", "educatrice", "pilotage", "admin"] },
-  { motif: /^admin\/(structures|comptes|zones)(\/|$)/, roles: ["pilotage", "admin"] },
+  // Démo (avance rapide, remise à zéro, réponse simulée de la mère) : l'agent, sur les enfants
+  // de son centre seulement (vérifié par le backend et par la base).
+  { motif: /^admin\/demo\//, roles: ["agent", "admin"] },
+  { motif: /^simulation\/reponse$/, roles: ["agent", "admin"] },
+  { motif: /^admin\/(structures|comptes|zones|districts)(\/|$)/, roles: ["pilotage", "admin"] },
 ];
 
 /** Vérifie le jeton de session auprès de Supabase et lit le rôle de l'utilisateur (compte actif seulement). */
@@ -50,7 +55,13 @@ async function relayer(req: NextRequest, { params }: { params: Promise<{ chemin:
   if (!url || !jeton) {
     return NextResponse.json({ detail: "BACKEND_URL ou BACKEND_TOKEN non configuré" }, { status: 503 });
   }
-  const chemin = (await params).chemin.map(encodeURIComponent).join("/");
+  const morceaux = (await params).chemin;
+  // Pas de « . » ni de « .. » : `app/../admin/messages` passait le filtre des rôles (motif `app/`),
+  // puis fetch le normalisait en `/admin/messages` (audit du 3 décembre).
+  if (morceaux.some((m) => m === "" || m === "." || m === ".." || /[\\/]/.test(m))) {
+    return NextResponse.json({ detail: "route non autorisée" }, { status: 404 });
+  }
+  const chemin = morceaux.map(encodeURIComponent).join("/");
   const regle = AUTORISEES.find((r) => r.motif.test(chemin));
   if (!regle) {
     return NextResponse.json({ detail: "route non autorisée" }, { status: 404 });

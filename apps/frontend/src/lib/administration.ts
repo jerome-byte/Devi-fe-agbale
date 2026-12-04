@@ -2,14 +2,18 @@
 //
 // Tout passe par le backend (/api/backend/admin/...), qui seul détient la clé
 // d'administration de Supabase. Le relais n'ouvre ces routes qu'au rôle pilotage.
+// Plusieurs districts (sql/20_districts.sql) : le pilotage ne gère que son district ;
+// l'administrateur national crée les districts et les comptes de pilotage et d'administration.
 
 import { useCallback, useEffect, useState } from "react";
 import { backend } from "./base";
 
 export type TypeStructure = "hopital" | "centre" | "garderie";
-export type RoleGere = "agent" | "educatrice";
+export type RoleGere = "agent" | "educatrice" | "relais" | "pilotage" | "admin";
 
-export type Zone = { id: number; nom: string };
+export type Zone = { id: number; nom: string; district_id?: number | null; district?: string | null };
+
+export type District = { id: number; nom: string; region: string | null; zones: number; comptes_pilotage: number };
 
 export type Structure = {
   type: TypeStructure;
@@ -45,21 +49,28 @@ export const LIBELLE_TYPE: Record<TypeStructure, string> = {
 export const LIBELLE_ROLE_GERE: Record<RoleGere, string> = {
   agent: "Agent de santé",
   educatrice: "Éducatrice",
+  relais: "Mère relais",
+  pilotage: "Pilotage du district",
+  admin: "Administrateur national",
 };
 
-/** Un agent se rattache à un hôpital ou un centre de santé, une éducatrice à une garderie. */
+/** Un agent se rattache à un hôpital ou un centre de santé, une éducatrice à une garderie
+ *  (le pilotage à un district, l'administrateur à rien). */
 export const structuresPour = (role: RoleGere, liste: Structure[]) =>
-  liste.filter((s) => (role === "educatrice" ? s.type === "garderie" : s.type !== "garderie"));
+  role === "educatrice" ? liste.filter((s) => s.type === "garderie") : role === "agent" ? liste.filter((s) => s.type !== "garderie") : [];
 
 export const chargerStructures = () => backend<{ zones: Zone[]; structures: Structure[] }>("admin/structures");
 export const chargerComptes = () => backend<Compte[]>("admin/comptes");
 
-export const creerZone = (corps: { nom: string; commune: string | null }) => backend<{ id: number; nom: string }>("admin/zones", "POST", corps);
+export const creerZone = (corps: { nom: string; commune: string | null; district_id?: number | null }) => backend<{ id: number; nom: string }>("admin/zones", "POST", corps);
+
+export const chargerDistricts = () => backend<District[]>("admin/districts");
+export const creerDistrict = (corps: { nom: string; region: string | null }) => backend<{ id: number; nom: string }>("admin/districts", "POST", corps);
 
 export const creerStructure = (corps: { type: TypeStructure; nom: string; zone_id: number; centre_id: number | null }) =>
   backend<{ type: TypeStructure; id: number; nom: string }>("admin/structures", "POST", corps);
 
-export const creerCompte = (corps: { nom: string; email: string; role: RoleGere; structure_id: number }) =>
+export const creerCompte = (corps: { nom: string; email: string; role: RoleGere; structure_id?: number | null; district_id?: number | null; zone_id?: number | null }) =>
   backend<{ id: string; email: string; nom: string; structure: string; mot_de_passe: string }>("admin/comptes", "POST", corps);
 
 export const changerEtat = (id: string, actif: boolean) => backend(`admin/comptes/${id}`, "PATCH", { actif });

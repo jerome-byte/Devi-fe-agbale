@@ -1,10 +1,118 @@
 -- =====================================================================
 -- 04_rules.sql : moteur de règles + avance rapide pour la démo
--- Exécuter après 01_schema.sql. Idempotent : peut tourner autant de fois que voulu.
+-- Exécuter après 01_schema.sql. Idempotent : peut tourner autant de fois que voulu,
+-- avant ou après 06_securite_roles.sql (il ne rouvre plus rien aux visiteurs).
 -- Production : select * from run_rules();   (pg_cron toutes les heures, ou appel serveur)
+--
+-- Sécurité (3 décembre) : les fonctions appelables depuis l'application
+-- (run_rules, demo_fast_forward, demo_reset_child, ack_alert, resolve_alert) sont
+-- « security definer » : elles passent outre les règles d'accès (RLS). Chacune vérifie
+-- donc elle-même qui l'appelle :
+--   - le serveur (backend, scripts : connexion directe sans jeton) peut tout faire ;
+--   - l'administrateur peut tout faire ;
+--   - l'agent de santé n'agit que sur les enfants et les alertes de son centre ;
+--   - l'éducatrice seulement sur les alertes qui lui sont destinées, dans sa garderie ;
+--   - le pilotage et les visiteurs non connectés n'agissent sur rien.
+-- Les fonctions de démonstration se coupent en production :
+--   update parametres set valeur = 'false' where cle = 'demo_active';
 -- =====================================================================
 
 set search_path = public, extensions;
+
+-- ---------- 0. Qui appelle ? -------------------------------------------
+-- Paramètres de l'application, lus par les fonctions. Personne ne les lit depuis le
+-- navigateur (RLS sans règle) : on les change dans le SQL Editor.
+create table if not exists parametres (
+  cle    text primary key,
+  valeur text not null
+);
+alter table parametres enable row level security;
+-- La démo reste active sur la base de démonstration ; à mettre à 'false' en production.
+insert into parametres (cle, valeur) values ('demo_active', 'true') on conflict (cle) do nothing;
+-- Conseil nutrition de la semaine (R13) : coupé par défaut, à activer pour la démo ou le pilote.
+-- Les 5 tranches d'âge ont leur vocal depuis le 4 décembre (textes de Gerson, voix de Jérôme).
+-- « Avez-vous pu le faire ? » (R14) a son propre interrupteur : pas encore de vocal nutrition_suivi.
+insert into parametres (cle, valeur) values
+  ('conseil_nutrition_actif', 'false'),
+  ('conseil_nutrition_tranches', '0_5,6_8,9_11,12_23,24_59'),
+  ('suivi_nutrition_actif', 'false')
+on conflict (cle) do nothing;
+-- Bases déjà migrées le 3 décembre : les tranches de l'époque (6-23 mois seulement) passent aux 5.
+update parametres set valeur = '0_5,6_8,9_11,12_23,24_59'
+ where cle = 'conseil_nutrition_tranches' and valeur = '6_8,9_11,12_23';
+-- Activité d'éveil (ancienne règle R15) : supprimée, comme décidé le 2 décembre.
+delete from parametres where cle = 'activite_eveil_actif';
+
+-- Vrai pour une connexion serveur : connexion directe à la base sans jeton (backend,
+-- scripts), ou jeton « service_role ». L'API de Supabase pose toujours un jeton
+-- (rôle anon ou authenticated) : un navigateur n'est jamais pris pour le serveur.
+create or replace function appel_serveur() returns boolean
+language plpgsql stable set search_path = public, extensions as $$
+declare
+  v_role text;
+begin
+  v_role := coalesce(
+    nullif(current_setting('request.jwt.claim.role', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role');
+  return v_role is null or v_role = 'service_role';
+end $$;
+
+create or replace function demo_active() returns boolean
+language sql stable security definer set search_path = public, extensions as $$
+  select coalesce((select valeur = 'true' from parametres where cle = 'demo_active'), false)
+$$;
+
+-- Rôle, centre et garderie de l'utilisateur connecté : mon_role(), mon_centre() et
+-- ma_garderie() (06_securite_roles.sql, 07_comptes_structures.sql), lus à l'exécution.
+-- Vrai si l'appelant peut agir sur cet enfant avec l'un des rôles donnés.
+create or replace function peut_agir_sur_enfant(p_child_id uuid, p_roles text[] default array['agent'])
+returns boolean
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare
+  v_role text;
+  c record;
+begin
+  if appel_serveur() then return true; end if;
+  v_role := mon_role();
+  if v_role is null then return false; end if;
+  if v_role = 'admin' then return true; end if;
+  if not v_role = any(p_roles) then return false; end if;
+  select center_id, daycare_id into c from children where id = p_child_id;
+  if not found then return false; end if;
+  return (v_role = 'agent' and c.center_id is not null and c.center_id = mon_centre())
+      or (v_role = 'educatrice' and c.daycare_id is not null and c.daycare_id = ma_garderie());
+end $$;
+
+-- Vrai si l'appelant peut prendre en charge ou résoudre cette alerte : l'agent pour les
+-- alertes « agent » de son centre, l'éducatrice pour les alertes « éducatrice » de sa garderie.
+create or replace function peut_traiter_alerte(p_id uuid) returns boolean
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare
+  v_role text;
+  a record;
+begin
+  if appel_serveur() then return true; end if;
+  v_role := mon_role();
+  if v_role is null then return false; end if;
+  if v_role = 'admin' then return true; end if;
+  select x.target_role, coalesce(x.center_id, c.center_id) as center_id, c.daycare_id
+    into a
+    from alerts x join children c on c.id = x.child_id
+   where x.id = p_id;
+  if not found then return false; end if;
+  return (v_role = 'agent' and a.target_role = 'agent' and a.center_id = mon_centre())
+      or (v_role = 'educatrice' and a.target_role = 'educatrice' and a.daycare_id = ma_garderie());
+end $$;
+
+-- Conseiller de sécurité Supabase (« Function Search Path Mutable ») : lms_z vient de
+-- 01_schema.sql, déjà en production ; on fixe son search_path ici.
+alter function lms_z(numeric, numeric, numeric, numeric) set search_path = public, extensions;
+
+create or replace function refuser(p_message text) returns void
+language plpgsql set search_path = public, extensions as $$
+begin
+  raise exception '%', p_message using errcode = '42501';  -- insufficient_privilege
+end $$;
 
 -- ---------- 1. Calendrier vaccinal créé à l'inscription ---------------
 -- (les enfants is_demo reçoivent leurs rendez-vous du seed)
@@ -40,6 +148,21 @@ declare
   v_off int;
   v_tpl text;
 begin
+  -- Tout le district : serveur ou administrateur. Un enfant : l'agent de son centre.
+  -- Une date simulée ou des messages « simulés » : seulement si la démo est active.
+  if not appel_serveur() then
+    if p_child_id is null then
+      if mon_role() is distinct from 'admin' then
+        perform refuser('run_rules : réservé au serveur pour tout le district');
+      end if;
+    elsif not peut_agir_sur_enfant(p_child_id, array['agent']) then
+      perform refuser('run_rules : enfant hors de votre centre');
+    end if;
+    if (p_simulated or p_as_of is distinct from current_date) and not demo_active() then
+      perform refuser('run_rules : fonctions de démonstration désactivées');
+    end if;
+  end if;
+
   -- R1 : rappels J-2, J-1, J0 — UN message par enfant et par contact vaccinal
   foreach v_off in array array[2, 1, 0] loop
     v_tpl := case v_off when 2 then 'J-2' when 1 then 'J-1' else 'J0' end;
@@ -109,6 +232,34 @@ begin
     returning 1)
   select count(*) into v_n from ins;
   rule := 'alertes manqué +7 j'; n := v_n; return next;
+
+  -- R4b : même contact manqué depuis 7 jours -> alerte « visite » à la mère relais du quartier,
+  -- s'il y en a une (sql/24_mere_relais.sql : profiles.zone_id, rôle relais).
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'profiles' and column_name = 'zone_id') then
+    execute $r4b$
+      with ins as (
+        insert into alerts (child_id, appointment_id, type, target_role, center_id)
+        select rep.child_id, rep.id, 'relais_visite', 'relais', c.center_id
+          from (select distinct on (a.child_id, s.contact_no) a.id, a.child_id
+                  from appointments a join vaccine_schedule s on s.id = a.schedule_id
+                 where a.status = 'missed' and a.due_date + 7 <= $1
+                   and a.due_date >= $1 - $3
+                   and ($2::uuid is null or a.child_id = $2)
+                 order by a.child_id, s.contact_no, s.id) rep
+          join children c on c.id = rep.child_id
+         where exists (select 1 from profiles p
+                        where p.role = 'relais' and p.zone_id = c.zone_id and coalesce(p.active, true))
+           and not exists (select 1 from alerts x where x.child_id = rep.child_id
+                            and x.appointment_id = rep.id and x.type = 'relais_visite'
+                            and x.status in ('open', 'acknowledged'))
+        returning 1)
+      select count(*) from ins $r4b$
+      into v_n using p_as_of, p_child_id, p_lookback_days;
+  else
+    v_n := 0;
+  end if;
+  rule := 'alertes mère relais +7 j'; n := v_n; return next;
 
   -- R5 : acte de naissance manquant -> message + alerte
   with ins as (
@@ -280,6 +431,93 @@ begin
     returning 1)
   select count(*) into v_n from ins;
   rule := 'messages déparasitage'; n := v_n; return next;
+
+  -- R12 : dépistage « à orienter » sans passage chez le spécialiste noté après le délai
+  -- (30 jours par défaut, parametres.specialiste_delai_jours) -> alerte « referral » à l'agent
+  -- du centre de l'enfant, ou du centre partenaire de sa garderie (sql/21_specialiste.sql).
+  if to_regclass('public.screenings') is not null
+     and exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'screenings' and column_name = 'specialiste_vu_le') then
+    execute $r12$
+      with ins as (
+        insert into alerts (child_id, type, target_role, center_id)
+        select distinct on (s.child_id) s.child_id, 'referral', 'agent', coalesce(c.center_id, d.center_id)
+          from screenings s
+          join children c on c.id = s.child_id
+          left join daycares d on d.id = c.daycare_id
+         where s.result = 'a_orienter' and s.specialiste_vu_le is null
+           and s.screened_at <= $1 - coalesce((select valeur::int from parametres where cle = 'specialiste_delai_jours'), 30)
+           and ($2::uuid is null or s.child_id = $2)
+           and not exists (select 1 from alerts x where x.child_id = s.child_id
+                            and x.type = 'referral' and x.status in ('open', 'acknowledged'))
+         order by s.child_id, s.screened_at
+        returning 1)
+      select count(*) from ins $r12$
+      into v_n using p_as_of, p_child_id;
+  else
+    v_n := 0;
+  end if;
+  rule := 'alertes spécialiste à vérifier'; n := v_n; return next;
+
+  -- R13 : conseil nutrition de la semaine, selon l'âge (0-5, 6-8, 9-11, 12-23, 24-59 mois),
+  -- un par enfant tous les 7 jours (parametres.conseil_nutrition_actif et _tranches).
+  if coalesce((select valeur = 'true' from parametres where cle = 'conseil_nutrition_actif'), false) then
+    with ins as (
+      insert into messages (child_id, guardian_id, template_code, channel, language,
+                            scheduled_for, sent_at, status, is_simulated)
+      select e.id, g.id, 'NUTRITION_' || e.tranche, 'whatsapp', g.language,
+             p_as_of::timestamptz + interval '9 hours',
+             case when p_simulated then now() end,
+             case when p_simulated then 'sent' else 'scheduled' end,
+             p_simulated
+        from (select c.id,
+                     case when c.mois < 6 then '0_5' when c.mois < 9 then '6_8' when c.mois < 12 then '9_11'
+                          when c.mois < 24 then '12_23' else '24_59' end as tranche
+                from (select c.id, (extract(year from age(p_as_of, c.birth_date)) * 12
+                                    + extract(month from age(p_as_of, c.birth_date)))::int as mois
+                        from children c
+                       where (p_child_id is null or c.id = p_child_id)) c
+               where c.mois between 0 and 59) e
+        join guardians g on g.child_id = e.id and g.is_primary
+       where e.tranche = any(string_to_array(coalesce(
+               (select valeur from parametres where cle = 'conseil_nutrition_tranches'), ''), ','))
+         and not exists (
+           select 1 from messages x
+            where x.child_id = e.id and x.template_code like 'NUTRITION%' and x.template_code <> 'NUTRITION_SUIVI'
+              and x.scheduled_for > p_as_of::timestamptz - interval '6 days')
+      returning 1)
+    select count(*) into v_n from ins;
+  else
+    v_n := 0;
+  end if;
+  rule := 'conseils nutrition de la semaine'; n := v_n; return next;
+
+  -- R14 : trois jours après le conseil, « Avez-vous pu le faire ? » (boutons 1 oui, 2 non).
+  -- La réponse est notée sur ce message (webhook) ; un « 2 » n'alerte personne.
+  -- Interrupteur à part (parametres.suivi_nutrition_actif) : coupé tant que le vocal manque.
+  if coalesce((select valeur = 'true' from parametres where cle = 'suivi_nutrition_actif'), false) then
+    with ins as (
+      insert into messages (child_id, guardian_id, template_code, channel, language,
+                            scheduled_for, sent_at, status, is_simulated)
+      select distinct on (m.child_id) m.child_id, m.guardian_id, 'NUTRITION_SUIVI', 'whatsapp', m.language,
+             p_as_of::timestamptz + interval '18 hours',
+             case when p_simulated then now() end,
+             case when p_simulated then 'sent' else 'scheduled' end,
+             p_simulated
+        from messages m
+       where m.template_code like 'NUTRITION%' and m.template_code <> 'NUTRITION_SUIVI'
+         and m.status in ('sent', 'delivered', 'listened')
+         and m.scheduled_for::date + 3 <= p_as_of and m.scheduled_for::date + 7 > p_as_of
+         and (p_child_id is null or m.child_id = p_child_id)
+         and not exists (select 1 from messages x where x.child_id = m.child_id
+                          and x.template_code = 'NUTRITION_SUIVI' and x.scheduled_for > m.scheduled_for)
+       order by m.child_id, m.scheduled_for desc
+      returning 1)
+    select count(*) into v_n from ins;
+  else
+    v_n := 0;
+  end if;
+  rule := 'questions « Avez-vous pu le faire ? »'; n := v_n; return next;
 end $$;
 
 -- ---------- 3. Pesée : z-score et tendance calculés à l'insertion ------
@@ -389,6 +627,12 @@ language plpgsql security definer set search_path = public, extensions as $$
 declare
   v_due date; v_as_of date;
 begin
+  if not demo_active() then
+    perform refuser('Fonctions de démonstration désactivées');
+  end if;
+  if not peut_agir_sur_enfant(p_child_id, array['agent']) then
+    perform refuser('Avance rapide : enfant hors de votre centre');
+  end if;
   -- rendez-vous cible : le plus proche, planifié OU déjà manqué (pour enchaîner J-2 -> +3 j -> +7 j)
   select min(due_date) into v_due from appointments
    where child_id = p_child_id and status in ('planned','missed') and due_date >= current_date - 1;
@@ -405,32 +649,54 @@ begin
   return query select v_as_of, r.rule, r.n from run_rules(v_as_of, p_child_id, true) r;
 end $$;
 
--- Annuler la simulation d'un enfant (remettre la démo à zéro entre deux répétitions)
+-- Annuler la simulation d'un enfant (remettre la démo à zéro entre deux répétitions).
+-- Réservé à l'agent du centre de l'enfant (ou au serveur), et seulement quand la démo est active :
+-- avant le 3 décembre, n'importe quel compte connecté pouvait effacer les messages et les
+-- alertes de n'importe quel enfant.
+-- (Elle passe de « language sql » à plpgsql : même nom, mêmes paramètres, même résultat.)
 create or replace function demo_reset_child(p_child_id uuid) returns void
-language sql security definer set search_path = public, extensions as $$
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not demo_active() then
+    perform refuser('Fonctions de démonstration désactivées');
+  end if;
+  if not peut_agir_sur_enfant(p_child_id, array['agent']) then
+    perform refuser('Remise à zéro : enfant hors de votre centre');
+  end if;
   delete from messages where child_id = p_child_id;
   delete from alerts   where child_id = p_child_id;
   update appointments set status = 'planned', done_at = null
    where child_id = p_child_id and status = 'missed';
-$$;
+end $$;
 
 -- ---------- 5. Actions du tableau de bord ----------------------------
--- Prendre en charge / résoudre une alerte (écran /alertes).
+-- Prendre en charge / résoudre une alerte. Seulement une alerte destinée à son rôle,
+-- dans son centre (agent) ou sa garderie (éducatrice).
 create or replace function ack_alert(p_id uuid)
 returns setof alerts
-language sql security definer set search_path = public, extensions as $$
-  update alerts set status = 'acknowledged'
-   where id = p_id and status = 'open'
-  returning *;
-$$;
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not peut_traiter_alerte(p_id) then
+    perform refuser('Alerte hors de votre centre');
+  end if;
+  return query
+    update alerts set status = 'acknowledged'
+     where id = p_id and status = 'open'
+    returning *;
+end $$;
 
 create or replace function resolve_alert(p_id uuid)
 returns setof alerts
-language sql security definer set search_path = public, extensions as $$
-  update alerts set status = 'resolved', resolved_at = now()
-   where id = p_id and status in ('open','acknowledged')
-  returning *;
-$$;
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not peut_traiter_alerte(p_id) then
+    perform refuser('Alerte hors de votre centre');
+  end if;
+  return query
+    update alerts set status = 'resolved', resolved_at = now()
+     where id = p_id and status in ('open','acknowledged')
+    returning *;
+end $$;
 
 -- ---------- Réponse « 2 » de la mère : alerte pour l'agent ---------------
 -- La mère répond « 2 » (empêchement) à la relance MISSED_3 : le backend enregistre
@@ -438,9 +704,11 @@ $$;
 -- en plus une alerte pour l'agent de son centre, qui pourra la rappeler.
 -- Une seule alerte ouverte par enfant et par rendez-vous.
 create or replace function trg_reponse_empechement() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public, extensions as $$
 begin
-  if new.response_key = 2 and old.response_key is distinct from 2 then
+  -- Seulement la relance du vaccin manqué : un « 2 » à une autre question (conseil de
+  -- nutrition : « Avez-vous pu le faire ? ») n'est pas un empêchement.
+  if new.template_code = 'MISSED_3' and new.response_key = 2 and old.response_key is distinct from 2 then
     insert into alerts (child_id, appointment_id, type, target_role, center_id)
     select new.child_id, new.appointment_id, 'reply_unavailable', 'agent', c.center_id
     from children c
@@ -459,21 +727,34 @@ create trigger messages_reponse_empechement
   after update of response_key on messages
   for each row execute function trg_reponse_empechement();
 
--- Droits : commandes de démonstration appelées par le tableau de bord.
+-- Droits. Postgres (et Supabase, par ses droits par défaut) ouvre toute nouvelle fonction
+-- à tout le monde : on retire donc explicitement le droit d'exécuter aux visiteurs non
+-- connectés (anon) et à public. Les utilisateurs connectés gardent le droit d'appeler ;
+-- chaque fonction vérifie ensuite leur rôle et leur centre. Rejouer ce script après
+-- 06_securite_roles.sql ne rouvre donc plus rien.
 do $$
+declare
+  f text;
 begin
+  foreach f in array array[
+    'run_rules(date, uuid, boolean, integer)', 'demo_fast_forward(uuid, text)', 'demo_reset_child(uuid)',
+    'ack_alert(uuid)', 'resolve_alert(uuid)',
+    'appel_serveur()', 'demo_active()', 'peut_agir_sur_enfant(uuid, text[])', 'peut_traiter_alerte(uuid)',
+    'refuser(text)'
+  ] loop
+    execute format('revoke execute on function public.%s from public', f);
+    if exists (select 1 from pg_roles where rolname = 'anon') then
+      execute format('revoke execute on function public.%s from anon', f);
+    end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then
+      execute format('grant execute on function public.%s to authenticated', f);
+    end if;
+  end loop;
+  -- Paramètres : jamais lus ni écrits depuis l'application.
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    grant execute on function run_rules(date, uuid, boolean, integer) to anon;
-    grant execute on function demo_fast_forward(uuid, text) to anon;
-    grant execute on function demo_reset_child(uuid) to anon;
-    grant execute on function ack_alert(uuid) to anon;
-    grant execute on function resolve_alert(uuid) to anon;
+    revoke all on public.parametres from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    grant execute on function run_rules(date, uuid, boolean, integer) to authenticated;
-    grant execute on function demo_fast_forward(uuid, text) to authenticated;
-    grant execute on function demo_reset_child(uuid) to authenticated;
-    grant execute on function ack_alert(uuid) to authenticated;
-    grant execute on function resolve_alert(uuid) to authenticated;
+    revoke all on public.parametres from authenticated;
   end if;
 end $$;

@@ -144,3 +144,18 @@ def test_liste_autorises_seulement_en_live():
     )
     assert sim.filtre_destinataires is None
     assert live.filtre_destinataires == ["22890000001"]
+
+
+# ---------- Conseil nutrition de la semaine (règles R13 et R14) ----------
+
+
+@pytest.mark.parametrize("tranche", ["0_5", "6_8", "9_11", "12_23", "24_59"])
+def test_nutrition_chaque_tranche_a_son_vocal(tranche):
+    audio = catalogue.resoudre(f"NUTRITION_{tranche}", None, None)
+    assert audio.relatif == f"voix/audio/messages/nutrition_{tranche}.ogg"
+
+
+def test_nutrition_suivi_sans_vocal_echoue_proprement():
+    # R14 reste coupée (parametres.suivi_nutrition_actif) tant que ce vocal n'existe pas.
+    with pytest.raises(AudioIntrouvable):
+        catalogue.resoudre("NUTRITION_SUIVI", None, None)

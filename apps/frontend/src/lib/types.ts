@@ -1,4 +1,4 @@
-export type Role = "agent" | "educatrice" | "pilotage";
+export type Role = "agent" | "educatrice" | "pilotage" | "relais";
 
 /** Les 7 centres qui ont leurs audios (voix/prononciation.json, index des messages). */
 export type CentreId = "sylvanus_olympio" | "be_kpota" | "hanoukope" | "adidogome" | "agoe" | "djidjole" | "baguida";
@@ -18,6 +18,22 @@ export type Reponse = {
   date: string;
   choix: "vient" | "empechement";
   traitee?: boolean;
+};
+
+/** Alerte de la table alerts, déjà filtrée par rôle et par centre par la base (sql/17_alertes_risque.sql). */
+export type AlerteBase = {
+  id: string;
+  type: string; // missed_7d, growth_orient, growth_surveiller, growth_stagnation, birth_cert_missing, reply_unavailable, referral...
+  statut: "open" | "acknowledged";
+  creeLe: string;
+};
+
+/** Résultat de la dernière mesure, calculé par la base (z-scores OMS, règle de Gerson). */
+export type CroissanceBase = {
+  statut: "normal" | "a_surveiller" | "a_orienter" | null;
+  indicateur: "poids" | "taille" | "imc" | null;
+  tendance: "ok" | "stagnation" | "chute" | null;
+  date: string;
 };
 
 export type Enfant = {
@@ -41,6 +57,15 @@ export type Enfant = {
   presences: string[]; // dates de présence à la garderie
   depistages: Record<string, "ok" | "a_surveiller" | "a_orienter">; // age clé -> résultat
   demo?: boolean; // enfant mis en avant pour le parcours de démonstration
+  /** Alertes ouvertes de la base (agent : son centre ; éducatrice : celles qui lui sont destinées). */
+  alertesBase?: AlerteBase[];
+  /** Score de risque d'abandon (vue v_risque_enfants) ; null si le rôle n'y a pas accès. */
+  risque?: number | null;
+  croissanceBase?: CroissanceBase | null;
+  /** Dépistage « à orienter » : date du passage chez le spécialiste (âge clé -> date ou null). */
+  specialistes?: Record<string, string | null>;
+  /** Identifiants des dossiers réunis dans celui-ci (anti-doublon) : leur carte QR mène ici. */
+  anciensIds?: string[];
 };
 
 export type MessageEnvoye = {
@@ -88,4 +113,8 @@ export type Session = {
   nom: string;
   fonction: string;
   lieu: string;
+  /** Administrateur national (rôle admin) : tous les districts, districts et comptes de pilotage. */
+  admin?: boolean;
+  /** District du compte de pilotage (sql/20_districts.sql) ; null pour l'administrateur. */
+  district?: string | null;
 };

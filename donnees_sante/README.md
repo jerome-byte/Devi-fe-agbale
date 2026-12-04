@@ -51,6 +51,28 @@ Notices détaillées : **`README_Cherif.md`** (base de données, règles, tablea
 Les dates sont dans `calendrier_vitamineA_deparasitage.csv` (âge en mois révolus, comme les tables OMS).
 Audio : `annonce_vitamine_a` existe déjà ; le message de rappel individuel et celui du déparasitage sont à générer (Jérôme).
 
+## Poids pour la taille (4 déc.)
+
+Tables OMS 2006 officielles, téléchargées sur who.int (page « Weight-for-length/height »,
+tableaux « z-scores ») le 4 décembre, originaux dans `sources/` :
+
+| Fichier | Source OMS | Mesure |
+|---|---|---|
+| `oms_poids_taille_couche_filles.csv` | `sources/wfl_girls_0-to-2-years_zscores.xlsx` | couché (longueur), 45 à 110 cm |
+| `oms_poids_taille_couche_garcons.csv` | `sources/wfl_boys_0-to-2-years_zscores.xlsx` | couché (longueur), 45 à 110 cm |
+| `oms_poids_taille_debout_filles.csv` | `sources/wfh_girls_2-to-5-years_zscores.xlsx` | debout (taille), 65 à 120 cm |
+| `oms_poids_taille_debout_garcons.csv` | `sources/wfh_boys_2-to-5-years_zscores.xlsx` | debout (taille), 65 à 120 cm |
+
+Même format que les autres tables (`Length` ou `Height`, `L`, `M`, `S`, `SD3neg` à `SD3`), une
+ligne tous les 0,5 cm. Comme la fiche PCIME « Poids-pour-taille couchée/debout » fournie par
+Gerson : table couchée **sous 87 cm**, table debout **à partir de 87 cm** (cassure de la courbe
+à 87 cm). Vérifié contre la fiche : à 120 cm, la ligne +3 vaut 31,2 kg (filles) et 30,1 kg
+(garçons).
+
+**À valider par Gerson** : les seuils d'action du poids pour la taille. En attendant, le z-score
+est calculé et tracé, l'interprétation de l'OMS est affichée (émacié, surpoids...), mais il
+n'entre pas dans les alertes.
+
 ## À venir
 
 - **20 nov.** : vérification des calculs sur 3 enfants de test (Cherif prépare les 3 enfants et envoie à Gerson les dates, z-scores et alertes affichés).

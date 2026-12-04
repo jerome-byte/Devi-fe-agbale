@@ -13,10 +13,15 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, 
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from . import doublons
 from .envoi import envoyer_lot
-from .securite import admin
+from .journal import journaliser, journaliser_consultation
+from .securite import admin, roles_permis
 
 router = APIRouter(prefix="/app", dependencies=[Depends(admin)])
+
+# En-tête posé par le relais /api/backend : l'utilisateur connecté (défini avant le premier usage).
+Utilisateur = Annotated[UUID | None, Header(alias="x-devi-utilisateur")]
 
 LANGUES = {"ewe": "ewe", "mina": "mina", "kabiye": "kabiye", "francais": "fr", "fr": "fr"}
 
@@ -44,6 +49,20 @@ class Inscription(BaseModel):
     vaccins_faits: list[DoseFaite] = []
     poids_kg: float | None = None
     taille_cm: float | None = None
+    # Anti-doublon (agent) : dossier existant choisi (« c'est le même enfant »), ou dossiers
+    # écartés (« ce n'est pas le même »). L'éducatrice n'envoie jamais ces champs.
+    doublon_de: UUID | None = None
+    pas_doublon_de: list[UUID] = Field(default=[], max_length=20)
+
+
+class RechercheDoublon(BaseModel):
+    prenom: str = Field(min_length=1, max_length=80)
+    naissance: date
+    telephone: str = Field(min_length=4, max_length=40)
+
+
+class DecisionDoublon(BaseModel):
+    decision: Literal["meme", "different"]
 
 
 class Vaccination(BaseModel):
@@ -101,15 +120,9 @@ class SuiteSignalement(BaseModel):
     reponse: Literal["viennent", "secours", "evacuation", "pas_de_reponse"] | None = None
 
 
-class Annonce(BaseModel):
-    """Annonce vocale ciblée depuis le pilotage (campagne vitamine A, journée de santé...)."""
-
-    modele: str = Field(min_length=1)  # id du catalogue : annonce_vaccination, annonce_vitamine_a...
-    zone: str | None = None  # nom de zone ; None = tout le district
-
-
 SQL_DOSE_FAITE = """
-update appointments a set status = 'done', done_at = %(date)s
+update appointments a set status = 'done', done_at = %(date)s,
+       recorded_by = (select id from profiles where id = %(par)s::uuid)
 from vaccine_schedule s
 where s.id = a.schedule_id and a.child_id = %(enfant)s
   and s.vaccine_code = %(code)s and s.dose = %(dose)s
@@ -149,7 +162,7 @@ async def _garderie_de(conn, utilisateur: UUID | None) -> dict | None:
     ).fetchone()
 
 
-async def _enfant_accessible(conn, utilisateur: UUID | None, enfant_id: UUID, roles: tuple[str, ...]) -> dict:
+async def enfant_accessible(conn, utilisateur: UUID | None, enfant_id: UUID, roles: tuple[str, ...]) -> dict:
     """Vérifie que l'utilisateur peut agir sur cet enfant, et renvoie l'enfant.
 
     Éducatrice : enfants de sa garderie. Agent : enfants de son centre. Sans en-tête
@@ -229,10 +242,36 @@ async def inscrire(
         # Un agent inscrit toujours dans son propre centre, y compris un centre créé par le pilotage.
         # Une éducatrice qui n'envoie pas de centre (inscription depuis sa garderie) donne
         # un enfant sans center_id : il sera rattaché plus tard, au premier passage au centre.
-        centre_id = await _centre_de(conn, utilisateur) or await _id_centre(conn, s.catalogue, corps.centre)
+        centre_agent = await _centre_de(conn, utilisateur)
+        centre_id = centre_agent or await _id_centre(conn, s.catalogue, corps.centre)
         # Une éducatrice inscrit dans sa garderie : sans cela, la base (RLS) lui cache
         # l'enfant qu'elle vient d'inscrire.
         garderie = await _garderie_de(conn, utilisateur)
+        role = await _role(conn, utilisateur)
+
+        # Anti-doublon : le même enfant déjà inscrit (garderie ou centre) ? Les trois critères
+        # concordent : on complète son dossier. Doute : l'agent a tranché (doublon_de), ou le
+        # doute est noté pour lui.
+        liste = await doublons.candidats(
+            conn, corps.prenom, corps.naissance, corps.telephone, role, centre_agent,
+            garderie["id"] if garderie else None,
+        )
+        if corps.doublon_de is not None:
+            if role == "educatrice":
+                raise HTTPException(403, "action non permise pour ce compte")
+            existant = doublons.verifier_choix(corps.doublon_de, liste)
+        else:
+            surs = [c for c in liste if doublons.certitude(c) == "sur" and c["id"] not in corps.pas_doublon_de]
+            existant = surs[0] if surs else None
+        if existant is not None:
+            await _completer(conn, existant["id"], corps, utilisateur, role, centre_agent, garderie)
+            await journaliser(
+                conn, utilisateur, "inscription", existant["id"],
+                {"dossier_existant": True, "choisi_par_l_agent": corps.doublon_de is not None},
+            )
+            await conn.execute("select * from run_rules(current_date, %s, false, 0)", (existant["id"],))
+            taches.add_task(envoyer_lot, s.pool, s.catalogue, s.client, s.settings)
+            return {"id": str(existant["id"]), "complete": True, "lieu": doublons.resume(existant)["lieu"]}
         # Le déclencheur de la base crée le calendrier vaccinal de l'enfant.
         enfant = await (
             await conn.execute(
@@ -265,11 +304,14 @@ async def inscrire(
         ).fetchone()
         # Vaccins déjà faits (carnet papier) : sans eux, l'enfant serait « en retard » dès l'inscription.
         for d in corps.vaccins_faits:
-            await conn.execute(SQL_DOSE_FAITE, {"enfant": enfant_id, "code": d.code, "dose": d.dose, "date": d.date})
+            await conn.execute(
+                SQL_DOSE_FAITE, {"enfant": enfant_id, "code": d.code, "dose": d.dose, "date": d.date, "par": utilisateur}
+            )
         if corps.poids_kg:
             await conn.execute(
-                "insert into weigh_ins (child_id, measured_at, weight_kg, height_cm) values (%s, current_date, %s, %s)",
-                (enfant_id, corps.poids_kg, corps.taille_cm),
+                """insert into weigh_ins (child_id, measured_at, weight_kg, height_cm, recorded_by)
+                   values (%s, current_date, %s, %s, (select id from profiles where id = %s))""",
+                (enfant_id, corps.poids_kg, corps.taille_cm, utilisateur),
             )
         await conn.execute(
             """insert into messages (child_id, guardian_id, template_code, channel, language, scheduled_for, status)
@@ -279,22 +321,188 @@ async def inscrire(
         # La base décide du reste (acte de naissance...). Lookback 0 : pas de relance
         # « vaccin manqué » le jour même de l'inscription pour un retard ancien.
         await conn.execute("select * from run_rules(current_date, %s, false, 0)", (enfant_id,))
+        await journaliser(
+            conn,
+            utilisateur,
+            "inscription",
+            enfant_id,
+            {"vaccins_faits": len(corps.vaccins_faits), "pesee": bool(corps.poids_kg), "garderie": bool(garderie)},
+        )
+        # Doutes restants : écartés par l'agent, ou à trancher par lui (inscription par l'éducatrice).
+        for c in liste:
+            if c["id"] in corps.pas_doublon_de:
+                await doublons.noter_doute(conn, enfant_id, c, "different", utilisateur, centre_agent)
+            else:
+                await doublons.noter_doute(conn, enfant_id, c, centre=centre_agent)
 
     taches.add_task(envoyer_lot, s.pool, s.catalogue, s.client, s.settings)
-    return {"id": str(enfant_id)}
+    return {"id": str(enfant_id), "complete": False}
+
+
+async def _completer(conn, enfant_id: UUID, corps: Inscription, utilisateur: UUID | None, role: str | None,
+                     centre_agent: int | None, garderie: dict | None) -> None:
+    """Complète le dossier existant avec ce que la nouvelle inscription apporte (anti-doublon)."""
+    await conn.execute(
+        """update children set
+             center_id = coalesce(center_id, %(centre)s),
+             daycare_id = coalesce(daycare_id, %(garderie)s),
+             zone_id = coalesce(zone_id, (select zone_id from health_centers where id = %(centre)s), %(zone)s),
+             has_birth_certificate = has_birth_certificate or %(acte)s,
+             birth_cert_resolved_at = case when not has_birth_certificate and %(acte)s then current_date
+                                           else birth_cert_resolved_at end
+           where id = %(id)s""",
+        {
+            "id": enfant_id,
+            "centre": centre_agent,
+            "garderie": garderie["id"] if garderie else None,
+            "zone": garderie["zone_id"] if garderie else None,
+            # L'acte de naissance et les vaccins restent du ressort de l'agent.
+            "acte": corps.acte_naissance if role != "educatrice" else False,
+        },
+    )
+    # Deux numéros différents : les deux sont gardés (le nouveau comme second responsable).
+    await conn.execute(
+        """insert into guardians (child_id, name, phone, language, channel_pref, is_primary, consent_at)
+           select %s, %s, %s, %s, 'whatsapp', false, now()
+            where not exists (select 1 from guardians g where g.child_id = %s
+                               and telephone_cle(g.phone) = telephone_cle(%s))""",
+        (enfant_id, corps.tuteur_nom, corps.telephone, LANGUES.get(corps.langue, "ewe"), enfant_id, corps.telephone),
+    )
+    if role != "educatrice":
+        for d in corps.vaccins_faits:
+            await conn.execute(
+                SQL_DOSE_FAITE, {"enfant": enfant_id, "code": d.code, "dose": d.dose, "date": d.date, "par": utilisateur}
+            )
+    if corps.poids_kg:
+        await conn.execute(
+            """insert into weigh_ins (child_id, measured_at, weight_kg, height_cm, recorded_by)
+               select %s, current_date, %s, %s, (select id from profiles where id = %s)
+                where not exists (select 1 from weigh_ins where child_id = %s and measured_at = current_date)""",
+            (enfant_id, corps.poids_kg, corps.taille_cm, utilisateur, enfant_id),
+        )
+
+
+def _agent_ou_admin(utilisateur: UUID | None, role: str | None) -> None:
+    """Les doublons : l'agent ou l'administrateur, jamais l'éducatrice (en plus de la dépendance de la route)."""
+    if utilisateur is not None and role not in ("agent", "admin"):
+        raise HTTPException(403, "action non permise pour ce compte")
+
+
+@router.post("/enfants/doublons", dependencies=[Depends(roles_permis("agent", "admin"))])
+async def chercher_doublons(request: Request, corps: RechercheDoublon, utilisateur: Utilisateur = None):
+    """Avant d'inscrire : le même enfant est-il déjà inscrit (garderie ou centre) ? Agent seulement :
+    l'éducatrice ne voit jamais cet écran."""
+    async with request.app.state.pool.connection() as conn:
+        role = await _role(conn, utilisateur)
+        _agent_ou_admin(utilisateur, role)
+        liste = await doublons.candidats(
+            conn, corps.prenom, corps.naissance, corps.telephone, role, await _centre_de(conn, utilisateur), None
+        )
+    return [doublons.resume(c) for c in liste]
+
+
+SQL_DOUTES = """
+select dp.id, dp.raison, dp.created_at,
+       n.id as n_id, n.first_name as n_prenom, n.birth_date as n_naissance, n.sex as n_sexe,
+       (select g.phone from guardians g where g.child_id = n.id order by g.is_primary desc limit 1) as n_tel,
+       concat_ws(' · ', nd.name, nh.name) as n_lieu, n.created_at as n_cree,
+       e.id as e_id, e.first_name as e_prenom, e.birth_date as e_naissance, e.sex as e_sexe,
+       (select g.phone from guardians g where g.child_id = e.id order by g.is_primary desc limit 1) as e_tel,
+       concat_ws(' · ', ed.name, eh.name) as e_lieu, e.created_at as e_cree
+  from doublons_possibles dp
+  join children n on n.id = dp.child_id
+  join children e on e.id = dp.candidat_id
+  left join daycares nd on nd.id = n.daycare_id left join health_centers nh on nh.id = n.center_id
+  left join daycares ed on ed.id = e.daycare_id left join health_centers eh on eh.id = e.center_id
+ where dp.statut = 'a_verifier'
+   and (%(centre)s::int is null or dp.center_id = %(centre)s::int)
+ order by dp.created_at
+ limit 50
+"""
+
+
+def _fiche(l: dict, p: str) -> dict:
+    return {
+        "id": str(l[f"{p}_id"]),
+        "prenom": l[f"{p}_prenom"],
+        "naissance": l[f"{p}_naissance"].isoformat(),
+        "sexe": l[f"{p}_sexe"],
+        "telephone": doublons.masquer(l[f"{p}_tel"]),
+        "lieu": l[f"{p}_lieu"] or "Sans structure",
+        "inscrit_le": l[f"{p}_cree"].date().isoformat(),
+    }
+
+
+@router.get("/doublons", dependencies=[Depends(roles_permis("agent", "admin"))])
+async def lister_doublons(request: Request, utilisateur: Utilisateur = None):
+    """Doutes à trancher par l'agent de ce centre (deux dossiers, peut-être le même enfant)."""
+    async with request.app.state.pool.connection() as conn:
+        role = await _role(conn, utilisateur)
+        _agent_ou_admin(utilisateur, role)
+        centre = await _centre_de(conn, utilisateur) if role == "agent" else None
+        if role == "agent" and centre is None:
+            return []
+        lignes = await (await conn.execute(SQL_DOUTES, {"centre": centre})).fetchall()
+    return [
+        {"id": str(l["id"]), "raison": l["raison"], "nouveau": _fiche(l, "n"), "existant": _fiche(l, "e")}
+        for l in lignes
+    ]
+
+
+@router.post("/doublons/{doute_id}", dependencies=[Depends(roles_permis("agent", "admin"))])
+async def trancher_doublon(request: Request, doute_id: UUID, corps: DecisionDoublon, utilisateur: Utilisateur = None):
+    """L'agent tranche : même enfant (les deux dossiers sont réunis dans le plus ancien) ou enfants différents."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        d = await (
+            await conn.execute(
+                "select child_id, candidat_id, center_id, statut from doublons_possibles where id = %s for update",
+                (doute_id,),
+            )
+        ).fetchone()
+        if d is None or d["statut"] != "a_verifier":
+            raise HTTPException(404, "doute introuvable ou déjà tranché")
+        role = await _role(conn, utilisateur)
+        _agent_ou_admin(utilisateur, role)
+        if role == "agent" and d["center_id"] != await _centre_de(conn, utilisateur):
+            raise HTTPException(403, "ce doute concerne un autre centre")
+        if corps.decision == "different":
+            await conn.execute(
+                "update doublons_possibles set statut = 'different', decided_by = (select id from profiles where id = %s), "
+                "decided_at = now() where id = %s",
+                (utilisateur, doute_id),
+            )
+            return {"ok": True, "garde": None}
+        # Même enfant : le dossier existant (le plus ancien) est gardé et complété.
+        garder, retirer = d["candidat_id"], d["child_id"]
+        await journaliser(conn, utilisateur, "fusion", garder, {"dossier_reuni": str(retirer)})
+        await conn.execute(
+            "select fusionner_enfants(%s, %s, (select id from profiles where id = %s))", (garder, retirer, utilisateur)
+        )
+    return {"ok": True, "garde": str(garder)}
+
+
 
 
 @router.post("/enfants/{enfant_id}/vaccins")
-async def vacciner(request: Request, enfant_id: UUID, corps: Vaccination):
+async def vacciner(request: Request, enfant_id: UUID, corps: Vaccination, utilisateur: Utilisateur = None):
     async with request.app.state.pool.connection() as conn, conn.transaction():
+        # Les vaccins : l'agent de santé du centre de l'enfant, jamais l'éducatrice.
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent",))
         for d in corps.doses:
-            await conn.execute(SQL_DOSE_FAITE, {"enfant": enfant_id, "code": d.code, "dose": d.dose, "date": corps.date})
+            await conn.execute(
+                SQL_DOSE_FAITE, {"enfant": enfant_id, "code": d.code, "dose": d.dose, "date": corps.date, "par": utilisateur}
+            )
+        await journaliser(
+            conn, utilisateur, "vaccination", enfant_id,
+            {"doses": [f"{d.code} {d.dose}" for d in corps.doses], "date": corps.date.isoformat()},
+        )
     return {"ok": True}
 
 
 @router.post("/enfants/{enfant_id}/pesees", status_code=201)
-async def peser(request: Request, enfant_id: UUID, corps: Pesee):
+async def peser(request: Request, enfant_id: UUID, corps: Pesee, utilisateur: Utilisateur = None):
     async with request.app.state.pool.connection() as conn, conn.transaction():
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent", "educatrice"))
         # Une seule mesure par jour : une nouvelle saisie corrige celle du jour.
         await conn.execute(
             "delete from weigh_ins where child_id = %s and measured_at = %s", (enfant_id, corps.date)
@@ -302,28 +510,129 @@ async def peser(request: Request, enfant_id: UUID, corps: Pesee):
         # z-score, statut et tendance sont calculés par le déclencheur de la base.
         ligne = await (
             await conn.execute(
-                """insert into weigh_ins (child_id, measured_at, weight_kg, height_cm) values (%s, %s, %s, %s)
+                """insert into weigh_ins (child_id, measured_at, weight_kg, height_cm, recorded_by)
+                   values (%s, %s, %s, %s, (select id from profiles where id = %s))
                    returning z_score, status, trend""",
-                (enfant_id, corps.date, corps.poids_kg, corps.taille_cm),
+                (enfant_id, corps.date, corps.poids_kg, corps.taille_cm, utilisateur),
             )
         ).fetchone()
+        await journaliser(
+            conn, utilisateur, "pesee", enfant_id,
+            {"date": corps.date.isoformat(), "poids_kg": corps.poids_kg, "taille_cm": corps.taille_cm},
+        )
+        # Les alertes de croissance viennent de la base (règles R6, R7) : on lance les règles pour
+        # cet enfant tout de suite, sans attendre le passage horaire. Les alertes qui ne tiennent
+        # plus sont fermées par le déclencheur de la pesée (sql/17_alertes_risque.sql).
+        await conn.execute("select * from run_rules(current_date, %s, false, 0)", (enfant_id,))
     return ligne
 
 
 @router.patch("/enfants/{enfant_id}/acte")
-async def acte(request: Request, enfant_id: UUID, corps: Acte):
-    async with request.app.state.pool.connection() as conn:
+async def acte(request: Request, enfant_id: UUID, corps: Acte, utilisateur: Utilisateur = None):
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        # L'acte de naissance : l'agent de santé seulement (caché à l'éducatrice).
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent",))
         await conn.execute(
             """update children set has_birth_certificate = %s,
                       birth_cert_resolved_at = case when %s then current_date end
                where id = %s""",
             (corps.valeur, corps.valeur, enfant_id),
         )
+        await journaliser(conn, utilisateur, "acte_naissance", enfant_id, {"obtenu": corps.valeur})
+        if not corps.valeur:
+            # Acte retiré : l'alerte « acte manquant » revient (règle R5).
+            await conn.execute("select * from run_rules(current_date, %s, false, 0)", (enfant_id,))
     return {"ok": True}
 
 
+class VisiteRelais(BaseModel):
+    """La mère relais est passée voir la famille (ou ne l'a pas trouvée)."""
+
+    action: Literal["visite_faite", "injoignable"]
+    note: str | None = Field(default=None, max_length=300)
+
+
+@router.post("/relais/{alerte_id}")
+async def visite_relais(request: Request, alerte_id: UUID, corps: VisiteRelais, utilisateur: Utilisateur = None):
+    """Alerte « visite » de la mère relais (sql/24_mere_relais.sql) : seulement dans son quartier.
+    La visite faite ferme son alerte ; l'alerte de l'agent reste jusqu'au vaccin. Le journal du
+    dossier garde la visite, que l'agent lit dans l'historique."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        a = await (
+            await conn.execute(
+                """select a.child_id, a.status, c.zone_id from alerts a join children c on c.id = a.child_id
+                    where a.id = %s and a.type = 'relais_visite' for update of a""",
+                (alerte_id,),
+            )
+        ).fetchone()
+        if a is None:
+            raise HTTPException(404, "visite introuvable")
+        if utilisateur is not None:
+            p = await (
+                await conn.execute(
+                    "select role, zone_id from profiles where id = %s and coalesce(active, true)", (utilisateur,)
+                )
+            ).fetchone()
+            if p is None or p["role"] not in ("relais", "admin"):
+                raise HTTPException(403, "action non permise pour ce compte")
+            if p["role"] == "relais" and p["zone_id"] != a["zone_id"]:
+                raise HTTPException(403, "cette famille n'est pas dans votre quartier")
+        if corps.action == "visite_faite":
+            await conn.execute(
+                "update alerts set status = 'resolved', resolved_at = now() where id = %s and status <> 'resolved'",
+                (alerte_id,),
+            )
+        else:
+            await conn.execute("update alerts set status = 'acknowledged' where id = %s and status = 'open'", (alerte_id,))
+        await journaliser(
+            conn, utilisateur, "alerte", a["child_id"],
+            {"type": "relais_visite", "action": corps.action, **({"note": corps.note.strip()} if corps.note and corps.note.strip() else {})},
+        )
+    return {"ok": True}
+
+
+class TraitementAlerte(BaseModel):
+    """L'agent (ou l'éducatrice) prend l'alerte en charge, ou la résout."""
+
+    action: Literal["prise_en_charge", "resolue"]
+
+
+@router.post("/alertes/{alerte_id}")
+async def traiter_alerte(request: Request, alerte_id: UUID, corps: TraitementAlerte, utilisateur: Utilisateur = None):
+    """Alerte de la table alerts : seulement une alerte destinée à son rôle, dans son centre ou sa garderie."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        a = await (
+            await conn.execute("select child_id, type, target_role, status from alerts where id = %s for update", (alerte_id,))
+        ).fetchone()
+        if a is None:
+            raise HTTPException(404, "alerte introuvable")
+        if a["target_role"] not in ("agent", "educatrice"):
+            raise HTTPException(403, "alerte non destinée à ce compte")
+        await enfant_accessible(conn, utilisateur, a["child_id"], (a["target_role"],))
+        if corps.action == "prise_en_charge":
+            await conn.execute("update alerts set status = 'acknowledged' where id = %s and status = 'open'", (alerte_id,))
+        else:
+            await conn.execute(
+                """update alerts set status = 'resolved', resolved_at = now()
+                   where id = %s and status in ('open', 'acknowledged')""",
+                (alerte_id,),
+            )
+        await journaliser(conn, utilisateur, "alerte", a["child_id"], {"type": a["type"], "action": corps.action})
+    return {"ok": True}
+
+
+@router.post("/enfants/{enfant_id}/consultation")
+async def consultation(request: Request, enfant_id: UUID, utilisateur: Utilisateur = None):
+    """L'utilisateur a ouvert le dossier de l'enfant : noté dans le journal des actions
+    (une fois par personne et par dossier toutes les 10 minutes)."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent", "educatrice"))
+        notee = await journaliser_consultation(conn, utilisateur, enfant_id)
+    return {"ok": True, "notee": notee}
+
+
 @router.post("/enfants/{enfant_id}/orientation", status_code=201)
-async def orientation(request: Request, enfant_id: UUID):
+async def orientation(request: Request, enfant_id: UUID, utilisateur: Utilisateur = None):
     """Vocal d'orientation après un dépistage « à orienter ».
 
     Il part par WhatsApp comme les autres messages : il apparaît dans le journal de
@@ -331,12 +640,14 @@ async def orientation(request: Request, enfant_id: UUID):
     la ligne restait dans le navigateur de l'éducatrice.
     """
     s = request.app.state
-    async with s.pool.connection() as conn:
+    async with s.pool.connection() as conn, conn.transaction():
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent", "educatrice"))
         ligne = await (
             await conn.execute(SQL_ORIENTATION, {"enfant": enfant_id, "simule": s.settings.simulation})
         ).fetchone()
-    if ligne is None:
-        raise HTTPException(404, "enfant ou responsable introuvable")
+        if ligne is None:
+            raise HTTPException(404, "enfant ou responsable introuvable")
+        await journaliser(conn, utilisateur, "orientation", enfant_id)
     return {"id": str(ligne["id"])}
 
 
@@ -352,7 +663,7 @@ async def presence(
 ):
     """Arrivée de l'enfant à la garderie (present = true), ou annulation d'un pointage erroné."""
     async with request.app.state.pool.connection() as conn, conn.transaction():
-        enfant = await _enfant_accessible(conn, utilisateur, enfant_id, ("educatrice",))
+        enfant = await enfant_accessible(conn, utilisateur, enfant_id, ("educatrice",))
         if corps.present:
             await conn.execute(
                 """insert into attendances (child_id, day, daycare_id, recorded_by)
@@ -362,6 +673,7 @@ async def presence(
             )
         else:
             await conn.execute("delete from attendances where child_id = %s and day = %s", (enfant_id, corps.date))
+        await journaliser(conn, utilisateur, "presence", enfant_id, {"date": corps.date.isoformat(), "present": corps.present})
     return {"ok": True}
 
 
@@ -379,7 +691,7 @@ async def depistage(
     """
     s = request.app.state
     async with s.pool.connection() as conn, conn.transaction():
-        enfant = await _enfant_accessible(conn, utilisateur, enfant_id, ("educatrice", "agent"))
+        enfant = await enfant_accessible(conn, utilisateur, enfant_id, ("educatrice", "agent"))
         await conn.execute(
             """insert into screenings (child_id, age_months, result, screened_at, daycare_id, recorded_by, answers)
                values (%s, %s, %s, %s, %s, (select id from profiles where id = %s), %s)
@@ -396,6 +708,45 @@ async def depistage(
                 Jsonb(corps.reponses) if corps.reponses is not None else None,
             ),
         )
+        await journaliser(conn, utilisateur, "depistage", enfant_id, {"age_mois": corps.age_mois, "resultat": corps.resultat})
+    return {"ok": True}
+
+
+class PassageSpecialiste(BaseModel):
+    """Après un dépistage « à orienter » : l'enfant a vu le spécialiste (sql/21_specialiste.sql)."""
+
+    age_mois: int = Field(ge=0, le=72)
+    vu_le: date
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/enfants/{enfant_id}/specialiste")
+async def specialiste(request: Request, enfant_id: UUID, corps: PassageSpecialiste, utilisateur: Utilisateur = None):
+    """L'agent note le passage chez le spécialiste : l'alerte « referral » de l'enfant se ferme."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent",))
+        ligne = await (
+            await conn.execute(
+                """update screenings set specialiste_vu_le = %s, specialiste_note = %s,
+                          specialiste_note_par = (select id from profiles where id = %s)
+                    where child_id = %s and age_months = %s and result = 'a_orienter'
+                    returning child_id""",
+                (corps.vu_le, (corps.note or "").strip() or None, utilisateur, enfant_id, corps.age_mois),
+            )
+        ).fetchone()
+        if ligne is None:
+            raise HTTPException(404, "aucun dépistage « à orienter » à cet âge")
+        # Plus aucun dépistage « à orienter » en attente : l'alerte se ferme.
+        await conn.execute(
+            """update alerts set status = 'resolved', resolved_at = now()
+                where child_id = %s and type = 'referral' and status in ('open', 'acknowledged')
+                  and not exists (select 1 from screenings s where s.child_id = %s
+                                   and s.result = 'a_orienter' and s.specialiste_vu_le is null)""",
+            (enfant_id, enfant_id),
+        )
+        await journaliser(
+            conn, utilisateur, "specialiste", enfant_id, {"age_mois": corps.age_mois, "vu_le": corps.vu_le.isoformat()}
+        )
     return {"ok": True}
 
 
@@ -409,7 +760,7 @@ async def signaler(
     """Problème signalé par l'éducatrice. Urgence vitale : l'UNICEF est alerté tout de suite.
     La suite (secours, parents, clôture) passe par PATCH /signalements/{id}."""
     async with request.app.state.pool.connection() as conn, conn.transaction():
-        enfant = await _enfant_accessible(conn, utilisateur, enfant_id, ("educatrice",))
+        enfant = await enfant_accessible(conn, utilisateur, enfant_id, ("educatrice",))
         ligne = await (
             await conn.execute(
                 """insert into daycare_incidents (child_id, daycare_id, center_id, kind, note, life_threatening,
@@ -431,6 +782,9 @@ async def signaler(
         ).fetchone()
         if corps.danger_vital:
             await conn.execute(SQL_ALERTE_UNICEF, (ligne["id"],))
+        await journaliser(
+            conn, utilisateur, "signalement", enfant_id, {"type": corps.type, "danger_vital": corps.danger_vital}
+        )
     return {"id": str(ligne["id"])}
 
 
@@ -453,7 +807,7 @@ async def suite_signalement(
             raise HTTPException(404, "signalement introuvable")
         if sig["closed_at"] is not None:
             raise HTTPException(409, "ce signalement est déjà clos")
-        await _enfant_accessible(conn, utilisateur, sig["child_id"], ("educatrice",))
+        await enfant_accessible(conn, utilisateur, sig["child_id"], ("educatrice",))
 
         if corps.action == "grave":
             # Le problème est devenu grave : l'UNICEF est alerté ; l'écran propose d'appeler les secours.
@@ -485,6 +839,10 @@ async def suite_signalement(
                 await conn.execute(SQL_ALERTE_UNICEF, (signalement_id,))
         else:
             await conn.execute("update daycare_incidents set closed_at = now() where id = %s", (signalement_id,))
+        await journaliser(
+            conn, utilisateur, "signalement_suite", sig["child_id"],
+            {"action": corps.action, **({"reponse": corps.reponse} if corps.reponse else {})},
+        )
     return {"ok": True}
 
 
@@ -510,38 +868,23 @@ async def signalement_vu(
     return {"ok": True}
 
 
-@router.post("/annonces", status_code=201)
-async def annoncer(request: Request, corps: Annonce):
-    """Annonce vocale ciblée : un message par famille, pas une ligne de campagne.
-
-    Une annonce doit arriver sur le téléphone de chaque mère et se compter dans le
-    journal : il faut donc une ligne `messages` par enfant ciblé.
-    """
-    s = request.app.state
-    async with s.pool.connection() as conn:
-        lignes = await (
-            await conn.execute(
-                """insert into messages (child_id, guardian_id, template_code, channel, language,
-                                         scheduled_for, sent_at, status, is_simulated)
-                   select c.id, g.id, %(modele)s, 'whatsapp', coalesce(g.language, 'ewe'),
-                          now(),
-                          case when %(simule)s::boolean then now() end,
-                          case when %(simule)s::boolean then 'sent' else 'scheduled' end,
-                          %(simule)s::boolean
-                   from children c
-                   join guardians g on g.child_id = c.id and g.is_primary
-                   left join zones z on z.id = c.zone_id
-                   where %(zone)s::text is null or z.name = %(zone)s::text
-                   returning id""",
-                {"modele": corps.modele, "zone": corps.zone, "simule": s.settings.simulation},
-            )
-        ).fetchall()
-    return {"familles": len(lignes)}
+# Annonces vocales du pilotage : apps/backend/app/annonces.py (règles de confidentialité).
 
 
 @router.post("/messages/{message_id}/ecoute")
-async def ecoute(request: Request, message_id: UUID):
-    async with request.app.state.pool.connection() as conn:
+async def ecoute(request: Request, message_id: UUID, utilisateur: Utilisateur = None):
+    """La mère a écouté le vocal sur le téléphone simulé de la démo.
+
+    Avec le vrai WhatsApp, l'écoute vient des accusés de lecture (webhook) : cette route ne sert
+    qu'en simulation, et seulement pour un enfant du centre de l'agent connecté.
+    """
+    if not request.app.state.settings.simulation:
+        raise HTTPException(409, "disponible seulement en mode simulation")
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        m = await (await conn.execute("select child_id from messages where id = %s", (message_id,))).fetchone()
+        if m is None:
+            raise HTTPException(404, "message introuvable")
+        await enfant_accessible(conn, utilisateur, m["child_id"], ("agent",))
         await conn.execute(
             "update messages set status = 'listened' where id = %s and status in ('sent', 'delivered')",
             (message_id,),

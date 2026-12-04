@@ -11,7 +11,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { TOUTES_DOSES } from "./pev";
-import type { Enfant, Langue, MessageEnvoye, Reponse, Role, Session, Sexe, Signalement } from "./types";
+import type { AlerteBase, CroissanceBase, Enfant, Langue, MessageEnvoye, Reponse, Role, Session, Sexe, Signalement } from "./types";
 import { centreDepuisNom } from "./voix";
 
 const URL_SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -40,17 +40,21 @@ export const EMAILS_DEMO: Record<Role, string> = {
   agent: "agent@example.com",
   educatrice: "educatrice@example.com",
   pilotage: "pilotage@example.com",
+  relais: "relais@example.com",
 };
 
 const FONCTIONS: Record<Role, string> = {
   agent: "Agent de santé",
   educatrice: "Éducatrice",
   pilotage: "District sanitaire du Golfe",
+  relais: "Mère relais du quartier",
 };
 
 type LigneProfil = {
   full_name: string | null;
   active?: boolean;
+  district_id?: number | null;
+  zone_id?: number | null;
   role: Role | "admin";
   health_centers: { name: string } | null;
   daycares: { name: string } | null;
@@ -66,8 +70,21 @@ async function profilDe(userId: string, email: string | undefined): Promise<Sess
   const p = data as unknown as LigneProfil | null;
   if (!p) throw new Error("Ce compte n'a pas encore de rôle. Demandez à l'administrateur de l'activer.");
   if (p.active === false) throw new Error("Ce compte est désactivé. Contactez le pilotage du district.");
-  // Un administrateur utilise l'interface de pilotage.
+  // Un administrateur (national) utilise l'interface de pilotage, sur tous les districts.
+  const admin = p.role === "admin";
   const role: Role = p.role === "admin" ? "pilotage" : p.role;
+  // District du compte de pilotage (sql/20_districts.sql). Avant ce script : pas de district.
+  let district: string | null = null;
+  if (p.district_id) {
+    const d = await supabase().from("districts").select("name").eq("id", p.district_id).maybeSingle();
+    district = (d.data as { name: string } | null)?.name ?? null;
+  }
+  // Mère relais : son quartier (sql/24_mere_relais.sql).
+  let quartier: string | null = null;
+  if (p.role === "relais" && p.zone_id) {
+    const z = await supabase().from("zones").select("name").eq("id", p.zone_id).maybeSingle();
+    quartier = (z.data as { name: string } | null)?.name ?? null;
+  }
   // Le lieu sert de périmètre : pour une éducatrice c'est sa garderie, jamais son centre.
   const lieu =
     role === "educatrice"
@@ -76,14 +93,34 @@ async function profilDe(userId: string, email: string | undefined): Promise<Sess
   return {
     role,
     nom: p.full_name || email || "Utilisateur",
-    fonction: FONCTIONS[role],
-    lieu,
+    fonction: admin ? "Administration nationale" : role === "pilotage" && district ? `District sanitaire du ${district}` : FONCTIONS[role],
+    lieu: admin ? "Tous les districts" : role === "pilotage" && district ? `District du ${district}` : role === "relais" ? (quartier ?? "Quartier") : lieu,
+    admin,
+    district,
   };
 }
 
-/** Connexion par e-mail et mot de passe. Renvoie la session de l'application (rôle, nom, lieu). */
+/**
+ * Connexion par e-mail et mot de passe. Renvoie la session de l'application (rôle, nom, lieu).
+ * Elle passe par le serveur de l'application (/api/connexion), qui bloque la connexion après
+ * plusieurs essais ratés, puis ouvre la session Supabase avec les jetons reçus.
+ */
 export async function seConnecter(email: string, motDePasse: string): Promise<Session> {
-  const { data, error } = await supabase().auth.signInWithPassword({ email: email.trim(), password: motDePasse });
+  let r: Response;
+  try {
+    r = await fetch("/api/connexion", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: email.trim(), motDePasse }),
+    });
+  } catch {
+    throw new ErreurReseau();
+  }
+  const corps = (await r.json().catch(() => ({}))) as { detail?: string; access_token?: string; refresh_token?: string };
+  if (!r.ok || !corps.access_token || !corps.refresh_token) {
+    throw new Error(corps.detail || "E-mail ou mot de passe incorrect.");
+  }
+  const { data, error } = await supabase().auth.setSession({ access_token: corps.access_token, refresh_token: corps.refresh_token });
   if (error || !data.user) throw new Error("E-mail ou mot de passe incorrect.");
   try {
     return await profilDe(data.user.id, data.user.email);
@@ -152,6 +189,13 @@ const CODES_BASE: Record<string, string> = {
   CROISSANCE: "croissance",
   VITAMINE_A: "rappel_vitamine_a",
   DEPARASITAGE: "rappel_deparasitage",
+  // Conseil nutrition de la semaine (règle R13) : un vocal par tranche d'âge (audios du 4 déc.).
+  NUTRITION_0_5: "nutrition_0_5",
+  NUTRITION_6_8: "nutrition_6_8",
+  NUTRITION_9_11: "nutrition_9_11",
+  NUTRITION_12_23: "nutrition_12_23",
+  NUTRITION_24_59: "nutrition_24_59",
+  NUTRITION_SUIVI: "nutrition_suivi",
 };
 
 const LANGUES: Record<string, Langue> = { ewe: "ewe", mina: "mina", kabiye: "kabiye", fr: "francais" };
@@ -184,8 +228,17 @@ type LigneEnfant = {
   daycares: { name: string } | null;
   guardians: { name: string | null; phone: string; language: string; is_primary: boolean }[];
   appointments: { status: string; done_at: string | null; vaccine_schedule: { vaccine_code: string; dose: number } | null }[];
-  weigh_ins: { measured_at: string; weight_kg: number; height_cm: number | null }[];
+  weigh_ins: {
+    measured_at: string;
+    weight_kg: number;
+    height_cm: number | null;
+    status?: CroissanceBase["statut"];
+    trend?: CroissanceBase["tendance"];
+    status_indicator?: CroissanceBase["indicateur"];
+  }[];
 };
+
+type LigneAlerte = { id: string; child_id: string; type: string; status: AlerteBase["statut"]; created_at: string };
 
 type LigneMessage = {
   id: string;
@@ -244,6 +297,15 @@ async function lireActes(sb: SupabaseClient): Promise<{ child_id: string; has_bi
   }));
 }
 
+type LigneDepistage = { child_id: string; age_months: number; result: Enfant["depistages"][string]; specialiste_vu_le?: string | null };
+
+/** Dépistages, avec le passage chez le spécialiste (sql/21_specialiste.sql) quand la colonne existe. */
+async function lireDepistages(sb: SupabaseClient): Promise<LigneDepistage[]> {
+  const avec = await sb.from("screenings").select("child_id, age_months, result, specialiste_vu_le");
+  if (!avec.error) return (avec.data ?? []) as LigneDepistage[];
+  return lireGarderie<LigneDepistage>(sb.from("screenings").select("child_id, age_months, result"), "dépistages");
+}
+
 /** Date-heure locale sans fuseau (format utilisé par les écrans). */
 function dateLocale(horodatage: string) {
   const d = new Date(horodatage);
@@ -259,7 +321,7 @@ export async function chargerDepuisBase(): Promise<{
   const sb = supabase();
   // Présences des 120 derniers jours : assez pour l'écran du jour et l'historique récent.
   const depuis = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
-  const [enf, msg, presences, depistages, signalements] = await Promise.all([
+  const [enf, msg, presences, depistages, signalements, alertes, risques, fusionnes] = await Promise.all([
     sb
       .from("children")
       .select(
@@ -267,7 +329,7 @@ export async function chargerDepuisBase(): Promise<{
          health_centers(name), zones(name), daycares(name),
          guardians(name, phone, language, is_primary),
          appointments(status, done_at, vaccine_schedule(vaccine_code, dose)),
-         weigh_ins(measured_at, weight_kg, height_cm)`,
+         weigh_ins(measured_at, weight_kg, height_cm, status, trend, status_indicator)`,
       )
       .order("created_at", { ascending: false }),
     sb
@@ -277,14 +339,21 @@ export async function chargerDepuisBase(): Promise<{
       .order("sent_at", { ascending: false })
       .limit(1000),
     lireGarderie<{ child_id: string; day: string }>(sb.from("attendances").select("child_id, day").gte("day", depuis), "présences"),
-    lireGarderie<{ child_id: string; age_months: number; result: Enfant["depistages"][string] }>(
-      sb.from("screenings").select("child_id, age_months, result"),
-      "dépistages",
-    ),
+    lireDepistages(sb),
     lireGarderie<LigneSignalement>(
       sb.from("daycare_incidents").select("*, daycares(name)").order("created_at", { ascending: false }).limit(200),
       "signalements",
     ),
+    // Alertes de la base, filtrées par rôle et par centre (sql/17_alertes_risque.sql) : l'application
+    // ne les recalcule plus.
+    lireGarderie<LigneAlerte>(
+      sb.from("alerts").select("id, child_id, type, status, created_at").in("status", ["open", "acknowledged"]).limit(5000),
+      "alertes",
+    ),
+    // Score de risque d'abandon : réservé à l'agent (son centre). Liste vide pour les autres rôles.
+    lireGarderie<{ child_id: string; risk_score: number }>(sb.from("v_risque_enfants").select("child_id, risk_score"), "scores de risque"),
+    // Dossiers réunis (anti-doublon, sql/18_doublons.sql) : l'ancienne carte QR mène au dossier gardé.
+    lireGarderie<{ ancien_id: string; nouveau_id: string }>(sb.from("enfants_fusionnes").select("ancien_id, nouveau_id"), "dossiers réunis"),
   ]);
   if (enf.error) throw new Error(`Lecture des enfants : ${enf.error.message}`);
   if (msg.error) throw new Error(`Lecture des messages : ${msg.error.message}`);
@@ -316,7 +385,21 @@ export async function chargerDepuisBase(): Promise<{
   const presencesParEnfant = new Map<string, string[]>();
   for (const p of presences) presencesParEnfant.set(p.child_id, [...(presencesParEnfant.get(p.child_id) ?? []), p.day]);
   const depistagesParEnfant = new Map<string, Enfant["depistages"]>();
-  for (const d of depistages) depistagesParEnfant.set(d.child_id, { ...depistagesParEnfant.get(d.child_id), [String(d.age_months)]: d.result });
+  const specialistesParEnfant = new Map<string, Record<string, string | null>>();
+  for (const d of depistages) {
+    depistagesParEnfant.set(d.child_id, { ...depistagesParEnfant.get(d.child_id), [String(d.age_months)]: d.result });
+    if (d.result === "a_orienter") {
+      specialistesParEnfant.set(d.child_id, { ...specialistesParEnfant.get(d.child_id), [String(d.age_months)]: d.specialiste_vu_le ?? null });
+    }
+  }
+
+  const alertesParEnfant = new Map<string, AlerteBase[]>();
+  for (const a of alertes) {
+    alertesParEnfant.set(a.child_id, [...(alertesParEnfant.get(a.child_id) ?? []), { id: a.id, type: a.type, statut: a.status, creeLe: a.created_at }]);
+  }
+  const risqueParEnfant = new Map(risques.map((r) => [r.child_id, Number(r.risk_score)]));
+  const anciensParEnfant = new Map<string, string[]>();
+  for (const f of fusionnes) anciensParEnfant.set(f.nouveau_id, [...(anciensParEnfant.get(f.nouveau_id) ?? []), f.ancien_id]);
 
   const enfants: Enfant[] = [];
   for (const l of (enf.data ?? []) as unknown as LigneEnfant[]) {
@@ -330,6 +413,7 @@ export async function chargerDepuisBase(): Promise<{
       const id = doseDepuisBase(a.vaccine_schedule.vaccine_code, a.vaccine_schedule.dose);
       if (id) vaccins[id] = a.done_at;
     }
+    const derniere = [...l.weigh_ins].sort((a, b) => b.measured_at.localeCompare(a.measured_at))[0];
     enfants.push({
       id: l.id,
       prenom: l.first_name,
@@ -356,7 +440,14 @@ export async function chargerDepuisBase(): Promise<{
       reponses: (reponsesParEnfant.get(l.id) ?? []).sort((a, b) => a.date.localeCompare(b.date)),
       presences: (presencesParEnfant.get(l.id) ?? []).sort((a, b) => b.localeCompare(a)),
       depistages: depistagesParEnfant.get(l.id) ?? {},
+      specialistes: specialistesParEnfant.get(l.id) ?? {},
       demo: !l.is_demo, // enfants inscrits pendant la démo, pas ceux du seed
+      alertesBase: alertesParEnfant.get(l.id) ?? [],
+      risque: risqueParEnfant.get(l.id) ?? null,
+      anciensIds: anciensParEnfant.get(l.id) ?? [],
+      croissanceBase: derniere
+        ? { statut: derniere.status ?? null, indicateur: derniere.status_indicator ?? null, tendance: derniere.trend ?? null, date: derniere.measured_at }
+        : null,
     });
   }
 
@@ -404,6 +495,34 @@ export function fusionnerLocal(base: Enfant[], avant: Enfant[]): Enfant[] {
       reponses: e.reponses.map((r) => (traitees.has(`${r.date}|${r.choix}`) ? { ...r, traitee: true } : r)),
     };
   });
+}
+
+// ---------- Journal des actions (sql/16_journal_actions.sql) ----------
+
+export type LigneJournal = {
+  id: number;
+  at: string;
+  acteur_nom: string | null;
+  acteur_role: string | null;
+  action: string;
+  details: Record<string, unknown> | null;
+};
+
+/** Historique d'un dossier : qui a inscrit, vacciné, pesé ou consulté, et quand (agent de son centre). */
+export async function lireJournal(enfantId: string, anciensIds: string[] = []): Promise<LigneJournal[]> {
+  // Dossiers réunis (anti-doublon) : leur historique suit le dossier gardé.
+  const { data, error } = await supabase()
+    .from("journal_actions")
+    .select("id, at, acteur_nom, acteur_role, action, details")
+    .in("child_id", [enfantId, ...anciensIds])
+    .order("at", { ascending: false })
+    .limit(200);
+  if (error) {
+    // Script 16 pas encore exécuté : pas d'historique, sans bloquer le dossier.
+    if (error.code === "42P01" || error.code === "PGRST205" || /does not exist|schema cache/i.test(error.message)) return [];
+    throw new Error(`Lecture de l'historique : ${error.message}`);
+  }
+  return (data ?? []) as LigneJournal[];
 }
 
 // ---------- Écriture (backend) ----------

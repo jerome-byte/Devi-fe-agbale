@@ -55,28 +55,46 @@ Garde-fous :
 | `POST /admin/demo/{child_id}/{J-2\|J-1\|J0\|MISSED_3\|MISSED_7}` | Avance rapide **avec envoi réel** |
 | `POST /admin/demo/{child_id}/reset` | Remet l'enfant à zéro entre deux répétitions |
 | `GET /admin/messages?statut=failed` | Journal des derniers messages |
-| `POST /simulation/reponse` `{"telephone": "...", "cle": 2}` | Simule la maman qui touche « 2 » (mode simulation) |
-| `POST /app/enfants` | Inscription : enfant, tuteur, vaccins déjà faits, première pesée, message de bienvenue |
+| `POST /simulation/reponse` `{"telephone": "...", "cle": 2}` | Simule la maman qui touche « 2 » (mode simulation) ; `cle: 0` : elle ne veut plus d'annonces |
+| `POST /app/enfants` | Inscription : enfant, tuteur, vaccins déjà faits, première pesée, message de bienvenue. Si l'enfant est déjà inscrit (prénom, date de naissance et téléphone concordent), son dossier est complété (`complete: true`) ; `doublon_de` / `pas_doublon_de` : choix de l'agent en cas de doute |
 | `POST /app/enfants/{id}/vaccins` | Doses faites ce jour |
+| `POST /app/enfants/doublons` `{"prenom", "naissance", "telephone"}` | Agent : dossiers qui ressemblent à l'enfant avant de l'inscrire (`sur` ou `doute`, numéro masqué) |
+| `GET /app/doublons` | Agent : doutes à trancher dans son centre |
+| `POST /app/doublons/{id}` `{"decision": "meme" \| "different"}` | Agent : même enfant (dossiers réunis) ou enfants différents |
 | `POST /app/enfants/{id}/pesees` | Pesée (et taille) ; renvoie le z-score et le statut calculés par la base |
 | `PATCH /app/enfants/{id}/acte` | Acte de naissance obtenu ou non |
-| `POST /app/messages/{id}/ecoute` | Vocal écouté dans le téléphone simulé |
+| `POST /app/relais/{alerte_id}` `{"action": "visite_faite" \| "injoignable", "note"}` | Mère relais : visite d'une famille de son quartier (journal du dossier) |
+| `POST /app/alertes/{id}` `{"action": "prise_en_charge" \| "resolue"}` | L'agent (ou l'éducatrice) traite une alerte de la table `alerts` qui lui est destinée |
+| `POST /app/enfants/{id}/specialiste` `{"age_mois", "vu_le", "note"}` | Agent : passage chez le spécialiste après un dépistage « à orienter » ; ferme l'alerte `referral` |
+| `POST /app/enfants/{id}/consultation` | Le dossier a été ouvert : noté dans le journal des actions (une fois toutes les 10 minutes) |
+| `POST /app/messages/{id}/ecoute` | Vocal écouté dans le téléphone simulé (simulation seulement) |
+| `GET /app/annonces/cible?zone_id=` | Pilotage : familles qu'atteindrait l'annonce (calcul du serveur), seuils et annonces de la semaine |
+| `GET /app/annonces` | Pilotage : journal des annonces (qui a enregistré, qui a validé, quand, combien de familles, écoutes) |
+| `POST /app/annonces` `{"modele", "zone_id"}` | Pilotage : brouillon d'annonce (20 familles au moins, message « Annonce » sans prénom ni centre) |
+| `POST /app/annonces/{id}/valider` | Pilotage : une autre personne valide, l'annonce part (une fois par famille ; 2 par semaine au plus) |
+| `POST /app/annonces/{id}/annuler` | Pilotage : brouillon annulé |
+| `POST /connexion/verifier` `{"email", "ip"}` | Connexion bloquée ? (5 échecs par e-mail en 15 min, 20 par IP) ; appelé par `/api/connexion` de l'application |
+| `POST /connexion/resultat` `{"email", "ip", "reussi"}` | Note un essai de connexion |
 
 ### Structures et comptes (pilotage)
 
 | Route | Rôle |
 |---|---|
-| `POST /admin/zones` | Nouvelle zone : `nom`, `commune` (facultatif) |
+| `GET /admin/districts` | Districts (le sien pour le pilotage, tous pour l'administrateur) |
+| `POST /admin/districts` | Administrateur : nouveau district `nom`, `region` |
+| `POST /admin/zones` | Nouvelle zone : `nom`, `commune` (facultatif) ; `district_id` pour l'administrateur (le pilotage : son district) |
 | `GET /admin/structures` | Zones, hôpitaux, centres de santé et garderies, avec leur nombre de comptes et d'enfants |
 | `POST /admin/structures` | Nouvelle structure : `type` (`hopital`, `centre`, `garderie`), `nom`, `zone_id`, `centre_id` (garderie) |
-| `GET /admin/comptes` | Comptes des agents et des éducatrices |
-| `POST /admin/comptes` | Nouveau compte : `nom`, `email`, `role` (`agent`, `educatrice`), `structure_id` ; renvoie le mot de passe provisoire, une seule fois |
+| `GET /admin/comptes` | Comptes des agents et des éducatrices du district (l'administrateur : tous les comptes) |
+| `POST /admin/comptes` | Nouveau compte : `nom`, `email`, `role` (`agent`, `educatrice` avec `structure_id` ; `relais` avec `zone_id` ; administrateur seulement : `pilotage` avec `district_id`, `admin`) ; renvoie le mot de passe provisoire, une seule fois |
 | `PATCH /admin/comptes/{id}` | `{"actif": false}` désactive le compte (plus de connexion, plus de lecture), `true` le réactive |
 | `POST /admin/comptes/{id}/mot-de-passe` | Nouveau mot de passe provisoire |
 
 Ces routes créent les comptes dans Supabase Auth avec `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY`, qui ne vivent que sur le serveur du backend. Dans l'application, seul le rôle pilotage peut les appeler. Exécuter d'abord `sql/07_comptes_structures.sql`.
 
 Les routes `/app` servent l'application (`apps/frontend`), qui les appelle par sa route serveur `/api/backend`. Les routes `/app`, `/admin` et `/simulation` exigent l'en-tête `Authorization: Bearer <ADMIN_TOKEN>`. La documentation interactive est sur `/docs`.
+
+**Contrôles d'accès (audit du 3 décembre, `docs/audit_securite_3dec.md`)** : le relais transmet l'utilisateur connecté (`x-devi-utilisateur`) ; chaque route `/app/enfants/{id}/…` vérifie qu'il agit sur un enfant de son centre (agent) ou de sa garderie (éducatrice) ; vaccins et acte de naissance : agent seulement. `/admin/demo/…` et `/simulation/reponse` : agent du centre de l'enfant, et seulement si la démo est active (`parametres.demo_active`). `/admin/zones|structures|comptes` et `/app/annonces` : pilotage ou administrateur, revérifié dans la base. Le webhook WhatsApp exige toujours `WHATSAPP_APP_SECRET` (signature de Meta), même en simulation.
 
 ## Brancher WhatsApp (mode live)
 
