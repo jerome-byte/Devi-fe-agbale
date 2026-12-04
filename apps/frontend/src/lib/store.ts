@@ -5,7 +5,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { ajouterJours, ecartJours, iso } from "./dates";
 import { backend, chargerDepuisBase, doseVersBase, estErreurReseau, fusionnerLocal, seDeconnecter, sessionActuelle } from "./base";
 import { prochainRdv } from "./pev";
-import type { AlerteProtection, Enfant, MessageEnvoye, Pesee, Role, Session, Signalement, TypeProbleme } from "./types";
+import type { Enfant, MessageEnvoye, Pesee, Role, Session, Signalement, TypeProbleme } from "./types";
 
 /** Libellés des comptes de démonstration (créés dans Supabase), affichés sur la page de connexion. */
 export const COMPTES_DEMO: Record<Role, Pick<Session, "role" | "nom" | "fonction">> = {
@@ -41,8 +41,6 @@ type Etat = {
   simules: string[];
   /** Problèmes signalés par la garderie (l'éducatrice voit les siens, l'agent ceux transmis à son centre). */
   signalements: Signalement[];
-  /** Enfants en danger transmis à l'UNICEF : seul le pilotage en reçoit. */
-  protections: AlerteProtection[];
   /** Dernière erreur de lecture ou d'écriture dans la base (affichée en bandeau). */
   erreur: string | null;
   /** Pas de réseau au dernier essai : l'écran montre les données du dernier chargement. */
@@ -60,8 +58,6 @@ export type ActionEnAttente = {
   libelle: string;
   creeLe: string;
 };
-
-export type CategorieProtection = "violence_physique" | "negligence" | "violence_sexuelle" | "exploitation" | "autre";
 
 export type SuiteSignalement =
   | { action: "grave" }
@@ -84,13 +80,11 @@ type Actions = {
   traiterEmpechement: (id: string) => void;
   pointer: (id: string) => void;
   depister: (id: string, age: number, resultat: Enfant["depistages"][string], reponses?: Record<string, boolean>) => void;
-  /** Signalement confidentiel d'un enfant en danger (personne ne peut le relire dans l'application). */
-  proteger: (id: string, signalement: { categorie: CategorieProtection; note?: string; appel1011: boolean }) => Promise<void>;
   /** Crée un signalement et renvoie son identifiant. */
   signaler: (id: string, probleme: { type: TypeProbleme; note?: string; dangerVital: boolean }) => Promise<string>;
   suivreSignalement: (signalementId: string, suite: SuiteSignalement) => Promise<void>;
-  /** Pilotage (UNICEF) : alerte grave prise en charge. */
-  marquerPrisEnCharge: (type: "signalement" | "protection", id: string) => Promise<void>;
+  /** Pilotage (UNICEF) : urgence vitale prise en charge. */
+  marquerPrisEnCharge: (id: string) => Promise<void>;
   envoyerAnnonce: (messageId: string, cible: string, nbFamilles: number) => Promise<number>;
   revenirAujourdhui: () => void;
   reinitialiser: () => void;
@@ -181,13 +175,12 @@ export const useStore = create<Etat & Actions>()(
         dernierInscrit: null,
         simules: [],
         signalements: [],
-        protections: [],
         erreur: null,
         horsLigne: false,
         enAttente: [],
 
         ouvrirSession: (session) => {
-          set({ session, enfants: [], messages: [], signalements: [], protections: [], erreur: null });
+          set({ session, enfants: [], messages: [], signalements: [], erreur: null });
           void get().rafraichir();
         },
         deconnecter: () => {
@@ -198,7 +191,7 @@ export const useStore = create<Etat & Actions>()(
           // sert pour rejoindre l'enfant après un changement de rôle (étapes 2 et 3).
           // Les actions en attente appartiennent au compte qui les a faites : elles ne doivent pas
           // partir avec la session d'un autre compte. Le bandeau prévient avant de se déconnecter.
-          set({ session: null, enfants: [], messages: [], signalements: [], protections: [], decalageJours: 0, enAttente: [], horsLigne: false });
+          set({ session: null, enfants: [], messages: [], signalements: [], decalageJours: 0, enAttente: [], horsLigne: false });
           void seDeconnecter();
         },
 
@@ -319,8 +312,8 @@ export const useStore = create<Etat & Actions>()(
         depister: (id, age, resultat, reponses) => {
           const cle = String(age);
           majEnfant(id, (e) => ({ ...e, depistages: { ...e.depistages, [cle]: resultat } }));
-          // Le résultat est enregistré dans la base ; « à orienter » envoie aussi le vocal
-          // d'orientation aux parents. Sans réseau, il attend le retour du réseau. Si la base le
+          // Le résultat est enregistré dans la base (« à orienter » : l'éducatrice propose aux parents
+          // d'aller consulter, rien n'est envoyé). Sans réseau, il attend le retour du réseau. Si la base le
           // refuse, le rechargement efface la marque : l'écran n'affiche pas un résultat non enregistré.
           const prenom = get().enfants.find((e) => e.id === id)?.prenom ?? "l'enfant";
           ecrireOuAttendre({
@@ -346,15 +339,6 @@ export const useStore = create<Etat & Actions>()(
           }
         },
 
-        proteger: async (id, s) => {
-          try {
-            await backend(`app/enfants/${id}/protection`, "POST", { categorie: s.categorie, note: s.note, appel_1011: s.appel1011 });
-          } catch (e) {
-            set(estErreurReseau(e) ? { horsLigne: true } : { erreur: (e as Error).message });
-            throw e;
-          }
-        },
-
         suivreSignalement: async (signalementId, suite) => {
           try {
             await backend(`app/signalements/${signalementId}`, "PATCH", suite);
@@ -365,9 +349,9 @@ export const useStore = create<Etat & Actions>()(
           }
         },
 
-        marquerPrisEnCharge: async (type, id) => {
+        marquerPrisEnCharge: async (id) => {
           try {
-            await backend(`app/${type === "signalement" ? "signalements" : "protection"}/${id}/vu`, "POST", {});
+            await backend(`app/signalements/${id}/vu`, "POST", {});
             await get().rafraichir();
           } catch (e) {
             set(estErreurReseau(e) ? { horsLigne: true } : { erreur: (e as Error).message });
@@ -417,7 +401,6 @@ export const useStore = create<Etat & Actions>()(
             set((s) => ({
               enfants: fusionnerLocal(base.enfants, s.enfants),
               signalements: base.signalements,
-              protections: base.protections,
               // annonces et orientations restent locales (id commençant par « n »)
               messages: [...base.messages, ...s.messages.filter((m) => m.id.startsWith("n"))].sort((a, b) =>
                 b.date.localeCompare(a.date),
@@ -490,7 +473,7 @@ export const useStore = create<Etat & Actions>()(
             useStore.setState({ session });
             await useStore.getState().rafraichir();
           } else {
-            useStore.setState({ session: null, enfants: [], messages: [], signalements: [], protections: [] });
+            useStore.setState({ session: null, enfants: [], messages: [], signalements: [] });
           }
           useStore.setState({ hydrate: true });
         })();

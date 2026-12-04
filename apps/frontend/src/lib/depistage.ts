@@ -1,13 +1,18 @@
 /**
- * Questionnaire de dépistage aux âges clés : MAQUETTE.
+ * Questionnaire de dépistage aux âges clés (9, 18, 24, 36 et 48 mois).
  *
- * Questions et règle de résultat rédigées par l'équipe le 2 décembre, en attendant celles
- * du référent médical (Gerson) et la validation par des pédiatres (dossier, module 5).
- * Elles ne reprennent aucun outil existant mot pour mot. Le résultat n'est jamais un
- * diagnostic : « rien à signaler », « à surveiller » ou « à orienter ».
+ * Questions, âges et règle de résultat validés par le référent médical, Gerson Akagbe, le
+ * 2 décembre 2026 (docs/Validation_Gerson_garderie.docx), avec ses corrections :
+ * - 9 mois : « passer un objet d'une main à l'autre » relève de la préhension ;
+ * - « Relation aux autres » devient « Sociabilité » ;
+ * - la marche : avec appui entre 12 et 14 mois, autonome entre 14 et 24 mois (questions de
+ *   18 et 24 mois réécrites) ;
+ * - « à orienter » : on propose aux parents d'aller consulter, ou on les oriente vers un
+ *   pédiatre pour un suivi (plus de vocal d'orientation automatique).
+ * Le résultat n'est jamais un diagnostic : « rien à signaler », « à surveiller » ou « à orienter ».
  */
 
-export type Domaine = "motricite" | "langage" | "audition" | "vision" | "social";
+export type Domaine = "motricite" | "prehension" | "langage" | "audition" | "vision" | "social";
 
 export type Question = {
   id: string;
@@ -21,10 +26,11 @@ export type Question = {
 
 export const LIBELLE_DOMAINE: Record<Domaine, string> = {
   motricite: "Motricité",
+  prehension: "Préhension",
   langage: "Langage",
   audition: "Audition",
   vision: "Vision",
-  social: "Relation aux autres",
+  social: "Sociabilité",
 };
 
 /** Question posée à tous les âges : un retour en arrière est toujours un signe d'alerte. */
@@ -39,7 +45,7 @@ const PERTE_ACQUIS = (age: number): Question => ({
 export const QUESTIONNAIRES: Record<number, Question[]> = {
   9: [
     { id: "q9_assis", domaine: "motricite", texte: "Tient-il assis tout seul, sans appui ?", attendu: true },
-    { id: "q9_mains", domaine: "motricite", texte: "Prend-il un petit objet et le passe-t-il d'une main à l'autre ?", attendu: true },
+    { id: "q9_mains", domaine: "prehension", texte: "Prend-il un petit objet et le passe-t-il d'une main à l'autre ?", attendu: true },
     { id: "q9_sons", domaine: "langage", texte: "Fait-il des sons répétés comme « ba-ba » ou « da-da » ?", attendu: true },
     { id: "q9_bruit", domaine: "audition", texte: "Tourne-t-il la tête vers une voix ou un bruit qui vient de côté ?", attendu: true },
     { id: "q9_suit", domaine: "vision", texte: "Suit-il des yeux un objet qu'on déplace devant lui ?", attendu: true },
@@ -47,7 +53,8 @@ export const QUESTIONNAIRES: Record<number, Question[]> = {
     PERTE_ACQUIS(9),
   ],
   18: [
-    { id: "q18_marche", domaine: "motricite", texte: "Marche-t-il tout seul ?", attendu: true },
+    // Gerson : marche avec appui entre 12 et 14 mois, marche autonome entre 14 et 24 mois.
+    { id: "q18_marche", domaine: "motricite", texte: "Marche-t-il, au moins en se tenant (à une main ou à un meuble) ?", attendu: true },
     { id: "q18_mots", domaine: "langage", texte: "Dit-il au moins trois mots, en plus de « maman » et « papa » ?", attendu: true },
     { id: "q18_consigne", domaine: "audition", texte: "Comprend-il une consigne simple sans geste (« donne-moi la balle ») ?", attendu: true },
     { id: "q18_pointe", domaine: "social", texte: "Montre-t-il du doigt ce qu'il veut ou ce qui l'intéresse ?", attendu: true },
@@ -56,7 +63,7 @@ export const QUESTIONNAIRES: Record<number, Question[]> = {
     PERTE_ACQUIS(18),
   ],
   24: [
-    { id: "q24_court", domaine: "motricite", texte: "Court-il sans tomber souvent ?", attendu: true },
+    { id: "q24_marche", domaine: "motricite", texte: "Marche-t-il tout seul, sans appui ?", attendu: true },
     { id: "q24_deux_mots", domaine: "langage", texte: "Met-il deux mots ensemble (« donne eau », « maman partie ») ?", attendu: true },
     { id: "q24_corps", domaine: "langage", texte: "Montre-t-il une partie du corps quand on la nomme ?", attendu: true },
     { id: "q24_appel", domaine: "audition", texte: "Entend-il quand on l'appelle de loin, sans le voir ?", attendu: true },
@@ -93,8 +100,9 @@ export const LIBELLE_RESULTAT: Record<ResultatDepistage, string> = {
 };
 
 /**
- * Règle de la maquette (à valider par Gerson) :
- * - une perte d'acquis, ou au moins deux réponses inattendues : à orienter ;
+ * Règle validée par Gerson (2 décembre) :
+ * - une perte d'acquis, ou au moins deux réponses inattendues : à orienter (proposer aux
+ *   parents d'aller consulter, ou les orienter vers un pédiatre) ;
  * - une seule réponse inattendue : à surveiller (on refait les questions au prochain mois) ;
  * - sinon : rien à signaler.
  */

@@ -1,10 +1,10 @@
 "use client";
 
-// Questionnaire de dépistage aux âges clés (maquette, lib/depistage.ts).
+// Questionnaire de dépistage aux âges clés (lib/depistage.ts), validé par Gerson le 2 décembre.
 // Une question à la fois serait plus lente sur le terrain : toutes les questions sont sur
 // une page, avec deux gros boutons Oui / Non chacune, et le résultat suggéré en bas.
 
-import { Check } from "lucide-react";
+import { Check, PhoneCall } from "lucide-react";
 import { useMemo, useState } from "react";
 import { LIBELLE_DOMAINE, LIBELLE_RESULTAT, QUESTIONNAIRES, resultatSuggere, type ResultatDepistage } from "@/lib/depistage";
 import { useStore } from "@/lib/store";
@@ -17,7 +17,7 @@ export const TON_RESULTAT: Record<ResultatDepistage, Ton> = { ok: "ok", a_survei
 const EXPLICATION: Record<ResultatDepistage, string> = {
   ok: "Les réponses correspondent à ce qu'on attend à cet âge.",
   a_surveiller: "Une réponse est inattendue : on repose les questions dans un mois. Rien n'est envoyé aux parents.",
-  a_orienter: "Les parents reçoivent le vocal d'orientation vers l'agent de santé. Ce n'est jamais un diagnostic.",
+  a_orienter: "Proposez aux parents d'aller consulter, ou orientez-les vers un pédiatre pour un suivi. Ce n'est jamais un diagnostic.",
 };
 
 export function FenetreQuestionnaire({ enfant, age, onFermer }: { enfant: Enfant; age: number; onFermer: () => void }) {
@@ -32,8 +32,8 @@ export function FenetreQuestionnaire({ enfant, age, onFermer }: { enfant: Enfant
   return (
     <Fenetre titre={`${enfant.prenom} : questionnaire des ${age} mois`} onFermer={onFermer}>
       <div className="space-y-4 p-4">
-        <p className="rounded-md bg-warn-soft px-3 py-2 text-[0.85rem] text-warn">
-          Maquette : questions à valider par le référent médical et des pédiatres avant toute utilisation réelle.
+        <p className="rounded-md bg-card-muted px-3 py-2 text-[0.85rem] text-fg-soft">
+          Questions validées par le référent médical de l&apos;équipe. Le résultat n&apos;est jamais un diagnostic.
         </p>
         <p className="text-[0.9rem] text-fg-soft">Posez les questions à la personne qui s&apos;occupe de l&apos;enfant, ou observez-le.</p>
 
@@ -100,6 +100,14 @@ export function FenetreQuestionnaire({ enfant, age, onFermer }: { enfant: Enfant
                 {EXPLICATION[final]}
                 {inattendues.length > 0 && ` Réponses à noter : ${inattendues.map((q) => LIBELLE_DOMAINE[q.domaine].toLowerCase()).join(", ")}.`}
               </p>
+              {final === "a_orienter" && enfant.mere.telephone && (
+                <a
+                  href={`tel:${enfant.mere.telephone.replace(/[^\d+]/g, "")}`}
+                  className="inline-flex h-10 items-center gap-2 rounded-md bg-primary-600 px-3.5 text-[0.92rem] font-medium text-white hover:bg-primary-700 dark:bg-primary-500"
+                >
+                  <PhoneCall size={17} /> Appeler les parents ({enfant.mere.telephone})
+                </a>
+              )}
             </>
           )}
           <div className="flex justify-end">
@@ -123,7 +131,7 @@ export function FenetreQuestionnaire({ enfant, age, onFermer }: { enfant: Enfant
 export function PastilleDepistage({ r }: { r: ResultatDepistage }) {
   return (
     <Pastille ton={TON_RESULTAT[r]} point>
-      {r === "a_orienter" ? "Orienté vers un spécialiste" : LIBELLE_RESULTAT[r]}
+      {r === "a_orienter" ? "À orienter : consultation proposée" : LIBELLE_RESULTAT[r]}
     </Pastille>
   );
 }

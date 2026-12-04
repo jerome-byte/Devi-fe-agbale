@@ -37,7 +37,6 @@ import { CourbeCroissance, LegendeCroissance } from "./courbe-croissance";
 import { PastilleAlerte } from "./enfant-ui";
 import { LecteurAudio } from "./lecteur-audio";
 import { TelephoneWhatsApp } from "./telephone-whatsapp";
-import { BoutonProtection } from "./protection";
 import { FenetreQuestionnaire, PastilleDepistage } from "./questionnaire";
 import { BoutonSignaler } from "./signalement";
 import {
@@ -134,7 +133,6 @@ export function Carnet({ id }: { id: string }) {
               </a>
             )}
             {educ && <BoutonSignaler enfant={enfant} />}
-            <BoutonProtection enfant={enfant} />
           </>
         }
       >

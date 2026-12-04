@@ -116,7 +116,7 @@ export default function Pilotage() {
         </div>
       )}
 
-      {/* Cas graves des garderies (urgence vitale, enfant en danger) : avant les indicateurs. */}
+      {/* Urgences vitales signalées par les garderies : avant les indicateurs. */}
       <AlertesGraves />
 
       {!d ? (

@@ -83,19 +83,6 @@ export type Signalement = {
   creeLe: string;
 };
 
-/** Signalement d'un enfant en danger, transmis à l'UNICEF (lisible par le pilotage seulement). */
-export type AlerteProtection = {
-  id: string;
-  categorie: "violence_physique" | "negligence" | "violence_sexuelle" | "exploitation" | "autre";
-  note: string | null;
-  appel1011: boolean;
-  prenomEnfant: string | null;
-  telephoneParents: string | null;
-  garderie: string | null;
-  creeLe: string;
-  vuLe: string | null;
-};
-
 export type Session = {
   role: Role;
   nom: string;

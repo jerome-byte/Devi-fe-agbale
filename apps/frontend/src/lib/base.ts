@@ -11,7 +11,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { TOUTES_DOSES } from "./pev";
-import type { AlerteProtection, Enfant, Langue, MessageEnvoye, Reponse, Role, Session, Sexe, Signalement } from "./types";
+import type { Enfant, Langue, MessageEnvoye, Reponse, Role, Session, Sexe, Signalement } from "./types";
 import { centreDepuisNom } from "./voix";
 
 const URL_SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -197,18 +197,6 @@ type LigneMessage = {
   responded_at: string | null;
 };
 
-type LigneProtection = {
-  id: string;
-  category: AlerteProtection["categorie"];
-  note: string | null;
-  called_1011: boolean;
-  child_first_name?: string | null;
-  parent_phone?: string | null;
-  daycare_name?: string | null;
-  created_at: string;
-  seen_at?: string | null;
-};
-
 type LigneSignalement = {
   id: string;
   child_id: string;
@@ -267,12 +255,11 @@ export async function chargerDepuisBase(): Promise<{
   enfants: Enfant[];
   messages: MessageEnvoye[];
   signalements: Signalement[];
-  protections: AlerteProtection[];
 }> {
   const sb = supabase();
   // Présences des 120 derniers jours : assez pour l'écran du jour et l'historique récent.
   const depuis = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
-  const [enf, msg, presences, depistages, signalements, protections] = await Promise.all([
+  const [enf, msg, presences, depistages, signalements] = await Promise.all([
     sb
       .from("children")
       .select(
@@ -297,11 +284,6 @@ export async function chargerDepuisBase(): Promise<{
     lireGarderie<LigneSignalement>(
       sb.from("daycare_incidents").select("*, daycares(name)").order("created_at", { ascending: false }).limit(200),
       "signalements",
-    ),
-    // Enfants en danger : seul le pilotage (UNICEF) les lit ; les autres rôles reçoivent une liste vide.
-    lireGarderie<LigneProtection>(
-      sb.from("child_protection_reports").select("*").order("created_at", { ascending: false }).limit(200),
-      "signalements d'enfants en danger",
     ),
   ]);
   if (enf.error) throw new Error(`Lecture des enfants : ${enf.error.message}`);
@@ -400,17 +382,6 @@ export async function chargerDepuisBase(): Promise<{
       telephoneParents: s.parent_phone,
       closLe: s.closed_at && dateLocale(s.closed_at),
       creeLe: dateLocale(s.created_at),
-    })),
-    protections: protections.map((p) => ({
-      id: p.id,
-      categorie: p.category,
-      note: p.note,
-      appel1011: p.called_1011,
-      prenomEnfant: p.child_first_name ?? null,
-      telephoneParents: p.parent_phone ?? null,
-      garderie: p.daycare_name ?? null,
-      creeLe: dateLocale(p.created_at),
-      vuLe: p.seen_at ? dateLocale(p.seen_at) : null,
     })),
   };
 }

@@ -13,8 +13,8 @@ type Role = "agent" | "educatrice" | "pilotage" | "admin";
 const AUTORISEES: { motif: RegExp; roles: Role[] }[] = [
   // Les annonces vocales partent du pilotage ; elles créent un message par famille.
   { motif: /^app\/annonces$/, roles: ["pilotage", "admin"] },
-  // Alertes graves des garderies (urgence vitale, enfant en danger) : l'UNICEF les prend en charge.
-  { motif: /^app\/(signalements|protection)\/[^/]+\/vu$/, roles: ["pilotage", "admin"] },
+  // Urgences vitales signalées par les garderies : l'UNICEF les prend en charge.
+  { motif: /^app\/signalements\/[^/]+\/vu$/, roles: ["pilotage", "admin"] },
   { motif: /^app\//, roles: ["agent", "educatrice", "admin"] },
   { motif: /^admin\/demo\//, roles: ["agent", "educatrice", "pilotage", "admin"] },
   { motif: /^simulation\/reponse$/, roles: ["agent", "educatrice", "pilotage", "admin"] },
