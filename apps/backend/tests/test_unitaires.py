@@ -136,3 +136,34 @@ def test_liste_autorises_seulement_en_live():
     )
     assert sim.filtre_destinataires is None
     assert live.filtre_destinataires == ["22890000001"]
+
+
+# ---------- Conseil nutrition, activité d'éveil (règles R13 à R15) ----------
+
+
+def test_nutrition_6_23_mois_utilise_le_vocal_existant():
+    assert catalogue.id_message("NUTRITION_12_23") == "nutrition_1"
+    assert catalogue.resoudre("NUTRITION_6_8", None, None).relatif == "voix/audio/messages/nutrition_1.ogg"
+    # Pas encore de vocal pour les autres tranches : l'envoi échoue proprement.
+    with pytest.raises(AudioIntrouvable):
+        catalogue.resoudre("NUTRITION_0_5", None, None)
+
+
+async def test_client_meta_envoie_une_video(tmp_path):
+    appels = []
+
+    def repondre(requete: httpx.Request) -> httpx.Response:
+        appels.append(requete)
+        if requete.url.path.endswith("/media"):
+            return httpx.Response(200, json={"id": "VIDEO1"})
+        return httpx.Response(200, json={"messages": [{"id": "wamid.v"}]})
+
+    fichier = tmp_path / "eveil_12_23.mp4"
+    fichier.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    client = ClientMeta("JETON", "123", "v21.0", httpx.AsyncClient(transport=httpx.MockTransport(repondre)))
+    assert await client.envoyer_video("22890000001", fichier) == "wamid.v"
+    assert b"video/mp4" in appels[0].content
+    assert json.loads(appels[1].content) | {} == {
+        "messaging_product": "whatsapp", "recipient_type": "individual", "to": "22890000001",
+        "type": "video", "video": {"id": "VIDEO1"},
+    }

@@ -25,6 +25,8 @@ class ClientWhatsApp(Protocol):
 
     async def envoyer_audio(self, telephone: str, chemin: Path) -> str: ...
 
+    async def envoyer_video(self, telephone: str, chemin: Path) -> str: ...
+
     async def envoyer_boutons(self, telephone: str, texte: str, boutons: list[str]) -> str: ...
 
 
@@ -35,6 +37,10 @@ class ClientSimulation:
 
     async def envoyer_audio(self, telephone: str, chemin: Path) -> str:
         log.info("[simulation] audio %s -> %s", chemin.name, telephone)
+        return f"sim-{uuid.uuid4()}"
+
+    async def envoyer_video(self, telephone: str, chemin: Path) -> str:
+        log.info("[simulation] vidéo %s -> %s", chemin.name, telephone)
         return f"sim-{uuid.uuid4()}"
 
     async def envoyer_boutons(self, telephone: str, texte: str, boutons: list[str]) -> str:
@@ -71,15 +77,15 @@ class ClientMeta:
         definitive = 400 <= reponse.status_code < 500 and reponse.status_code != 429
         raise ErreurWhatsApp(f"Meta {reponse.status_code} : {detail}", definitive)
 
-    async def _media(self, chemin: Path) -> str:
+    async def _media(self, chemin: Path, mime: str = "audio/ogg") -> str:
         en_cache = self._medias.get(chemin)
         if en_cache and time.time() - en_cache[1] < DUREE_MEDIA_S:
             return en_cache[0]
         try:
             reponse = await self.http.post(
                 f"{self.base}/media",
-                data={"messaging_product": "whatsapp", "type": "audio/ogg"},
-                files={"file": (chemin.name, chemin.read_bytes(), "audio/ogg")},
+                data={"messaging_product": "whatsapp", "type": mime},
+                files={"file": (chemin.name, chemin.read_bytes(), mime)},
             )
         except httpx.HTTPError as e:
             raise ErreurWhatsApp(f"téléversement impossible : {e}", definitive=False) from e
@@ -98,6 +104,11 @@ class ClientMeta:
     async def envoyer_audio(self, telephone: str, chemin: Path) -> str:
         media_id = await self._media(chemin)
         return await self._message(telephone, {"type": "audio", "audio": {"id": media_id}})
+
+    async def envoyer_video(self, telephone: str, chemin: Path) -> str:
+        # Activité d'éveil : courte vidéo MP4 (WhatsApp accepte jusqu'à 16 Mo).
+        media_id = await self._media(chemin, "video/mp4")
+        return await self._message(telephone, {"type": "video", "video": {"id": media_id}})
 
     async def envoyer_boutons(self, telephone: str, texte: str, boutons: list[str]) -> str:
         # Les boutons portent exactement « 1 » et « 2 », comme dans le vocal (voix/README_voix.md).

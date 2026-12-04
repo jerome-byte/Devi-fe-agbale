@@ -195,6 +195,12 @@ const CODES_BASE: Record<string, string> = {
   NUTRITION_0_5: "nutrition_0_5",
   NUTRITION_24_59: "nutrition_24_59",
   NUTRITION_SUIVI: "nutrition_suivi",
+  // Activité d'éveil de la semaine (règle R15) : vocal avant 1 an, courte vidéo ensuite.
+  EVEIL_0_5: "eveil_0_5",
+  EVEIL_6_11: "eveil_6_11",
+  EVEIL_12_23: "eveil_12_23",
+  EVEIL_24_35: "eveil_24_35",
+  EVEIL_36_71: "eveil_36_71",
 };
 
 const LANGUES: Record<string, Langue> = { ewe: "ewe", mina: "mina", kabiye: "kabiye", fr: "francais" };

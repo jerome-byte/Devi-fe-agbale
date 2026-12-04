@@ -82,7 +82,8 @@ async def envoyer_lot(
             try:
                 audio = catalogue.resoudre(ligne["template_code"], ligne["first_name"], ligne["centre"])
                 telephone = chiffres(ligne["phone"])
-                wa_id = await client.envoyer_audio(telephone, audio.chemin)
+                envoi = client.envoyer_video if audio.video else client.envoyer_audio
+                wa_id = await envoi(telephone, audio.chemin)
                 if audio.boutons:
                     # Les réponses « 1 » / « 2 » citent le message à boutons : c'est lui qu'on garde.
                     wa_id = await client.envoyer_boutons(telephone, audio.texte, audio.boutons)

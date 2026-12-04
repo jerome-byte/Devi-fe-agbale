@@ -114,6 +114,8 @@ git pull origin master
   - Fait le 3 décembre : `sql/24_mere_relais.sql` et règle R4b de `run_rules` ; page « Mes visites » (appeler, visite faite, famille pas trouvée, note pour le centre), sans accès au dossier ; comptes créés par le pilotage (rattachés à un quartier). Écran simple : à affiner avec Blaise. Compte de démo `relais@example.com` à créer dans Supabase Auth.
 - [x] **Conseil nutrition chaque semaine**, suivi de « Avez-vous pu le faire ? » (dossier) : la règle d'envoi. Textes de Gerson, voix de Jérôme.
   - Fait le 3 décembre : règles R13 (conseil par tranche d'âge, tous les 7 jours) et R14 (« Avez-vous pu le faire ? » 3 jours après, réponse 1 ou 2 notée) ; coupées par défaut (`parametres.conseil_nutrition_actif`) en attendant les vocaux. Ids attendus du catalogue et commandes pour activer : `sql/README.md`.
+- [x] **Activité d'éveil chaque semaine**, en vocal ou en courte vidéo selon l'âge de l'enfant (dossier) : la règle d'envoi. Activités de Gerson, voix et vidéos de Jérôme.
+  - Fait le 3 décembre (demandé après la décision du 2 décembre de supprimer l'éveil : à confirmer en équipe) : règle R15 (vocal avant 1 an, courte vidéo ensuite), envoi de vidéos par le backend ; coupée par défaut (`parametres.activite_eveil_actif`). Ids attendus du catalogue : `sql/README.md`.
 
 ## 7. Gerson : contenus santé et terrain
 

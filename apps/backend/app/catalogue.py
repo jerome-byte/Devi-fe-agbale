@@ -33,6 +33,13 @@ CODES_BASE = {
     "NUTRITION_12_23": "nutrition_12_23",
     "NUTRITION_24_59": "nutrition_24_59",
     "NUTRITION_SUIVI": "nutrition_suivi",
+    # Activité d'éveil de la semaine (règle R15) : vocal (.ogg) avant 1 an, courte vidéo (.mp4)
+    # ensuite. Activités de Gerson, vocaux et vidéos de Jérôme.
+    "EVEIL_0_5": "eveil_0_5",
+    "EVEIL_6_11": "eveil_6_11",
+    "EVEIL_12_23": "eveil_12_23",
+    "EVEIL_24_35": "eveil_24_35",
+    "EVEIL_36_71": "eveil_36_71",
 }
 
 # En attendant le vocal propre à une tranche, un vocal déjà enregistré qui convient.
@@ -64,6 +71,8 @@ class Audio:
     relatif: str  # chemin depuis la racine du dépôt, tel que dans le catalogue
     texte: str  # texte éwé (corps du message à boutons)
     boutons: list[str] = field(default_factory=list)
+    # Courte vidéo (.mp4, activités d'éveil) au lieu d'un vocal.
+    video: bool = False
 
 
 class Catalogue:
@@ -111,7 +120,10 @@ class Catalogue:
         if not candidats:
             raise AudioIntrouvable(f"« {message_id} » : aucun audio")
 
-        relatif = candidats[0]["ogg"]
+        # Vocal (.ogg) ou, pour les activités d'éveil après 1 an, courte vidéo (.mp4).
+        relatif = candidats[0].get("ogg") or candidats[0].get("mp4")
+        if not relatif:
+            raise AudioIntrouvable(f"« {message_id} » : ni vocal ni vidéo")
         chemin = self.racine / relatif
         if not chemin.is_file():
             raise AudioIntrouvable(f"fichier manquant : {relatif}")
@@ -121,4 +133,5 @@ class Catalogue:
             relatif=relatif,
             texte=message["modele_ewe"],
             boutons=[b["bouton"] for b in message["boutons"]],
+            video=relatif.endswith(".mp4"),
         )

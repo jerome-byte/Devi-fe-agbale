@@ -224,6 +224,19 @@ Ids du catalogue attendus : `nutrition_0_5`, `nutrition_6_8`, `nutrition_9_11`,
 `nutrition_12_23`, `nutrition_24_59`, `nutrition_suivi` (avec les boutons 1 et 2). Ces conseils
 ne comptent pas dans le score de risque.
 
+### Activité d'éveil de la semaine (3 déc.)
+
+Règle R15 de `run_rules` : une activité d'éveil par enfant tous les 7 jours selon son âge ;
+avant 1 an un vocal (`EVEIL_0_5`, `EVEIL_6_11`), ensuite une courte vidéo (`EVEIL_12_23`,
+`EVEIL_24_35`, `EVEIL_36_71`). Le backend envoie le fichier du catalogue tel quel (`.ogg` en
+vocal, `.mp4` en vidéo WhatsApp). **Coupée par défaut** : l'équipe avait mis l'éveil de côté le
+2 décembre ; à activer quand les activités (Gerson), vocaux et vidéos (Jérôme) existent :
+
+    update parametres set valeur = 'true' where cle = 'activite_eveil_actif';
+
+Ids du catalogue attendus : `eveil_0_5`, `eveil_6_11` (champ `ogg`), `eveil_12_23`,
+`eveil_24_35`, `eveil_36_71` (champ `mp4`, 16 Mo au plus).
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux

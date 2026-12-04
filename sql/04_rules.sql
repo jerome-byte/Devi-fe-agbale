@@ -36,6 +36,9 @@ insert into parametres (cle, valeur) values
   ('conseil_nutrition_actif', 'false'),
   ('conseil_nutrition_tranches', '6_8,9_11,12_23')
 on conflict (cle) do nothing;
+-- Activité d'éveil de la semaine (R15) : coupée tant que les activités (Gerson), vocaux et
+-- vidéos (Jérôme) n'existent pas. NB : l'équipe avait mis l'éveil de côté le 2 décembre.
+insert into parametres (cle, valeur) values ('activite_eveil_actif', 'false') on conflict (cle) do nothing;
 
 -- Vrai pour une connexion serveur : connexion directe à la base sans jeton (backend,
 -- scripts), ou jeton « service_role ». L'API de Supabase pose toujours un jeton
@@ -507,6 +510,39 @@ begin
     v_n := 0;
   end if;
   rule := 'questions « Avez-vous pu le faire ? »'; n := v_n; return next;
+
+  -- R15 : activité d'éveil de la semaine, selon l'âge, un par enfant tous les 7 jours
+  -- (parametres.activite_eveil_actif). Avant 1 an, un vocal (EVEIL_0_5, EVEIL_6_11) ; ensuite,
+  -- une courte vidéo (EVEIL_12_23, EVEIL_24_35, EVEIL_36_71) : le format vient du fichier du
+  -- catalogue (.ogg ou .mp4), que le backend envoie tel quel.
+  if coalesce((select valeur = 'true' from parametres where cle = 'activite_eveil_actif'), false) then
+    with ins as (
+      insert into messages (child_id, guardian_id, template_code, channel, language,
+                            scheduled_for, sent_at, status, is_simulated)
+      select e.id, g.id, 'EVEIL_' || e.tranche, 'whatsapp', g.language,
+             p_as_of::timestamptz + interval '17 hours',
+             case when p_simulated then now() end,
+             case when p_simulated then 'sent' else 'scheduled' end,
+             p_simulated
+        from (select c.id,
+                     case when c.mois < 6 then '0_5' when c.mois < 12 then '6_11' when c.mois < 24 then '12_23'
+                          when c.mois < 36 then '24_35' else '36_71' end as tranche
+                from (select c.id, (extract(year from age(p_as_of, c.birth_date)) * 12
+                                    + extract(month from age(p_as_of, c.birth_date)))::int as mois
+                        from children c
+                       where (p_child_id is null or c.id = p_child_id)) c
+               where c.mois between 0 and 71) e
+        join guardians g on g.child_id = e.id and g.is_primary
+       where not exists (
+         select 1 from messages x
+          where x.child_id = e.id and x.template_code like 'EVEIL%'
+            and x.scheduled_for > p_as_of::timestamptz - interval '6 days')
+      returning 1)
+    select count(*) into v_n from ins;
+  else
+    v_n := 0;
+  end if;
+  rule := 'activités d''éveil de la semaine'; n := v_n; return next;
 end $$;
 
 -- ---------- 3. Pesée : z-score et tendance calculés à l'insertion ------
