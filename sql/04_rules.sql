@@ -386,6 +386,33 @@ begin
     returning 1)
   select count(*) into v_n from ins;
   rule := 'messages déparasitage'; n := v_n; return next;
+
+  -- R12 : dépistage « à orienter » sans passage chez le spécialiste noté après le délai
+  -- (30 jours par défaut, parametres.specialiste_delai_jours) -> alerte « referral » à l'agent
+  -- du centre de l'enfant, ou du centre partenaire de sa garderie (sql/21_specialiste.sql).
+  if to_regclass('public.screenings') is not null
+     and exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'screenings' and column_name = 'specialiste_vu_le') then
+    execute $r12$
+      with ins as (
+        insert into alerts (child_id, type, target_role, center_id)
+        select distinct on (s.child_id) s.child_id, 'referral', 'agent', coalesce(c.center_id, d.center_id)
+          from screenings s
+          join children c on c.id = s.child_id
+          left join daycares d on d.id = c.daycare_id
+         where s.result = 'a_orienter' and s.specialiste_vu_le is null
+           and s.screened_at <= $1 - coalesce((select valeur::int from parametres where cle = 'specialiste_delai_jours'), 30)
+           and ($2::uuid is null or s.child_id = $2)
+           and not exists (select 1 from alerts x where x.child_id = s.child_id
+                            and x.type = 'referral' and x.status in ('open', 'acknowledged'))
+         order by s.child_id, s.screened_at
+        returning 1)
+      select count(*) from ins $r12$
+      into v_n using p_as_of, p_child_id;
+  else
+    v_n := 0;
+  end if;
+  rule := 'alertes spécialiste à vérifier'; n := v_n; return next;
 end $$;
 
 -- ---------- 3. Pesée : z-score et tendance calculés à l'insertion ------

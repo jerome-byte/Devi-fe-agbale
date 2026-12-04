@@ -104,7 +104,8 @@ git pull origin master
   - Fait le 3 décembre : `sql/19_annonces.sql`, `apps/backend/app/annonces.py`, page Annonces vocales (brouillon, validation par une autre personne, journal, écoutes) ; réponse « 0 » dans le webhook et dans le téléphone simulé. Pour la démo avec un seul compte de pilotage, voir `sql/README.md`.
 - [ ] **Carte dans le tableau de bord** de pilotage.
 - [ ] **Tableau de bord** : dépistages réalisés, taux d'écoute des messages, export des données (dossier).
-- [ ] **Vérifier le rendez-vous chez le spécialiste** après un dépistage « à orienter » (dossier).
+- [x] **Vérifier le rendez-vous chez le spécialiste** après un dépistage « à orienter » (dossier).
+  - Fait le 3 décembre : `sql/21_specialiste.sql` et règle R12 de `run_rules` (alerte à l'agent 30 jours après, si le passage n'est pas noté) ; l'agent note le passage dans l'onglet Développement, l'alerte se ferme.
 - [ ] **Courbes « taille pour l'âge » et « poids pour la taille »** (dossier). Les tables existent déjà dans la base ; Gerson valide.
 - [ ] **Rôle de mère relais**, qui reçoit l'alerte à 7 jours (dossier), avec Blaise pour l'écran.
 - [ ] **Conseil nutrition chaque semaine**, suivi de « Avez-vous pu le faire ? » (dossier) : la règle d'envoi. Textes de Gerson, voix de Jérôme.

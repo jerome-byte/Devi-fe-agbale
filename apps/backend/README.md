@@ -64,6 +64,7 @@ Garde-fous :
 | `POST /app/enfants/{id}/pesees` | Pesée (et taille) ; renvoie le z-score et le statut calculés par la base |
 | `PATCH /app/enfants/{id}/acte` | Acte de naissance obtenu ou non |
 | `POST /app/alertes/{id}` `{"action": "prise_en_charge" \| "resolue"}` | L'agent (ou l'éducatrice) traite une alerte de la table `alerts` qui lui est destinée |
+| `POST /app/enfants/{id}/specialiste` `{"age_mois", "vu_le", "note"}` | Agent : passage chez le spécialiste après un dépistage « à orienter » ; ferme l'alerte `referral` |
 | `POST /app/enfants/{id}/consultation` | Le dossier a été ouvert : noté dans le journal des actions (une fois toutes les 10 minutes) |
 | `POST /app/messages/{id}/ecoute` | Vocal écouté dans le téléphone simulé (simulation seulement) |
 | `GET /app/annonces/cible?zone_id=` | Pilotage : familles qu'atteindrait l'annonce (calcul du serveur), seuils et annonces de la semaine |

@@ -674,6 +674,44 @@ async def depistage(
     return {"ok": True, "message": str(message["id"]) if message else None}
 
 
+class PassageSpecialiste(BaseModel):
+    """Après un dépistage « à orienter » : l'enfant a vu le spécialiste (sql/21_specialiste.sql)."""
+
+    age_mois: int = Field(ge=0, le=72)
+    vu_le: date
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/enfants/{enfant_id}/specialiste")
+async def specialiste(request: Request, enfant_id: UUID, corps: PassageSpecialiste, utilisateur: Utilisateur = None):
+    """L'agent note le passage chez le spécialiste : l'alerte « referral » de l'enfant se ferme."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent",))
+        ligne = await (
+            await conn.execute(
+                """update screenings set specialiste_vu_le = %s, specialiste_note = %s,
+                          specialiste_note_par = (select id from profiles where id = %s)
+                    where child_id = %s and age_months = %s and result = 'a_orienter'
+                    returning child_id""",
+                (corps.vu_le, (corps.note or "").strip() or None, utilisateur, enfant_id, corps.age_mois),
+            )
+        ).fetchone()
+        if ligne is None:
+            raise HTTPException(404, "aucun dépistage « à orienter » à cet âge")
+        # Plus aucun dépistage « à orienter » en attente : l'alerte se ferme.
+        await conn.execute(
+            """update alerts set status = 'resolved', resolved_at = now()
+                where child_id = %s and type = 'referral' and status in ('open', 'acknowledged')
+                  and not exists (select 1 from screenings s where s.child_id = %s
+                                   and s.result = 'a_orienter' and s.specialiste_vu_le is null)""",
+            (enfant_id, enfant_id),
+        )
+        await journaliser(
+            conn, utilisateur, "specialiste", enfant_id, {"age_mois": corps.age_mois, "vu_le": corps.vu_le.isoformat()}
+        )
+    return {"ok": True}
+
+
 @router.post("/enfants/{enfant_id}/protection", status_code=201)
 async def proteger(
     request: Request,

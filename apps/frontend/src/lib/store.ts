@@ -92,6 +92,8 @@ type Actions = {
   repondre: (messageId: string, choix: "1" | "2") => void;
   ecouter: (messageId: string) => void;
   traiterEmpechement: (id: string) => void;
+  /** Dépistage « à orienter » : l'agent note le passage chez le spécialiste. */
+  noterSpecialiste: (id: string, age: number, vuLe: string, note?: string) => void;
   /** Alerte de la base : prise en charge ou résolue (agent de son centre). */
   traiterAlerte: (enfantId: string, alerteId: string, action: "prise_en_charge" | "resolue") => void;
   pointer: (id: string) => void;
@@ -311,6 +313,15 @@ export const useStore = create<Etat & Actions>()(
           // Les empêchements sont des alertes de la base : on les résout.
           const e = get().enfants.find((x) => x.id === id);
           for (const a of e?.alertesBase ?? []) if (a.type === "reply_unavailable") get().traiterAlerte(id, a.id, "resolue");
+        },
+
+        noterSpecialiste: (id, age, vuLe, note) => {
+          majEnfant(id, (e) => ({
+            ...e,
+            specialistes: { ...e.specialistes, [String(age)]: vuLe },
+            alertesBase: (e.alertesBase ?? []).filter((a) => a.type !== "referral"),
+          }));
+          ecrire(() => backend(`app/enfants/${id}/specialiste`, "POST", { age_mois: age, vu_le: vuLe, note: note || null }));
         },
 
         traiterAlerte: (enfantId, alerteId, action) => {

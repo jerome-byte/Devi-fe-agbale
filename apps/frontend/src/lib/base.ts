@@ -301,6 +301,15 @@ async function lireActes(sb: SupabaseClient): Promise<{ child_id: string; has_bi
   }));
 }
 
+type LigneDepistage = { child_id: string; age_months: number; result: Enfant["depistages"][string]; specialiste_vu_le?: string | null };
+
+/** Dépistages, avec le passage chez le spécialiste (sql/21_specialiste.sql) quand la colonne existe. */
+async function lireDepistages(sb: SupabaseClient): Promise<LigneDepistage[]> {
+  const avec = await sb.from("screenings").select("child_id, age_months, result, specialiste_vu_le");
+  if (!avec.error) return (avec.data ?? []) as LigneDepistage[];
+  return lireGarderie<LigneDepistage>(sb.from("screenings").select("child_id, age_months, result"), "dépistages");
+}
+
 /** Date-heure locale sans fuseau (format utilisé par les écrans). */
 function dateLocale(horodatage: string) {
   const d = new Date(horodatage);
@@ -335,10 +344,7 @@ export async function chargerDepuisBase(): Promise<{
       .order("sent_at", { ascending: false })
       .limit(1000),
     lireGarderie<{ child_id: string; day: string }>(sb.from("attendances").select("child_id, day").gte("day", depuis), "présences"),
-    lireGarderie<{ child_id: string; age_months: number; result: Enfant["depistages"][string] }>(
-      sb.from("screenings").select("child_id, age_months, result"),
-      "dépistages",
-    ),
+    lireDepistages(sb),
     lireGarderie<LigneSignalement>(
       sb.from("daycare_incidents").select("*, daycares(name)").order("created_at", { ascending: false }).limit(200),
       "signalements",
@@ -389,7 +395,13 @@ export async function chargerDepuisBase(): Promise<{
   const presencesParEnfant = new Map<string, string[]>();
   for (const p of presences) presencesParEnfant.set(p.child_id, [...(presencesParEnfant.get(p.child_id) ?? []), p.day]);
   const depistagesParEnfant = new Map<string, Enfant["depistages"]>();
-  for (const d of depistages) depistagesParEnfant.set(d.child_id, { ...depistagesParEnfant.get(d.child_id), [String(d.age_months)]: d.result });
+  const specialistesParEnfant = new Map<string, Record<string, string | null>>();
+  for (const d of depistages) {
+    depistagesParEnfant.set(d.child_id, { ...depistagesParEnfant.get(d.child_id), [String(d.age_months)]: d.result });
+    if (d.result === "a_orienter") {
+      specialistesParEnfant.set(d.child_id, { ...specialistesParEnfant.get(d.child_id), [String(d.age_months)]: d.specialiste_vu_le ?? null });
+    }
+  }
 
   const alertesParEnfant = new Map<string, AlerteBase[]>();
   for (const a of alertes) {
@@ -438,6 +450,7 @@ export async function chargerDepuisBase(): Promise<{
       reponses: (reponsesParEnfant.get(l.id) ?? []).sort((a, b) => a.date.localeCompare(b.date)),
       presences: (presencesParEnfant.get(l.id) ?? []).sort((a, b) => b.localeCompare(a)),
       depistages: depistagesParEnfant.get(l.id) ?? {},
+      specialistes: specialistesParEnfant.get(l.id) ?? {},
       demo: !l.is_demo, // enfants inscrits pendant la démo, pas ceux du seed
       alertesBase: alertesParEnfant.get(l.id) ?? [],
       risque: risqueParEnfant.get(l.id) ?? null,

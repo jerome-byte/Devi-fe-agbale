@@ -160,7 +160,7 @@ export function Carnet({ id }: { id: string }) {
       {onglet === "vaccins" && <Vaccins enfant={enfant} auJour={auJour} />}
       {onglet === "croissance" && <Croissance enfant={enfant} auJour={auJour} educ={educ} />}
       {onglet === "messages" && <Journal enfant={enfant} />}
-      {onglet === "developpement" && <Developpement enfant={enfant} auJour={auJour} />}
+      {onglet === "developpement" && <Developpement enfant={enfant} auJour={auJour} educ={educ} />}
       {onglet === "historique" && !educ && <HistoriqueDossier enfantId={enfant.id} anciensIds={enfant.anciensIds} />}
       {onglet === "telephone" && (
         <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
@@ -631,7 +631,44 @@ function Journal({ enfant }: { enfant: Enfant }) {
 
 /* ------------------------------------------------------------- développement */
 
-function Developpement({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
+/** Après un dépistage « à orienter » : le passage chez le spécialiste, noté par l'agent. */
+function SuiviSpecialiste({ enfant, age, auJour, educ }: { enfant: Enfant; age: number; auJour: string; educ: boolean }) {
+  const noter = useStore((s) => s.noterSpecialiste);
+  const vuLe = enfant.specialistes?.[String(age)] ?? null;
+  const [ouvert, setOuvert] = useState(false);
+  const [date, setDate] = useState(auJour);
+  const [note, setNote] = useState("");
+  if (vuLe) return <p className="mt-1 text-[0.82rem] text-ok">Vu par le spécialiste le {dateCourte(vuLe)}</p>;
+  return (
+    <div className="mt-1">
+      <p className="text-[0.82rem] text-warn">Rendez-vous chez le spécialiste à vérifier</p>
+      {!educ &&
+        (ouvert ? (
+          <div className="mt-1.5 flex flex-wrap items-end gap-2">
+            <input type="date" className="input h-8 w-36" value={date} max={auJour} onChange={(e) => setDate(e.target.value)} aria-label="Date du passage" />
+            <input className="input h-8 min-w-40 flex-1" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ce qu'a dit le spécialiste (facultatif)" maxLength={500} />
+            <Bouton
+              taille="sm"
+              icone={Check}
+              disabled={!date}
+              onClick={() => {
+                noter(enfant.id, age, date, note.trim());
+                setOuvert(false);
+              }}
+            >
+              Enregistrer
+            </Bouton>
+          </div>
+        ) : (
+          <button onClick={() => setOuvert(true)} className="mt-0.5 text-[0.82rem] font-medium text-brand-fg hover:underline">
+            Le spécialiste a vu l&apos;enfant
+          </button>
+        ))}
+    </div>
+  );
+}
+
+function Developpement({ enfant, auJour, educ }: { enfant: Enfant; auJour: string; educ: boolean }) {
   const m = ageMois(enfant.naissance, auJour);
   const [age, setAge] = useState<number | null>(null);
   return (
@@ -656,7 +693,10 @@ function Developpement({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
                 <td className="font-medium">{a} mois</td>
                 <td>
                   {r ? (
-                    <PastilleDepistage r={r} />
+                    <>
+                      <PastilleDepistage r={r} />
+                      {r === "a_orienter" && <SuiviSpecialiste enfant={enfant} age={a} auJour={auJour} educ={educ} />}
+                    </>
                   ) : du ? (
                     <Pastille ton="info" point>À faire maintenant</Pastille>
                   ) : (

@@ -176,6 +176,14 @@ Seuils dans `parametres` (`annonces_familles_min`, `annonces_par_semaine`,
 
 Rejouable. À exécuter avant le déploiement du backend du 3 décembre.
 
+### Rendez-vous chez le spécialiste après un dépistage « à orienter » (3 déc.)
+
+`21_specialiste.sql`, après `20` et le `04` du 3 décembre : colonnes
+`screenings.specialiste_vu_le` et `specialiste_note`. La règle R12 de `run_rules` crée une
+alerte `referral` pour l'agent quand, 30 jours après un dépistage « à orienter »
+(`parametres.specialiste_delai_jours`), aucun passage chez le spécialiste n'est noté. L'agent
+le note dans l'onglet Développement du dossier : l'alerte se ferme. Rejouable.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux
