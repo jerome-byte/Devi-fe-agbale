@@ -11,8 +11,8 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { TOUTES_DOSES } from "./pev";
-import type { AlerteProtection, CentreId, Enfant, Langue, MessageEnvoye, Reponse, Role, Session, Sexe, Signalement } from "./types";
-import { CENTRES } from "./voix";
+import type { AlerteProtection, Enfant, Langue, MessageEnvoye, Reponse, Role, Session, Sexe, Signalement } from "./types";
+import { centreDepuisNom } from "./voix";
 
 const URL_SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const CLE_SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -150,7 +150,8 @@ const CODES_BASE: Record<string, string> = {
   BIRTH_CERT: "acte_naissance",
   PESEE: "pesee",
   CROISSANCE: "croissance",
-  VITAMINE_A: "annonce_vitamine_a",
+  VITAMINE_A: "rappel_vitamine_a",
+  DEPARASITAGE: "rappel_deparasitage",
 };
 
 const LANGUES: Record<string, Langue> = { ewe: "ewe", mina: "mina", kabiye: "kabiye", fr: "francais" };
@@ -168,15 +169,6 @@ function doseDepuisBase(code: string, dose: number): string | undefined {
   return TOUTES_DOSES.find((d) => d.code === code && numeroDose(d.id.slice(d.code.length + 1)) === dose)?.id;
 }
 
-const normaliser = (t: string) =>
-  t.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-
-/** « Centre de santé de Bè-Kpota » -> « be_kpota ». Les centres sans audio enregistré sont ignorés. */
-function centreDepuisNom(nom: string | undefined): CentreId | null {
-  if (!nom) return null;
-  const n = normaliser(nom);
-  return (Object.keys(CENTRES) as CentreId[]).find((c) => n.includes(normaliser(CENTRES[c]))) ?? null;
-}
 
 // ---------- Lecture ----------
 
@@ -346,9 +338,9 @@ export async function chargerDepuisBase(): Promise<{
 
   const enfants: Enfant[] = [];
   for (const l of (enf.data ?? []) as unknown as LigneEnfant[]) {
-    // Les centres créés par le pilotage n'ont pas encore d'audio : on garde leur nom pour l'affichage.
-    const centreConnu = centreDepuisNom(l.health_centers?.name);
-    const centre: CentreId = centreConnu ?? "be_kpota";
+    // Un centre créé par le pilotage n'a pas d'audio : centre null (jamais l'audio d'un autre
+    // centre), et son nom reste affiché grâce à centreNom.
+    const centre = centreDepuisNom(l.health_centers?.name);
     const tuteur = l.guardians.find((g) => g.is_primary) ?? l.guardians[0];
     const vaccins: Record<string, string> = {};
     for (const a of l.appointments) {

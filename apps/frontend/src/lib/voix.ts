@@ -28,7 +28,20 @@ export const CENTRES = index.centres as Record<CentreId, string>;
 
 /** Nom réel du centre de l'enfant (pas seulement les deux centres qui ont de l'audio). */
 export function nomCentreEnfant(e: Pick<Enfant, "centre" | "centreNom">): string {
-  return e.centreNom ?? CENTRES[e.centre];
+  return e.centreNom || (e.centre ? CENTRES[e.centre] : "");
+}
+
+const normaliserNom = (t: string) =>
+  t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * « Centre de santé d'Agoè » -> « agoe » : le centre qui a ses audios.
+ * null pour un centre sans audio (créé par le pilotage) : on n'utilise jamais l'audio d'un autre centre.
+ */
+export function centreDepuisNom(nom: string | null | undefined): CentreId | null {
+  if (!nom) return null;
+  const n = normaliserNom(nom);
+  return (Object.keys(CENTRES) as CentreId[]).find((c) => n.includes(normaliserNom(CENTRES[c]))) ?? null;
 }
 
 /** Les 10 prénoms qui ont leurs audios (clés canoniques). */

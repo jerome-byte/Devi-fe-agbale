@@ -11,7 +11,7 @@ import { dateCourte } from "@/lib/dates";
 import { calendrierEnfant } from "@/lib/pev";
 import { useEnfant, useStore } from "@/lib/store";
 import { codeCarte } from "@/lib/utils";
-import { CENTRES } from "@/lib/voix";
+import { nomCentreEnfant } from "@/lib/voix";
 
 type ModeImpression = "cote-a-cote" | "recto-verso";
 
@@ -122,7 +122,7 @@ export function CarteImprimable({ id }: { id: string }) {
               ))}
             </ul>
             <p className="mt-3 text-[11px] leading-snug text-muted">
-              {e.centreNom ?? CENTRES[e.centre]} · Montrez cette carte à chaque visite. Le code ne contient aucune donnée personnelle.
+              {nomCentreEnfant(e)} · Montrez cette carte à chaque visite. Le code ne contient aucune donnée personnelle.
             </p>
           </div>
         </div>

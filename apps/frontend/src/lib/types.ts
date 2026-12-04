@@ -1,6 +1,7 @@
 export type Role = "agent" | "educatrice" | "pilotage";
 
-export type CentreId = "be_kpota" | "sylvanus_olympio";
+/** Les 7 centres qui ont leurs audios (voix/prononciation.json, index des messages). */
+export type CentreId = "sylvanus_olympio" | "be_kpota" | "hanoukope" | "adidogome" | "agoe" | "djidjole" | "baguida";
 
 export type Langue = "ewe" | "mina" | "kabiye" | "francais";
 
@@ -27,7 +28,8 @@ export type Enfant = {
   naissance: string;
   mere: { nom: string; telephone: string };
   langue: Langue;
-  centre: CentreId;
+  /** null : centre sans audio (créé par le pilotage) ; son nom est dans centreNom. */
+  centre: CentreId | null;
   centreNom?: string; // nom de la structure (centre créé par le pilotage, sans audio propre)
   quartier: string;
   garderie: string | null;

@@ -32,7 +32,7 @@ import { AGES_DEPISTAGE, alertesEnfant } from "@/lib/regles";
 import { useAuJour, useEnfant, useStore, type EtapeSimulation } from "@/lib/store";
 import type { Enfant } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { CENTRES, audioPour, messageCatalogue, texteMessage } from "@/lib/voix";
+import { audioPour, messageCatalogue, nomCentreEnfant, texteMessage } from "@/lib/voix";
 import { CourbeCroissance, LegendeCroissance } from "./courbe-croissance";
 import { PastilleAlerte } from "./enfant-ui";
 import { LecteurAudio } from "./lecteur-audio";
@@ -247,7 +247,7 @@ function Apercu({ enfant, auJour, educ, scanne, versOnglet }: { enfant: Enfant; 
               </a>
             </LigneInfo>
             <LigneInfo libelle="Langue des messages">{LANGUE[enfant.langue]}</LigneInfo>
-            <LigneInfo libelle="Centre de santé">{enfant.centreNom ?? CENTRES[enfant.centre]}</LigneInfo>
+            <LigneInfo libelle="Centre de santé">{nomCentreEnfant(enfant)}</LigneInfo>
             <LigneInfo libelle="Quartier">{enfant.quartier}</LigneInfo>
             <LigneInfo libelle="Garderie">{enfant.garderie ?? "Aucune"}</LigneInfo>
             {!educ && (

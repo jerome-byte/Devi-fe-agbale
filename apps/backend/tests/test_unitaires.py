@@ -26,6 +26,14 @@ catalogue = Catalogue(RACINE_DEPOT)
         ("MISSED_3", "Yao", None, "voix/audio/messages/manque_3j.ogg"),
         ("BIRTH_CERT", "Akossiwa", None, "voix/audio/messages/acte_naissance__Akosiwa.ogg"),
         ("reponse_vient", None, None, "voix/audio/messages/reponse_vient.ogg"),
+        # Les 5 centres ajoutés le 4 déc. (noms tels qu'ils sont dans la base, sql/03_seed_demo.sql)
+        ("J-1", "Ama", "Centre de santé de Hanoukopé", "voix/audio/messages/rappel_veille__Ama__hanoukope.ogg"),
+        ("J-1", "Ama", "Centre de santé d'Adidogomé", "voix/audio/messages/rappel_veille__Ama__adidogome.ogg"),
+        ("J-1", "Ama", "Centre de santé d'Agoè", "voix/audio/messages/rappel_veille__Ama__agoe.ogg"),
+        ("J0", "Yao", "Centre de santé de Djidjolé", "voix/audio/messages/rappel_jour_j__Yao__djidjole.ogg"),
+        ("J0", "Yao", "Centre de santé de Baguida", "voix/audio/messages/rappel_jour_j__Yao__baguida.ogg"),
+        ("VITAMINE_A", "Sena", None, "voix/audio/messages/rappel_vitamine_a__Sena.ogg"),
+        ("DEPARASITAGE", "Sena", None, "voix/audio/messages/rappel_deparasitage__Sena.ogg"),
     ],
 )
 def test_resolution_audio(code, prenom, centre, attendu):
@@ -43,7 +51,7 @@ def test_manque_3j_a_les_boutons_1_et_2():
     "code, prenom, centre",
     [
         ("J-1", "Enyonam", "Centre de santé de Bè-Kpota"),  # prénom sans audio
-        ("J-1", "Ama", "Centre de santé de Djidjolé"),  # centre sans audio
+        ("J-1", "Ama", "Clinique Biasa"),  # centre créé par le pilotage : pas d'audio
         ("INCONNU", None, None),
     ],
 )

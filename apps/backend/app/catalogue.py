@@ -22,9 +22,9 @@ CODES_BASE = {
     "BIRTH_CERT": "acte_naissance",
     "PESEE": "pesee",
     "CROISSANCE": "croissance",
-    # Rappel individuel vitamine A : l'annonce de campagne, en attendant un audio dédié.
-    "VITAMINE_A": "annonce_vitamine_a",
-    # DEPARASITAGE : pas encore d'audio enregistré.
+    # Rappels individuels du mois de la dose (prénom de l'enfant), audios enregistrés le 4 déc.
+    "VITAMINE_A": "rappel_vitamine_a",
+    "DEPARASITAGE": "rappel_deparasitage",
 }
 
 # Réponse de la famille -> message renvoyé

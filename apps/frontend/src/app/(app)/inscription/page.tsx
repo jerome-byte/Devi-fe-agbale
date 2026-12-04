@@ -25,11 +25,11 @@ import { TelephoneWhatsApp } from "@/components/telephone-whatsapp";
 import { Bouton, Carte, CarteCorps, CarteEntete, Champ, EntetePage, LienBouton, LigneInfo, Pastille, Selecteur, Tableau } from "@/components/ui";
 import { ajouterJours, dateCourte, ecartJours, libelleAge } from "@/lib/dates";
 import { CONTACTS, calendrierEnfant, dateContact } from "@/lib/pev";
-import { QUARTIERS } from "@/lib/seed";
+import { QUARTIERS, TYPE_CENTRE } from "@/lib/seed";
 import { useAuJour, useEnfant, useStore } from "@/lib/store";
 import type { CentreId, Langue, Sexe } from "@/lib/types";
 import { cn, codeCarte } from "@/lib/utils";
-import { CENTRES, SEXE_PRENOM, prenomCanonique } from "@/lib/voix";
+import { CENTRES, SEXE_PRENOM, centreDepuisNom, nomCentreEnfant, prenomCanonique } from "@/lib/voix";
 
 const PRENOMS = ["Kossi", "Ama", "Yao", "Afi", "Kodjo", "Akossiwa", "Komi", "Sena", "Abla", "Mawuli"];
 
@@ -55,7 +55,8 @@ type Formulaire = {
   mere: string;
   telephone: string;
   langue: Langue;
-  centre: CentreId;
+  /** null : pas encore choisi, ou centre de l'agent sans audio (créé par le pilotage). */
+  centre: CentreId | null;
   quartier: string;
   acte: boolean | null;
   vaccinsNaissance: boolean;
@@ -81,12 +82,35 @@ function Choix({ actif, onClick, children, className, disabled }: { actif: boole
   );
 }
 
+/**
+ * Quartier : la liste du centre choisi. Pour un centre créé par le pilotage (sans liste), le
+ * quartier se tape ; tant que l'éducatrice n'a pas choisi de centre, la liste attend.
+ */
+function ChoixQuartier({ centre, libre, valeur, onChange }: { centre: CentreId | null; libre: boolean; valeur: string; onChange: (v: string) => void }) {
+  if (centre)
+    return (
+      <Selecteur value={valeur} onChange={(e) => onChange(e.target.value)}>
+        {QUARTIERS[centre].map((q) => (
+          <option key={q}>{q}</option>
+        ))}
+      </Selecteur>
+    );
+  if (libre) return <input className="input" value={valeur} onChange={(e) => onChange(e.target.value)} placeholder="Nom du quartier" maxLength={60} />;
+  return (
+    <Selecteur value="" disabled onChange={() => undefined}>
+      <option value="">Choisissez d&apos;abord le centre de santé</option>
+    </Selecteur>
+  );
+}
+
 export default function Inscription() {
   const auJour = useAuJour();
   const inscrire = useStore((s) => s.inscrire);
   // L'agent inscrit toujours dans sa propre structure (le backend l'impose aussi).
   const session = useStore((s) => s.session);
   const centreFixe = session?.role === "agent" ? session.lieu : null;
+  // Centre de l'agent, s'il fait partie des 7 centres qui ont leurs audios.
+  const centreAgent = centreDepuisNom(centreFixe);
   // Une éducatrice inscrit toujours dans sa propre garderie : l'agent de santé n'a pas à
   // choisir une garderie au moment de l'inscription (ce n'est pas son rôle).
   const garderieFixe = session?.role === "educatrice" ? session.lieu : null;
@@ -102,8 +126,9 @@ export default function Inscription() {
     mere: "",
     telephone: "",
     langue: "ewe",
-    centre: "be_kpota",
-    quartier: QUARTIERS.be_kpota[0],
+    // Pas de centre choisi d'avance : l'agent est dans son centre, l'éducatrice choisit.
+    centre: centreAgent,
+    quartier: centreAgent ? QUARTIERS[centreAgent][0] : "",
     acte: null,
     vaccinsNaissance: true,
     faits: {},
@@ -126,7 +151,7 @@ export default function Inscription() {
   const valide = isEducatrice ? [enfantValide, familleValide && !!f.quartier] : [enfantValide, familleValide, f.acte !== null && !!f.quartier];
 
   const exemple = () => {
-    setF({ ...vide, prenom: "Kossi", nom: "Amouzou", sexe: "M", poids: "3,2", mere: "Enyonam Amouzou", telephone: "90 12 34 56", acte: false, quartier: "Bè-Kpota" });
+    setF({ ...vide, prenom: "Kossi", nom: "Amouzou", sexe: "M", poids: "3,2", mere: "Enyonam Amouzou", telephone: "90 12 34 56", acte: false, centre: centreAgent ?? "be_kpota", quartier: QUARTIERS[centreAgent ?? "be_kpota"][0] });
     setEtape(etapes.length - 1);
   };
 
@@ -341,11 +366,11 @@ export default function Inscription() {
                           <span className="block text-xs text-muted">L&apos;enfant est inscrit dans votre structure.</span>
                         </p>
                       ) : (
-                        <div className="grid gap-1.5 sm:grid-cols-2">
+                        <div className="grid grid-cols-2 gap-1.5">
                           {(Object.keys(CENTRES) as CentreId[]).map((c) => (
                             <Choix key={c} actif={f.centre === c} className="py-2.5" onClick={() => setF((x) => ({ ...x, centre: c, quartier: QUARTIERS[c][0] }))}>
                               <span className="block font-medium">{CENTRES[c]}</span>
-                              <span className="block text-xs text-muted">{c === "be_kpota" ? "Unité de soins périphérique" : "Centre hospitalier, Tokoin"}</span>
+                              <span className="block text-xs text-muted">{TYPE_CENTRE[c]}</span>
                             </Choix>
                           ))}
                         </div>
@@ -353,11 +378,7 @@ export default function Inscription() {
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <Champ label="Quartier">
-                        <Selecteur value={f.quartier} onChange={(e) => maj("quartier", e.target.value)}>
-                          {QUARTIERS[f.centre].map((q) => (
-                            <option key={q}>{q}</option>
-                          ))}
-                        </Selecteur>
+                        <ChoixQuartier centre={f.centre} libre={!!centreFixe} valeur={f.quartier} onChange={(v) => maj("quartier", v)} />
                       </Champ>
                       {garderieFixe && (
                         <Champ label="Garderie">
@@ -386,22 +407,18 @@ export default function Inscription() {
                       <span className="block text-xs text-muted">L&apos;enfant est inscrit dans votre structure.</span>
                     </p>
                   ) : (
-                  <div className="grid gap-1.5 sm:grid-cols-2">
+                  <div className="grid grid-cols-2 gap-1.5">
                     {(Object.keys(CENTRES) as CentreId[]).map((c) => (
                       <Choix key={c} actif={f.centre === c} className="py-2.5" onClick={() => setF((x) => ({ ...x, centre: c, quartier: QUARTIERS[c][0] }))}>
                         <span className="block font-medium">{CENTRES[c]}</span>
-                        <span className="block text-xs text-muted">{c === "be_kpota" ? "Unité de soins périphérique" : "Centre hospitalier, Tokoin"}</span>
+                        <span className="block text-xs text-muted">{TYPE_CENTRE[c]}</span>
                       </Choix>
                     ))}
                   </div>
                   )}
                 </div>
                 <Champ label="Quartier">
-                  <Selecteur value={f.quartier} onChange={(e) => maj("quartier", e.target.value)}>
-                    {QUARTIERS[f.centre].map((q) => (
-                      <option key={q}>{q}</option>
-                    ))}
-                  </Selecteur>
+                  <ChoixQuartier centre={f.centre} libre={!!centreFixe} valeur={f.quartier} onChange={(v) => maj("quartier", v)} />
                 </Champ>
                 <div>
                   <p className="label">L&apos;enfant a-t-il un acte de naissance ?</p>
@@ -495,7 +512,7 @@ export default function Inscription() {
               <LigneInfo libelle="Âge">{libelleAge(f.naissance, auJour)}</LigneInfo>
               <LigneInfo libelle="Mère">{f.mere || <span className="text-muted">À remplir</span>}</LigneInfo>
               <LigneInfo libelle="Téléphone">{chiffres ? `+228 ${f.telephone}` : <span className="text-muted">À remplir</span>}</LigneInfo>
-              <LigneInfo libelle="Centre">{centreFixe ?? CENTRES[f.centre]}</LigneInfo>
+              <LigneInfo libelle="Centre">{centreFixe ?? (f.centre ? CENTRES[f.centre] : "")}</LigneInfo>
               {!isEducatrice && (
                 <LigneInfo libelle="Acte de naissance">{f.acte === null ? <span className="text-muted">À préciser</span> : f.acte ? "Oui" : "Pas encore"}</LigneInfo>
               )}
@@ -561,7 +578,7 @@ function Succes({ id, onAutre }: { id: string; onAutre: () => void }) {
                   {enfant.prenom} {enfant.nom}
                 </p>
                 <p className="text-[0.9rem] text-white/70">
-                  {enfant.sexe === "F" ? "Née" : "Né"} le {dateCourte(enfant.naissance)} · {enfant.centreNom ?? CENTRES[enfant.centre]}
+                  {enfant.sexe === "F" ? "Née" : "Né"} le {dateCourte(enfant.naissance)} · {nomCentreEnfant(enfant)}
                 </p>
                 <p className="mt-2 inline-block rounded bg-white/10 px-2 py-0.5 font-mono text-sm tracking-widest">{codeCarte(enfant.id)}</p>
               </div>

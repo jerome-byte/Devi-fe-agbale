@@ -1,6 +1,7 @@
 # Voix en éwé — notice pour l'équipe (Blaise, Cherif)
 
-Les **16 messages vocaux** du prototype sont prêts et validés à l'écoute par Jérôme : **99 audios** (10 prénoms × 2 centres).
+Les **30 messages vocaux** du prototype sont prêts et validés à l'écoute par Jérôme : **231 audios** (10 prénoms × 7 centres), générés le 4 décembre 2026.
+Seul `appel_menu` (menu « tapez 1, 2 ou 3 » de l'appel automatique) n'a pas encore d'audio : écrire les chiffres en éwé dans sa voix, puis relancer la génération.
 Ce dossier contient tout ce qu'il faut pour les brancher dans l'application et sur WhatsApp.
 
 ## Ce qu'il y a dans `voix/`
@@ -17,7 +18,7 @@ Ce dossier contient tout ce qu'il faut pour les brancher dans l'application et s
 
 | | Blaise (application) | Cherif (base de données, règles, tableau de bord) |
 |---|---|---|
-| **À prendre** | `index_messages.json`, les `.ogg`, la liste des 10 prénoms et des 2 centres | `index_messages.json` (ids, déclencheurs, chemins des audios) |
+| **À prendre** | `index_messages.json`, les `.ogg`, la liste des 10 prénoms et des 7 centres | `index_messages.json` (ids, déclencheurs, chemins des audios) |
 | **À faire avec** | Proposer le prénom et le centre dans une liste à l'inscription ; jouer l'audio dans le carnet ; afficher le texte `modele_ewe` ; **envoyer sur WhatsApp** les messages préparés par la base et enregistrer les réponses « 1 » / « 2 » | Faire correspondre chaque code de message de la base à un `id` du catalogue (tableau plus bas) ; **décider** quel message part, pour quel enfant, quel jour, avec quel `.ogg` (ligne dans la table `messages`) ; lire l'audio dans le journal des messages du tableau de bord |
 | **Où** | `voix/audio/messages/` | `voix/audio/messages/` |
 
@@ -44,9 +45,10 @@ Chaque message a un `id` (ex. `rappel_j2`). Dans `index_messages.json`, `message
    Fichier : `rappel_veille__Kosi__sylvanus_olympio.ogg`.
 
 **Prénoms disponibles (10)** : Kosi (ou Kossi), Ama, Yao, Afi, Kodzo (ou Kodjo), Akosiwa (ou Akossiwa), Komi, Sena, Abla, Mawuli.
-**Centres (2)** : `sylvanus_olympio` (Sylvanus Olympio), `be_kpota` (Bè-Kpota).
+**Centres (7)** : `sylvanus_olympio` (Sylvanus Olympio), `be_kpota` (Bè-Kpota), `hanoukope` (Hanoukopé), `adidogome` (Adidogomé), `agoe` (Agoè), `djidjole` (Djidjolé, voix « Dzidzolé »), `baguida` (Baguida).
 
-Le formulaire d'inscription propose le **prénom dans une liste** (ces 10 prénoms) et le **centre dans une liste** (ces 2 centres) : chaque enfant inscrit a ainsi ses audios.
+Le formulaire d'inscription propose le **prénom dans une liste** (ces 10 prénoms) et le **centre dans une liste** (ces 7 centres) : chaque enfant inscrit a ainsi ses audios.
+Un centre créé par le pilotage n'a pas d'audio : ses rappels « veille » et « jour J » ne partent pas, jamais avec le nom d'un autre centre.
 Pour ajouter un prénom ou un centre : une ligne dans `prononciation.json`, puis relancer `02_generation_audios.ipynb` (Jérôme).
 
 **Texte à afficher** dans le journal des messages : `modele_ewe`, en remplaçant `{prenom}` par le prénom de l'enfant et `{centre}` par le nom du centre (`centres`).
@@ -82,8 +84,8 @@ Pour ajouter un prénom ou un centre : une ligne dans `prononciation.json`, puis
 | `BIRTH_CERT` | `acte_naissance` | prénom | `acte_naissance__Ama.ogg` |
 | `PESEE` | `pesee` | prénom | `pesee__Ama.ogg` |
 | `CROISSANCE` | `croissance` | prénom | `croissance__Ama.ogg` |
-| `VITAMINE_A` | `annonce_vitamine_a` (annonce de campagne, en attendant un rappel individuel) | aucune | `annonce_vitamine_a.ogg` |
-| `DEPARASITAGE` | aucun audio pour l'instant : l'envoi échoue tant qu'il n'est pas enregistré | | |
+| `VITAMINE_A` | `rappel_vitamine_a` | prénom | `rappel_vitamine_a__Ama.ogg` |
+| `DEPARASITAGE` | `rappel_deparasitage` | prénom | `rappel_deparasitage__Ama.ogg` |
 
 Les autres messages (`nutrition_1`, `depistage`, `orientation`, annonces) gardent leur `id` du catalogue s'ils sont ajoutés dans la base.
 Pour le prototype, **tous** les messages partent sur **WhatsApp** (canal `whatsapp`, y compris `MISSED_3`). L'appel vocal est réservé à la finale.
