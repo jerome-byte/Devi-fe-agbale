@@ -33,7 +33,9 @@ select z.id as zone_id, z.name as zone, z.lat, z.lng
 
 -- ---------- 2. Dépistages réalisés -----------------------------------
 -- Par zone (zone 0 = toutes zones) : enfants en âge d'être dépistés (9 mois à 6 ans), enfants
--- dépistés, résultats, orientations et passages chez le spécialiste.
+-- dépistés, résultats, orientations et passages chez le spécialiste. Seuls les dépistages des
+-- enfants encore en âge sont comptés : un dépistage fait avant 6 ans ne doit pas gonfler le taux
+-- d'un enfant qui a dépassé l'âge des questionnaires.
 create or replace view public.v_screening_by_zone as
 with e as (
   select c.id, c.zone_id, z.name as zone,
@@ -51,7 +53,7 @@ select coalesce(e.zone_id, 0)                                         as zone_id
        count(s.child_id) filter (where s.result = 'a_orienter')       as a_orienter,
        count(s.child_id) filter (where s.result = 'a_orienter' and s.specialiste_vu_le is not null) as specialiste_vu,
        count(s.child_id) filter (where s.screened_at >= current_date - 30) as last_30d
-  from e left join public.screenings s on s.child_id = e.id
+  from e left join public.screenings s on s.child_id = e.id and e.en_age
  group by grouping sets ((e.zone_id, e.zone), ());
 
 -- ---------- 3. Écoute des messages par type -----------------------------

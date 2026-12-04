@@ -4,7 +4,8 @@
 -- À exécuter après 20 et après le 04 du 3 décembre (règle R12). Rejouable. Sans danger pour
 -- la version en ligne : peut être exécuté avant le déploiement.
 --
--- - Un dépistage « à orienter » envoie déjà le vocal d'orientation aux parents (garderie).
+-- - Un dépistage « à orienter » n'envoie plus de vocal d'orientation automatique : l'éducatrice
+--   ou l'agent propose aux parents d'aller consulter, ou les oriente vers un pédiatre (Gerson).
 -- - Si l'agent n'a pas noté le passage chez le spécialiste 30 jours plus tard, le moteur
 --   (run_rules, règle R12) crée une alerte « referral » pour l'agent du centre de l'enfant (ou
 --   du centre partenaire de sa garderie) : appeler la famille, vérifier le rendez-vous.

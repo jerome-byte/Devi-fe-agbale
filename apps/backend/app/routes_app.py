@@ -215,21 +215,6 @@ update daycare_incidents i
 """
 
 
-SQL_ORIENTATION = """
-insert into messages (child_id, guardian_id, template_code, channel, language,
-                      scheduled_for, sent_at, status, is_simulated)
-select c.id, g.id, 'orientation', 'whatsapp', coalesce(g.language, 'ewe'),
-       now(),
-       case when %(simule)s::boolean then now() end,
-       case when %(simule)s::boolean then 'sent' else 'scheduled' end,
-       %(simule)s::boolean
-from children c
-join guardians g on g.child_id = c.id and g.is_primary
-where c.id = %(enfant)s
-returning id
-"""
-
-
 @router.post("/enfants", status_code=201)
 async def inscrire(
     request: Request,
@@ -248,6 +233,10 @@ async def inscrire(
         # l'enfant qu'elle vient d'inscrire.
         garderie = await _garderie_de(conn, utilisateur)
         role = await _role(conn, utilisateur)
+        # L'acte de naissance et les vaccins faits restent du ressort de l'agent de santé :
+        # même si le formulaire de la garderie envoyait ces champs, le backend les ignore.
+        acte = bool(corps.acte_naissance) if role != "educatrice" else False
+        vaccins_faits = corps.vaccins_faits if role != "educatrice" else []
 
         # Anti-doublon : le même enfant déjà inscrit (garderie ou centre) ? Les trois critères
         # concordent : on complète son dossier. Doute : l'agent a tranché (doublon_de), ou le
@@ -287,7 +276,7 @@ async def inscrire(
                     corps.sexe,
                     centre_id,
                     garderie["id"] if garderie else None,
-                    corps.acte_naissance,
+                    acte,
                     centre_id,
                     garderie["zone_id"] if garderie else None,
                     utilisateur,
@@ -303,7 +292,7 @@ async def inscrire(
             )
         ).fetchone()
         # Vaccins déjà faits (carnet papier) : sans eux, l'enfant serait « en retard » dès l'inscription.
-        for d in corps.vaccins_faits:
+        for d in vaccins_faits:
             await conn.execute(
                 SQL_DOSE_FAITE, {"enfant": enfant_id, "code": d.code, "dose": d.dose, "date": d.date, "par": utilisateur}
             )
@@ -326,7 +315,7 @@ async def inscrire(
             utilisateur,
             "inscription",
             enfant_id,
-            {"vaccins_faits": len(corps.vaccins_faits), "pesee": bool(corps.poids_kg), "garderie": bool(garderie)},
+            {"vaccins_faits": len(vaccins_faits), "pesee": bool(corps.poids_kg), "garderie": bool(garderie)},
         )
         # Doutes restants : écartés par l'agent, ou à trancher par lui (inscription par l'éducatrice).
         for c in liste:
@@ -585,26 +574,6 @@ async def consultation(request: Request, enfant_id: UUID, utilisateur: Utilisate
     return {"ok": True, "notee": notee}
 
 
-@router.post("/enfants/{enfant_id}/orientation", status_code=201)
-async def orientation(request: Request, enfant_id: UUID, utilisateur: Utilisateur = None):
-    """Vocal d'orientation après un dépistage « à orienter ».
-
-    Il part par WhatsApp comme les autres messages : il apparaît dans le journal de
-    l'agent et sur le téléphone simulé de la mère. Rien n'était envoyé auparavant :
-    la ligne restait dans le navigateur de l'éducatrice.
-    """
-    s = request.app.state
-    async with s.pool.connection() as conn, conn.transaction():
-        await enfant_accessible(conn, utilisateur, enfant_id, ("agent", "educatrice"))
-        ligne = await (
-            await conn.execute(SQL_ORIENTATION, {"enfant": enfant_id, "simule": s.settings.simulation})
-        ).fetchone()
-        if ligne is None:
-            raise HTTPException(404, "enfant ou responsable introuvable")
-        await journaliser(conn, utilisateur, "orientation", enfant_id)
-    return {"id": str(ligne["id"])}
-
-
 # ---------- Garderie : présences, dépistages, problèmes signalés ----------
 
 
@@ -643,8 +612,7 @@ async def depistage(
     « À orienter » : l'éducatrice (ou l'agent) propose aux parents d'aller consulter, ou les
     oriente vers un pédiatre (Gerson, 2 décembre) ; plus de vocal d'orientation automatique.
     """
-    s = request.app.state
-    async with s.pool.connection() as conn, conn.transaction():
+    async with request.app.state.pool.connection() as conn, conn.transaction():
         enfant = await enfant_accessible(conn, utilisateur, enfant_id, ("educatrice", "agent"))
         await conn.execute(
             """insert into screenings (child_id, age_months, result, screened_at, daycare_id, recorded_by, answers)
@@ -806,15 +774,36 @@ async def signalement_vu(
     signalement_id: UUID,
     utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
 ):
-    """L'UNICEF (pilotage) a pris en charge une urgence vitale signalée par une garderie."""
+    """L'UNICEF (pilotage) a pris en charge une urgence vitale signalée par une garderie.
+
+    Un compte de pilotage ne peut marquer que les urgences des garderies de son district
+    (sql/20_districts.sql) ; l'administrateur national les voit toutes.
+    """
     async with request.app.state.pool.connection() as conn:
-        if utilisateur is not None and await _role(conn, utilisateur) not in ("pilotage", "admin"):
-            raise HTTPException(403, "réservé au pilotage")
+        district: int | None = None
+        if utilisateur is not None:
+            p = await (
+                await conn.execute(
+                    "select role, district_id from profiles where id = %s and coalesce(active, true)",
+                    (utilisateur,),
+                )
+            ).fetchone()
+            if p is None or p["role"] not in ("pilotage", "admin"):
+                raise HTTPException(403, "réservé au pilotage")
+            if p["role"] == "pilotage":
+                if p["district_id"] is None:
+                    raise HTTPException(403, "ce compte de pilotage n'est rattaché à aucun district")
+                district = p["district_id"]
         ligne = await (
             await conn.execute(
-                """update daycare_incidents set unicef_seen_at = coalesce(unicef_seen_at, now())
-                   where id = %s and unicef_alerted_at is not null returning id""",
-                (signalement_id,),
+                """update daycare_incidents i
+                      set unicef_seen_at = coalesce(i.unicef_seen_at, now())
+                     from daycares d join zones z on z.id = d.zone_id
+                    where d.id = i.daycare_id
+                      and i.id = %s and i.unicef_alerted_at is not null
+                      and (%s::int is null or z.district_id = %s::int)
+                    returning i.id""",
+                (signalement_id, district, district),
             )
         ).fetchone()
     if ligne is None:

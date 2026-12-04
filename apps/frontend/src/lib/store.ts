@@ -426,7 +426,7 @@ export const useStore = create<Etat & Actions>()(
             set((s) => ({
               enfants: fusionnerLocal(base.enfants, s.enfants),
               signalements: base.signalements,
-              // annonces et orientations restent locales (id commençant par « n »)
+              // Les annonces restent locales (id commençant par « n »).
               messages: [...base.messages, ...s.messages.filter((m) => m.id.startsWith("n"))].sort((a, b) =>
                 b.date.localeCompare(a.date),
               ),

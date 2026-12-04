@@ -102,10 +102,13 @@ Toutes les tables sont dans le schéma `public`.
 ### RLS et droits
 
 - Le SQL active RLS sur **toutes les tables** (`alter table … enable row level
-  security` dans `01_schema.sql`), **sans politique** : la clé publishable ne lit
-  pas les tables brutes.
-- Les **vues** sont accordées à `anon` et `authenticated` (elles contournent RLS
-  car elles appartiennent au propriétaire).
+  security` dans `01_schema.sql`) ; les politiques de `06_securite_roles.sql`,
+  `10_garderie.sql` et `17_alertes_risque.sql` donnent ensuite la lecture par rôle.
+  La clé publishable seule (`anon`) ne lit aucune table brute.
+- Les **vues agrégées** du pilotage sont accordées aux comptes connectés ; les **référentiels**
+  (calendrier, tables OMS) restent lisibles avec la clé publique ; les **vues nominatives**
+  (`v_child_risk`, `v_message_log`, `v_alerts_list`…) sont réservées au serveur
+  (`sql/02_views.sql`, `sql/15_securite_connexion.sql`).
 - Les fonctions du moteur sont `security definer` : depuis le 3 décembre, `anon` ne
   peut plus les exécuter, et chacune vérifie le rôle et le centre de l'utilisateur
   connecté (voir section 10).
@@ -241,11 +244,10 @@ pour BCG / VAA / MENA (affiché « unique » dans le calendrier).
 | `BIRTH_CERT` | `acte_naissance` | prénom |
 | `PESEE` | `pesee` | prénom |
 | `CROISSANCE` | `croissance` | prénom |
-| `NUTRITION_1` | `nutrition_1` | aucune |
-| `DEPISTAGE` | `depistage` | prénom |
-| `ORIENTATION` | `orientation` | prénom |
-| `VITAMINE_A` | `annonce_vitamine_a` | aucune |
-| `DEPARASITAGE` | pas encore d'audio | aucune |
+| `NUTRITION_0_5` … `NUTRITION_24_59` | `nutrition_0_5` … `nutrition_24_59` | aucune |
+| `NUTRITION_SUIVI` | `nutrition_suivi` (audio à enregistrer) | aucune (+ boutons 1 / 2) |
+| `VITAMINE_A` | `rappel_vitamine_a` | prénom |
+| `DEPARASITAGE` | `rappel_deparasitage` | prénom |
 
 Statuts d'un message : `scheduled` → `sent` → `delivered` → `listened`, ou
 `failed`. Canaux : `whatsapp` (prototype) et `voice` (finale). `response_key` :
@@ -254,7 +256,7 @@ Statuts d'un message : `scheduled` → `sent` → `delivered` → `listened`, ou
 ### Alertes
 
 `missed_7d`, `growth_stagnation`, `growth_surveiller`, `growth_orient`,
-`birth_cert_missing`, `screening_due`, `referral`.
+`birth_cert_missing`, `screening_due`, `referral`, `reply_unavailable`.
 Statuts : `open`, `acknowledged`, `resolved`.
 
 ### Croissance
@@ -273,9 +275,9 @@ Statuts : `open`, `acknowledged`, `resolved`.
 - Source : `voix/audio/messages/*.ogg` (WhatsApp et lecture dans l'application).
 - Catalogue : `voix/audio/messages/index_messages.json`, avec pour chaque message
   la liste des variantes (`prenom`, `centre`, `ogg`, `wav`, `duree_s`).
-- L'application copie les `.ogg` dans `public/audio/messages/` via
-  `npm run audio:sync` (lancé aussi avant `dev` et `build`).
-- Résolution côté application : `lib/audio-catalog.ts` normalise le prénom
+- L'application copie les `.ogg` et l'index dans `public/voix/audio/messages/` et
+  `src/data/` via `npm run sync` (lancé aussi avant `dev` et `build`).
+- Résolution côté application : `lib/voix.ts` normalise le prénom
   (`Kossi` → `Kosi`) et le centre (`Bè-Kpota` → `be_kpota`).
 - **Ne pas reconstruire un nom de fichier à la main** : partir de l'`id` du
   catalogue et prendre le champ `ogg`.
@@ -484,11 +486,13 @@ contacts 1 à 3 déjà faits, deux pesées avec stagnation.
 
 - `messages.audio_url` reste vide : le backend doit résoudre l'audio depuis le
   catalogue.
-- Le déparasitage n'a pas encore d'audio dédié : le message est bien produit par la
-  règle R11, mais l'envoi échoue faute d'enregistrement. Reporté à la finale.
-- Les rappels J-1 / J0 ne sont disponibles que pour Bè-Kpota et Sylvanus Olympio.
-  C'est voulu : ce sont les deux seuls centres qui ont des vocaux enregistrés, les
-  quatre autres servent à peupler le tableau de bord.
+- Le déparasitage et le rappel vitamine A ont leurs audios depuis le 4 décembre
+  (`rappel_deparasitage`, `rappel_vitamine_a`) ; `nutrition_suivi` reste à enregistrer,
+  et la règle R14 reste coupée en attendant.
+- Les rappels J-1 / J0 sont disponibles pour les 7 centres de santé de la démo
+  (Bè-Kpota, Sylvanus Olympio, Hanoukopé, Adidogomé, Agoè, Djidjolé, Baguida) ; un
+  centre créé par le pilotage n'a pas d'audio, donc ses rappels citant le centre ne
+  partent pas (jamais avec le nom d'un autre centre).
 - **Le seed ne contient pas de taille.** Les 300 enfants fictifs n'ont qu'une courbe
   de poids : ni z-score de taille, ni IMC. L'enfant de démonstration, lui, a deux
   mesures avec taille (`sql/05_demo.sql`), et toute pesée saisie dans l'application

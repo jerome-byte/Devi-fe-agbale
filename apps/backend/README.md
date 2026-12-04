@@ -111,12 +111,10 @@ docker run -d --name devi-pg -e POSTGRES_PASSWORD=test -p 54329:5432 postgres:16
 TEST_DATABASE_URL=postgresql://postgres:test@localhost:54329/postgres uv run pytest   # + circuit complet
 ```
 
-## À régler avec Cherif
+## Points de vigilance
 
-- `sql/05b_whatsapp.sql`, `sql/06b_demo_envoi.sql` et `sql/07b_app.sql` sont à appliquer après ceux de Cherif (`scripts/`, `npm run db:sql`).
+- `sql/05b_whatsapp.sql`, `sql/06b_demo_envoi.sql` et `sql/07b_app.sql` sont à appliquer avec les scripts de la base (`scripts/`, `sql/README.md`).
 - `demo_fast_forward` crée des messages simulés, déjà « envoyés » : rien ne part sur WhatsApp. Pour la démo, utiliser `demo_envoyer` (ou `POST /admin/demo/...`).
-- `MISSED_3` est créé avec le canal `voice` : le backend l'envoie quand même sur WhatsApp, mais le canal doit être `whatsapp` pour le prototype.
-- La colonne `audio_url` reçoit le vrai chemin `.ogg` au moment de l'envoi, à la place du chemin `.mp3` calculé par la base.
-- L'alerte agent après une réponse « 2 » n'existe pas encore (pas de type d'alerte prévu) : à ajouter côté base, par exemple avec un déclencheur sur `response_key = 2`.
-- Les tables restent sans RLS. L'application n'écrit plus avec la clé publique : toutes ses écritures passent par le backend. Cherif peut donc activer la RLS avec des droits en lecture seule pour `anon`.
-- Le seed n'a pas de centre Sylvanus Olympio : l'inscription dans ce centre renvoie une erreur tant qu'il n'est pas dans `health_centers`.
+- `messages.audio_url` reçoit le vrai chemin `.ogg` au moment de l'envoi, à la place du chemin `.mp3` calculé par la base.
+- Les tables sont sous RLS depuis le 2 décembre (`sql/06_securite_roles.sql`, `sql/10_garderie.sql`) : l'application ne lit que les lignes de son rôle ; toutes ses écritures passent par le backend.
+- Une réponse « 2 » à `MISSED_3` crée l'alerte `reply_unavailable` (`sql/04_rules.sql`) ; elle se ferme quand le vaccin du même contact est fait ou quand l'agent la résout.
