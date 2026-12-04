@@ -8,6 +8,7 @@ l’équipe et de compte rendu de revue avant la finale du 10 décembre.
 - Merge de référence : `c20389f` — « Fusion du travail de Cherif (cherif/issues) dans master »
 - Commits de finition : `4e4548d` (mère relais retirée), `77626e6` (scripts SQL déplacés dans `sql/`)
 - Commit de ménage : `a1a0725` — « menage » (corrections de cette revue déjà intégrées)
+- Commit de mise à jour : `387e590` — « mise a jour » (nettoyage documentaire et revue)
 - Périmètre de la revue : `README_FINALE.md` §6 « Cherif » et §3.1, avec `sql/README.md` et
   `docs/audit_securite_3dec.md` comme références techniques.
 - Aucun export Redmine n’est présent dans le dépôt : la répartition de `README_FINALE.md` fait foi.
@@ -147,6 +148,26 @@ de `INTEGRATION_DEV.md`. `README.md` porte désormais un bandeau « document his
 (guide technique, mis à jour), `README.md` (histoire du prototype), `docs/` (pièces du dossier,
 plan, validation Gerson), `docs/corrections_21_nov_2026.txt` (trace historique),
 `voix/01_test_mms_ewe.ipynb` (réglages de voix) et les livrables PDF/DOCX/PPTX.
+
+### 4.4 Bouton « Envoyer un vocal » de la garderie — retiré après la revue
+
+À la demande de Jérôme, le bouton désactivé « Envoyer un vocal (bientôt) » de l’écran
+« Signaler un problème » a été supprimé, avec sa chaîne :
+
+- bouton et icône `Mic` retirés de `signalement.tsx` ;
+- champ `canal` retiré de `SuiteSignalement` côté frontend (`store.ts`) et côté backend
+  (`routes_app.py`) ; l’action « parents » n’écrit plus de canal, seulement la date de contact ;
+- champ `canalParents` retiré de `Signalement` et du mapping `base.ts` ; la colonne
+  `parents_channel` reste dans `sql/10_garderie.sql` pour d’éventuelles anciennes lignes, mais
+  l’application ne la lit ni ne l’écrit plus ;
+- phrase « ou vocal qu’elle enregistre » retirée de `README_FINALE.md` §2 ;
+- ligne « Envoyer un vocal enregistré par l’éducatrice... » retirée de `README_FINALE.md` §4
+  et de `docs/Reste_a_faire_finale.docx` ;
+- plan du prototype aligné : `docs/Plan_prototype_repartition_taches.docx` et `.pdf` ne
+  proposent plus le vocal enregistré par l’éducatrice (seul l’appel aux parents reste).
+
+Le bouton « Appeler les parents », le numéro de téléphone, la réponse des parents et la clôture
+du signalement restent inchangés. Aucune autre fonctionnalité de la garderie n’a été modifiée.
 
 ## 5. Scripts SQL exécutés sur Supabase
 
@@ -323,11 +344,17 @@ production, le passer à `false`.
 | Fichier | Nature | Motif |
 |---|---|---|
 | `sql/22_tableau_de_bord.sql` | Modifié | Vue des dépistages limitée aux enfants en âge. |
-| `apps/backend/app/routes_app.py` | Modifié | Acte/vaccins ignorés pour l’éducatrice ; route d’orientation supprimée ; `signalement_vu` limité au district. |
+| `apps/backend/app/routes_app.py` | Modifié | Acte/vaccins ignorés pour l’éducatrice ; route d’orientation supprimée ; `signalement_vu` limité au district ; canal vocal retiré du signalement. |
 | `sql/21_specialiste.sql` | Modifié | Commentaire aligné sur la décision Gerson. |
 | `apps/frontend/src/app/(app)/pilotage/page.tsx` | Modifié | Libellés des messages de nutrition. |
-| `apps/frontend/src/lib/store.ts` | Modifié | Commentaire sur les messages locaux. |
-| `apps/frontend/src/lib/types.ts` | Modifié | Commentaire sur les messages préparés localement. |
+| `apps/frontend/src/lib/store.ts` | Modifié | Commentaire sur les messages locaux ; champ `canal` retiré de `SuiteSignalement`. |
+| `apps/frontend/src/lib/types.ts` | Modifié | Commentaire sur les messages préparés localement ; champ `canalParents` retiré. |
+| `apps/frontend/src/components/signalement.tsx` | Modifié | Bouton « Envoyer un vocal » et icône `Mic` retirés. |
+| `sql/10_garderie.sql` | Modifié | Commentaire : `vocal` n’est plus écrit par l’application. |
+| `README_FINALE.md` | Modifié | Mention du vocal de la garderie retirée (§2 et §4). |
+| `docs/Reste_a_faire_finale.docx` | Modifié | Ligne « envoyer un vocal enregistré par l’éducatrice » retirée. |
+| `docs/Plan_prototype_repartition_taches.docx` | Modifié | Scénario de garderie aligné : appel aux parents seulement. |
+| `docs/Plan_prototype_repartition_taches.pdf` | Modifié | Version PDF régénérée après alignement. |
 | `apps/backend/README.md` | Modifié | Points de vigilance réalignés (RLS, webhook, alerte « 2 »). |
 | `apps/frontend/README.md` | Modifié | Écrans, centres, présences/dépistages, données. |
 | `INTEGRATION_DEV.md` | Modifié | Vues, RLS, codes de messages, audio, centres. |

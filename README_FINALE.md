@@ -25,7 +25,7 @@ git pull origin master
   - **L'éducatrice voit le numéro de la mère**, pour pouvoir appeler les parents. Elle ne voit jamais les vaccins ni l'acte de naissance.
   - **L'agent de santé n'est jamais alerté.**
   - **Urgence vitale : les secours d'abord** (118 sapeurs-pompiers, 8200 numéro vert), **puis les parents**, en partant vers le centre de santé le plus proche. Signes validés par Gerson : l'enfant ne respire plus ou respire très mal, il fait des convulsions, il a perdu connaissance.
-  - **Tout autre problème : les parents d'abord** (appel, ou vocal qu'elle enregistre). Si un signe d'urgence vitale apparaît, le bouton « C'est devenu une urgence vitale » passe aux secours.
+  - **Tout autre problème : les parents d'abord** (appel). Si un signe d'urgence vitale apparaît, le bouton « C'est devenu une urgence vitale » passe aux secours.
   - **L'UNICEF est alerté en cas d'urgence vitale**, dans la carte « Alertes graves » du pilotage, avec le prénom de l'enfant et le numéro des parents. C'est la seule exception à la règle « le pilotage ne voit aucun nom ».
 - **Maltraitance : laissée de côté** (Gerson, 4 décembre). Le bouton « Enfant en danger » (signalement confidentiel, Allô 1011) est retiré de l'application.
 - **Dépistage « à orienter »** (Gerson) : l'éducatrice ou l'agent propose aux parents d'aller consulter, ou les oriente vers un pédiatre pour un suivi. Plus de vocal d'orientation automatique ; le résultat reste enregistré dans la base.
@@ -41,7 +41,6 @@ git pull origin master
 
 ### Garderie
 - [x] **Signaler un problème.** Fait le 2 décembre, ordre validé par Gerson le 4 décembre : urgence vitale, les secours d'abord (118 ou 8200), puis les parents, en route vers le centre de santé le plus proche, et l'UNICEF est alerté (carte « Alertes graves » du pilotage) ; autre problème, les parents d'abord, leur réponse, la clôture. Aucune alerte à l'agent de santé. `sql/10_garderie.sql`, `sql/13_alertes_unicef.sql` et `sql/14_accord_secours.sql`.
-- [ ] **Envoyer un vocal enregistré par l'éducatrice aux parents** (bouton déjà affiché, désactivé). Même chaîne audio que les vocaux du pilotage.
 - [x] **Validations de Gerson intégrées** (4 décembre) : signes d'urgence vitale, maltraitance laissée de côté, questions et règle du dépistage, âges clés (9, 18, 24, 36 et 48 mois).
 - [x] **Afficher le téléphone des parents à l'éducatrice**, et toujours jamais les vaccins ni l'acte de naissance, y compris dans la base.
   - Fait le 2 décembre : bouton « Appeler les parents » en haut de la fiche, numéro dans la liste des enfants.

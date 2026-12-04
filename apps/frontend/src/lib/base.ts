@@ -249,7 +249,6 @@ type LigneSignalement = {
   life_threatening: boolean;
   emergency_called_at: string | null;
   parents_contacted_at: string | null;
-  parents_channel: Signalement["canalParents"];
   parents_answer: Signalement["reponseParents"];
   parents_answered_at: string | null;
   unicef_alerted_at?: string | null;
@@ -455,7 +454,6 @@ export async function chargerDepuisBase(): Promise<{
       dangerVital: s.life_threatening,
       secoursAppelesLe: s.emergency_called_at && dateLocale(s.emergency_called_at),
       parentsPrevenusLe: s.parents_contacted_at && dateLocale(s.parents_contacted_at),
-      canalParents: s.parents_channel,
       reponseParents: s.parents_answer,
       reponseLe: s.parents_answered_at && dateLocale(s.parents_answered_at),
       unicefAlerteLe: s.unicef_alerted_at ? dateLocale(s.unicef_alerted_at) : null,

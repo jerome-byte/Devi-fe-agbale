@@ -71,7 +71,7 @@ export type ResultatInscription = {
 export type SuiteSignalement =
   | { action: "grave" }
   | { action: "secours" }
-  | { action: "parents"; canal: "appel" | "vocal" }
+  | { action: "parents" }
   | { action: "reponse"; reponse: NonNullable<Signalement["reponseParents"]> }
   | { action: "clore" };
 

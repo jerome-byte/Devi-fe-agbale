@@ -114,7 +114,6 @@ class SuiteSignalement(BaseModel):
     # grave : le problème est devenu une urgence vitale (UNICEF alerté, secours à appeler) ;
     # secours : les secours ont été appelés.
     action: Literal["grave", "secours", "parents", "reponse", "clore"]
-    canal: Literal["appel", "vocal"] | None = None
     # « secours » (parents d'accord pour appeler les secours) reste lisible pour les anciens
     # signalements ; l'écran ne le propose plus : une urgence vitale appelle les secours d'abord.
     reponse: Literal["viennent", "secours", "evacuation", "pas_de_reponse"] | None = None
@@ -742,11 +741,10 @@ async def suite_signalement(
             )
             await conn.execute(SQL_ALERTE_UNICEF, (signalement_id,))
         elif corps.action == "parents":
-            if corps.canal is None:
-                raise HTTPException(422, "préciser le canal : appel ou vocal")
+            # Seul l'appel est proposé : le vocal enregistré par l'éducatrice a été retiré.
             await conn.execute(
-                """update daycare_incidents set parents_contacted_at = now(), parents_channel = %s where id = %s""",
-                (corps.canal, signalement_id),
+                "update daycare_incidents set parents_contacted_at = now() where id = %s",
+                (signalement_id,),
             )
         elif corps.action == "reponse":
             if corps.reponse is None:

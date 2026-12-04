@@ -66,6 +66,7 @@ create table if not exists public.daycare_incidents (
   life_threatening     boolean not null default false,
   emergency_called_at  timestamptz,
   parents_contacted_at timestamptz,
+  -- Colonne conservée pour d'éventuelles anciennes lignes ; l'application ne la lit ni ne l'écrit plus.
   parents_channel      text check (parents_channel in ('appel', 'vocal')),
   parents_answer       text check (parents_answer in ('viennent', 'secours', 'evacuation', 'pas_de_reponse')),
   parents_answered_at  timestamptz,

@@ -10,7 +10,7 @@
 // - tout autre problème : les parents d'abord. S'il devient une urgence vitale, le bouton
 //   « C'est devenu une urgence vitale » passe aux secours.
 
-import { AlertTriangle, BellRing, Check, CheckCircle2, Mic, PhoneCall, Siren } from "lucide-react";
+import { AlertTriangle, BellRing, Check, CheckCircle2, PhoneCall, Siren } from "lucide-react";
 import { useMemo, useState } from "react";
 import { estErreurReseau } from "@/lib/base";
 import { heure } from "@/lib/dates";
@@ -249,7 +249,7 @@ export function SuiviSignalement({ sig, enfant }: { sig: Signalement; enfant?: E
   const appelerParents = telephone ? (
     <a
       href={tel(telephone)}
-      onClick={() => !parentsOk && void agir({ action: "parents", canal: "appel" })}
+      onClick={() => !parentsOk && void agir({ action: "parents" })}
       className="inline-flex h-10 items-center gap-2 rounded-md bg-primary-600 px-3.5 text-[0.92rem] font-medium text-white hover:bg-primary-700 dark:bg-primary-500"
     >
       <PhoneCall size={17} /> {parentsOk ? "Rappeler les parents" : "Appeler les parents"}
@@ -284,14 +284,11 @@ export function SuiviSignalement({ sig, enfant }: { sig: Signalement; enfant?: E
       titre="Appeler les parents"
       detail={
         sig.parentsPrevenusLe
-          ? `${sig.canalParents === "vocal" ? "Vocal envoyé" : "Appelés"} à ${heure(sig.parentsPrevenusLe)}${telephone ? ` · ${telephone}` : ""}`
+          ? `Appelés à ${heure(sig.parentsPrevenusLe)}${telephone ? ` · ${telephone}` : ""}`
           : telephone || undefined
       }
     >
       {appelerParents}
-      <Bouton variante="secondaire" icone={Mic} disabled title="Arrive avec l'enregistrement des vocaux">
-        Envoyer un vocal (bientôt)
-      </Bouton>
     </Etape>
   );
 

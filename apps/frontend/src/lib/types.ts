@@ -95,7 +95,6 @@ export type Signalement = {
   dangerVital: boolean;
   secoursAppelesLe: string | null;
   parentsPrevenusLe: string | null;
-  canalParents: "appel" | "vocal" | null;
   reponseParents: "viennent" | "secours" | "evacuation" | "pas_de_reponse" | null;
   reponseLe: string | null;
   /** Cas grave : l'UNICEF (pilotage) est alerté, puis le marque pris en charge. */
