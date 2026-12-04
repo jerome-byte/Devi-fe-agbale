@@ -35,6 +35,20 @@ fichier.
 
 Les deux scripts sont rejouables.
 
+### Mise en ligne du 3 décembre (sécurité et tâches de la finale)
+
+Sur une base déjà à jour du 2 décembre (scripts `01` à `14`), **avant** de déployer le backend
+et l'application, dans cet ordre (en une commande : `cd scripts && npm run db:3dec`) :
+
+1. `04_rules.sql` (fonctions sécurisées, paramètres, règles R4b, R12 à R15)
+2. `02_views.sql` (droits des vues, vues filtrées par district)
+3. `apps/backend/sql/06_demo_envoi.sql`
+4. `15_securite_connexion.sql` à `24_mere_relais.sql`
+
+Vérifié sur une copie locale : migration depuis l'état du 2 décembre, puis rejeu complet de
+tous les scripts, sans erreur. Tous les scripts restent rejouables, dans n'importe quel ordre
+après le premier passage.
+
 ### Rattrapage des alertes de croissance (21 nov.)
 
 `08_alertes_croissance.sql` crée les alertes `growth_surveiller` et `growth_orient`

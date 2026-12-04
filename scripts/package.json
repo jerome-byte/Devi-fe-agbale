@@ -8,7 +8,8 @@
     "db:sql": "node apply-sql.mjs",
     "db:reference": "node load-reference.mjs",
     "db:init": "node apply-sql.mjs ../sql/01_schema.sql ../sql/02_views.sql ../sql/04_rules.sql ../sql/03_seed_demo.sql ../sql/05_demo.sql ../sql/06_securite_roles.sql ../sql/07_comptes_structures.sql && node load-reference.mjs",
-    "gerson:check": "node gerson-check.mjs"
+    "gerson:check": "node gerson-check.mjs",
+    "db:3dec": "node apply-sql.mjs ../sql/04_rules.sql ../sql/02_views.sql ../apps/backend/sql/06_demo_envoi.sql ../sql/15_securite_connexion.sql ../sql/16_journal_actions.sql ../sql/17_alertes_risque.sql ../sql/18_doublons.sql ../sql/19_annonces.sql ../sql/20_districts.sql ../sql/21_specialiste.sql ../sql/22_tableau_de_bord.sql ../sql/23_poids_taille.sql ../sql/24_mere_relais.sql"
   },
   "dependencies": {
     "pg": "^8.23.1"
