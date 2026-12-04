@@ -193,6 +193,13 @@ le note dans l'onglet Développement du dossier : l'alerte se ferme. Rejouable.
 spécialiste) et `v_listen_by_template` (taux d'écoute par type de message). Le bouton
 « Exporter » du tableau de bord télécharge ces chiffres en CSV (aucun nom). Rejouable.
 
+### Poids pour la taille (3 déc.)
+
+`23_poids_taille.sql`, après `22` : table `who_weight_for_height` (couché avant 2 ans, debout
+ensuite) et z-score `weigh_ins.wfh_z` calculé à chaque mesure. Les tables OMS sont à fournir par
+Gerson (`donnees_sante/README.md`), puis `npm run db:reference`. Le z-score n'entre pas encore
+dans le statut ni dans les alertes (seuils à valider). Rejouable.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux

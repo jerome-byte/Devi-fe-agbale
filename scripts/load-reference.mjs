@@ -130,6 +130,19 @@ const fichiersImc = {
   },
 };
 
+// Poids pour la taille (sql/23_poids_taille.sql) : facultatif tant que Gerson n'a pas fourni les
+// tables OMS (couché avant 2 ans, debout de 2 à 5 ans). Chargées seulement si elles sont là.
+const fichiersPoidsTaille = {
+  couche: {
+    F: resolve(dossier, "oms_poids_taille_couche_filles.csv"),
+    M: resolve(dossier, "oms_poids_taille_couche_garcons.csv"),
+  },
+  debout: {
+    F: resolve(dossier, "oms_poids_taille_debout_filles.csv"),
+    M: resolve(dossier, "oms_poids_taille_debout_garcons.csv"),
+  },
+};
+
 const tousLesFichiers = [
   fichierCalendrier,
   fichierFilles,
@@ -283,6 +296,37 @@ for (const [band, parSexe] of Object.entries(fichiersTaille)) {
 for (const [band, parSexe] of Object.entries(fichiersImc)) {
   await chargerOmsBande("who_bmi_for_age", parSexe.F, "F", band);
   await chargerOmsBande("who_bmi_for_age", parSexe.M, "M", band);
+}
+
+// Poids pour la taille : colonne de mesure « Length » (couché) ou « Height » (debout) des fichiers OMS.
+for (const [band, parSexe] of Object.entries(fichiersPoidsTaille)) {
+  for (const [sexe, fichier] of Object.entries(parSexe)) {
+    if (!existsSync(fichier)) {
+      console.log(`OMS poids pour la taille ${sexe} ${band} : fichier absent, ignoré (${fichier})`);
+      continue;
+    }
+    const rows = parseCsv(readFileSync(fichier, "utf8"));
+    await client.query("begin");
+    for (const row of rows) {
+      await client.query(
+        `insert into who_weight_for_height
+           (sex, band, height_cm, l, m, s, sd3neg, sd2neg, sd1neg, sd0, sd1, sd2, sd3)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+         on conflict (sex, band, height_cm) do update
+           set l = excluded.l, m = excluded.m, s = excluded.s,
+               sd3neg = excluded.sd3neg, sd2neg = excluded.sd2neg, sd1neg = excluded.sd1neg,
+               sd0 = excluded.sd0, sd1 = excluded.sd1, sd2 = excluded.sd2, sd3 = excluded.sd3`,
+        [
+          sexe, band, nombre(row.Length ?? row.Height ?? row.Taille),
+          nombre(row.L), nombre(row.M), nombre(row.S),
+          nombre(row.SD3neg), nombre(row.SD2neg), nombre(row.SD1neg), nombre(row.SD0),
+          nombre(row.SD1), nombre(row.SD2), nombre(row.SD3),
+        ]
+      );
+    }
+    await client.query("commit");
+    console.log(`OMS poids pour la taille ${sexe} ${band} : ${rows.length} lignes`);
+  }
 }
 
 // Vitamine A et déparasitage.

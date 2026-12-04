@@ -1,4 +1,6 @@
 import tables from "@/data/oms_poids_age.json";
+import tablesPoidsTaille from "@/data/oms_poids_taille.json";
+import tablesTaille from "@/data/oms_taille_age.json";
 import { ageMois, ecartJours } from "./dates";
 import type { Enfant, Sexe } from "./types";
 
@@ -45,6 +47,56 @@ export function courbeReference(sexe: Sexe, jusquA = 24) {
 
 export function poidsMedian(sexe: Sexe, mois: number) {
   return ligne(sexe, mois).M;
+}
+
+/* ------------------------------------------------- taille pour l'âge */
+// Normes OMS 2006 : table 0-2 ans (couché) avant 24 mois, 2-5 ans (debout) ensuite.
+// Source : donnees_sante/oms_taille_age_*.csv, copiés par scripts/sync-voix.mjs.
+const TAILLE = tablesTaille as Record<Sexe, Ligne[]>;
+
+function ligneTaille(sexe: Sexe, mois: number): Ligne {
+  const t = TAILLE[sexe];
+  const m = Math.max(0, Math.min(60, Math.floor(mois)));
+  return t.find((l) => l.Month === m) ?? t[t.length - 1];
+}
+
+export function zScoreTaille(sexe: Sexe, mois: number, cm: number): number {
+  const { L, M, S } = ligneTaille(sexe, mois);
+  return (Math.pow(cm / M, L) - 1) / (L * S);
+}
+
+export function courbeTaille(sexe: Sexe, jusquA = 24) {
+  return TAILLE[sexe]
+    .filter((l) => l.Month <= jusquA)
+    .map((l) => ({ mois: l.Month, m3: l.SD3neg, m2: l.SD2neg, med: l.SD0, p2: l.SD2, p3: l.SD3 }));
+}
+
+/* ------------------------------------------------ poids pour la taille */
+// Couché (longueur) avant 24 mois, debout (taille) ensuite. Tables OMS à fournir par Gerson
+// (donnees_sante/README.md) : tant qu'elles manquent, les listes sont vides.
+type LignePT = Omit<Ligne, "Month"> & { Length?: number; Height?: number; Taille?: number };
+const POIDS_TAILLE = tablesPoidsTaille as Record<Sexe, Record<"couche" | "debout", LignePT[]>>;
+const mesurePT = (l: LignePT) => Number(l.Length ?? l.Height ?? l.Taille);
+
+export const bandePoidsTaille = (mois: number): "couche" | "debout" => (mois < 24 ? "couche" : "debout");
+
+export function tablesPoidsTailleDisponibles(sexe: Sexe, bande: "couche" | "debout") {
+  return POIDS_TAILLE[sexe]?.[bande]?.length > 0;
+}
+
+/** z-score poids pour la taille ; null si la table manque ou si la taille sort de la table. */
+export function zScorePoidsTaille(sexe: Sexe, mois: number, cm: number, kg: number): number | null {
+  const t = POIDS_TAILLE[sexe]?.[bandePoidsTaille(mois)] ?? [];
+  const cle = Math.round(cm * 2) / 2;
+  const l = t.find((x) => mesurePT(x) === cle);
+  if (!l) return null;
+  return (Math.pow(kg / l.M, l.L) - 1) / (l.L * l.S);
+}
+
+export function courbePoidsTaille(sexe: Sexe, bande: "couche" | "debout") {
+  return (POIDS_TAILLE[sexe]?.[bande] ?? [])
+    .filter((l) => Number.isInteger(mesurePT(l)))
+    .map((l) => ({ cm: mesurePT(l), m3: l.SD3neg, m2: l.SD2neg, med: l.SD0, p2: l.SD2, p3: l.SD3 }));
 }
 
 export type NiveauCroissance = "normal" | "a_surveiller" | "a_orienter" | "inconnu";

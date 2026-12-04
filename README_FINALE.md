@@ -109,6 +109,7 @@ git pull origin master
 - [x] **Vérifier le rendez-vous chez le spécialiste** après un dépistage « à orienter » (dossier).
   - Fait le 3 décembre : `sql/21_specialiste.sql` et règle R12 de `run_rules` (alerte à l'agent 30 jours après, si le passage n'est pas noté) ; l'agent note le passage dans l'onglet Développement, l'alerte se ferme.
 - [ ] **Courbes « taille pour l'âge » et « poids pour la taille »** (dossier). Les tables existent déjà dans la base ; Gerson valide.
+  - Fait le 3 décembre : onglets « Poids pour l'âge », « Taille pour l'âge » et « Poids pour la taille » dans l'onglet Croissance du dossier. La taille pour l'âge est complète. **Le poids pour la taille attend les tables OMS** (elles ne sont pas dans la base, contrairement à ce qui était écrit) : fichiers à déposer par Gerson, voir `donnees_sante/README.md` ; tout le reste est prêt (`sql/23_poids_taille.sql`, chargement, courbe). Seuils à valider par Gerson avant d'entrer dans les alertes.
 - [ ] **Rôle de mère relais**, qui reçoit l'alerte à 7 jours (dossier), avec Blaise pour l'écran.
 - [ ] **Conseil nutrition chaque semaine**, suivi de « Avez-vous pu le faire ? » (dossier) : la règle d'envoi. Textes de Gerson, voix de Jérôme.
 

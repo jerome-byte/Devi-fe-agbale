@@ -28,14 +28,14 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ageMois, dateCourte, dateSansAnnee, ecartJours, heure, libelleAge, relatif } from "@/lib/dates";
-import { etatCroissance, LIBELLE_NIVEAU, type NiveauCroissance } from "@/lib/oms";
+import { etatCroissance, LIBELLE_NIVEAU, zScorePoidsTaille, zScoreTaille, type NiveauCroissance } from "@/lib/oms";
 import { calendrierEnfant, COULEUR_VACCIN, couvertureEnfant, type RendezVous } from "@/lib/pev";
 import { AGES_DEPISTAGE, alertesATraiter, alertesEnfant } from "@/lib/regles";
 import { useAuJour, useEnfant, useStore, type EtapeSimulation } from "@/lib/store";
 import type { Enfant } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CENTRES, audioPour, messageCatalogue, texteMessage } from "@/lib/voix";
-import { CourbeCroissance, LegendeCroissance } from "./courbe-croissance";
+import { CourbeCroissance, LegendeCroissance, type IndicateurCourbe } from "./courbe-croissance";
 import { HistoriqueDossier, useNoterConsultation } from "./historique-dossier";
 import { PastilleAlerte } from "./enfant-ui";
 import { LecteurAudio } from "./lecteur-audio";
@@ -502,29 +502,61 @@ function Vaccins({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
 
 /* --------------------------------------------------------------- croissance */
 
+const COURBES: { v: IndicateurCourbe; l: string }[] = [
+  { v: "poids", l: "Poids pour l'âge" },
+  { v: "taille", l: "Taille pour l'âge" },
+  { v: "poids_taille", l: "Poids pour la taille" },
+];
+
+/** Niveau d'après un z-score : seuils -2 et -3 validés par Gerson (poids, taille, IMC). */
+const niveauZ = (z: number | null): NiveauCroissance => (z === null ? "inconnu" : z < -3 ? "a_orienter" : z < -2 ? "a_surveiller" : "normal");
+
 function Croissance({ enfant, auJour, educ }: { enfant: Enfant; auJour: string; educ: boolean }) {
+  const [courbe, setCourbe] = useState<IndicateurCourbe>("poids");
   const etat = etatCroissance(enfant);
   const mesures = [...enfant.pesees].sort((a, b) => b.date.localeCompare(a.date));
+  const avecTaille = mesures.find((p) => p.tailleCm);
+  const zTaille = avecTaille ? zScoreTaille(enfant.sexe, ageMois(enfant.naissance, avecTaille.date), avecTaille.tailleCm!) : null;
+  const zPT = avecTaille ? zScorePoidsTaille(enfant.sexe, ageMois(enfant.naissance, avecTaille.date), avecTaille.tailleCm!, avecTaille.poidsKg) : null;
+  const niveau: NiveauCroissance = courbe === "poids" ? etat.niveau : courbe === "taille" ? niveauZ(zTaille) : "inconnu";
   return (
     <div className="grid gap-4 xl:grid-cols-3">
       <Carte className="xl:col-span-2">
         <CarteEntete
-          titre="Poids pour l'âge"
-          description={`Normes OMS 2006, ${enfant.sexe === "F" ? "filles" : "garçons"}`}
+          titre={COURBES.find((x) => x.v === courbe)!.l}
+          description={`Normes OMS 2006, ${enfant.sexe === "F" ? "filles" : "garçons"}${courbe === "poids_taille" ? (ageMois(enfant.naissance, auJour) < 24 ? ", couché" : ", debout") : ""}`}
           icone={Activity}
           action={
-            <Pastille ton={TON_NIVEAU[etat.niveau]} point>
-              {LIBELLE_NIVEAU[etat.niveau]}
-            </Pastille>
+            courbe !== "poids_taille" ? (
+              <Pastille ton={TON_NIVEAU[niveau]} point>
+                {LIBELLE_NIVEAU[niveau]}
+              </Pastille>
+            ) : undefined
           }
         />
+        <div className="px-3">
+          <Onglets valeur={courbe} onChange={setCourbe} onglets={COURBES.map((x) => ({ valeur: x.v, libelle: x.l }))} />
+        </div>
         <CarteCorps>
-          <CourbeCroissance enfant={enfant} auJour={auJour} />
+          <CourbeCroissance enfant={enfant} auJour={auJour} indicateur={courbe} />
           <LegendeCroissance />
-          {etat.niveau !== "inconnu" && (
+          {courbe === "poids" && etat.niveau !== "inconnu" && (
             <p className="mt-3 text-[0.88rem] text-muted">
               {etat.stagnation ? "Stagnation : " : ""}
               {etat.detail}. Seuils : à surveiller sous -2, à orienter sous -3.
+            </p>
+          )}
+          {courbe === "taille" && (
+            <p className="mt-3 text-[0.88rem] text-muted">
+              {zTaille === null
+                ? "Aucune taille mesurée : notez la taille à la prochaine pesée."
+                : `Dernière taille : z-score ${(Math.round(zTaille * 10) / 10).toLocaleString("fr-FR")}. Taille mesurée couché avant 2 ans, debout ensuite. Seuils : à surveiller sous -2, à orienter sous -3.`}
+            </p>
+          )}
+          {courbe === "poids_taille" && (
+            <p className="mt-3 text-[0.88rem] text-muted">
+              {zPT !== null ? `Dernière mesure : z-score ${(Math.round(zPT * 10) / 10).toLocaleString("fr-FR")}. ` : ""}
+              Indicateur affiché pour information : ses seuils doivent être validés par le référent médical avant d&apos;entrer dans les alertes.
             </p>
           )}
         </CarteCorps>

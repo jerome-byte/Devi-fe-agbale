@@ -56,6 +56,23 @@ const lireOms = (fichier) => {
 const oms = { F: lireOms("oms_poids_age_filles.csv"), M: lireOms("oms_poids_age_garcons.csv") };
 writeFileSync(join(cibleData, "oms_poids_age.json"), JSON.stringify(oms));
 
+// Taille pour l'âge : table 0-2 ans (couché) avant 24 mois, 2-5 ans (debout) ensuite.
+const taille = (s) => [
+  ...lireOms(`oms_taille_age_0_2ans_${s}.csv`).filter((l) => l.Month < 24),
+  ...lireOms(`oms_taille_age_2_5ans_${s}.csv`),
+];
+const omsTaille = { F: taille("filles"), M: taille("garcons") };
+writeFileSync(join(cibleData, "oms_taille_age.json"), JSON.stringify(omsTaille));
+
+// Poids pour la taille (couché avant 2 ans, debout ensuite) : tables à fournir par Gerson.
+// Tant qu'elles manquent, des listes vides : la courbe affiche « tables à fournir ».
+const lireSiPresent = (f) => (existsSync(join(racine, "donnees_sante", f)) ? lireOms(f) : []);
+const poidsTaille = (s) => ({
+  couche: lireSiPresent(`oms_poids_taille_couche_${s}.csv`),
+  debout: lireSiPresent(`oms_poids_taille_debout_${s}.csv`),
+});
+writeFileSync(join(cibleData, "oms_poids_taille.json"), JSON.stringify({ F: poidsTaille("filles"), M: poidsTaille("garcons") }));
+
 console.log(
-  `[sync-voix] ${n} audios .ogg, index des messages, calendrier PEV (${pev.length} doses) et tables OMS (${oms.F.length} + ${oms.M.length} lignes) synchronisés`,
+  `[sync-voix] ${n} audios .ogg, index des messages, calendrier PEV (${pev.length} doses) et tables OMS (poids ${oms.F.length} + ${oms.M.length}, taille ${omsTaille.F.length} + ${omsTaille.M.length} lignes) synchronisés`,
 );

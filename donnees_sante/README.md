@@ -51,6 +51,29 @@ Notices détaillées : **`README_Cherif.md`** (base de données, règles, tablea
 Les dates sont dans `calendrier_vitamineA_deparasitage.csv` (âge en mois révolus, comme les tables OMS).
 Audio : `annonce_vitamine_a` existe déjà ; le message de rappel individuel et celui du déparasitage sont à générer (Jérôme).
 
+## À fournir : poids pour la taille (3 déc.)
+
+Les courbes « taille pour l'âge » et « poids pour la taille » du dossier (dossier de candidature)
+sont prêtes. La taille pour l'âge utilise les tables déjà là. Pour le **poids pour la taille**, il
+manque les tables OMS 2006 (z-scores, filles et garçons) :
+
+| Fichier à déposer ici | Table OMS | Mesure |
+|---|---|---|
+| `oms_poids_taille_couche_filles.csv` | Weight-for-length, girls, 0 to 2 years (z-scores) | couché, 45 à 110 cm |
+| `oms_poids_taille_couche_garcons.csv` | Weight-for-length, boys, 0 to 2 years (z-scores) | couché, 45 à 110 cm |
+| `oms_poids_taille_debout_filles.csv` | Weight-for-height, girls, 2 to 5 years (z-scores) | debout, 65 à 120 cm |
+| `oms_poids_taille_debout_garcons.csv` | Weight-for-height, boys, 2 to 5 years (z-scores) | debout, 65 à 120 cm |
+
+Format : comme les autres tables, avec la mesure en première colonne :
+`Length,L,M,S,SD3neg,SD2neg,SD1neg,SD0,SD1,SD2,SD3` (ou `Height,...` pour les tables debout),
+une ligne tous les 0,5 cm. Ensuite : `cd scripts && npm run db:reference` (base) et
+`cd apps/frontend && npm run sync` (courbe). Tant que ces fichiers manquent, le dossier affiche
+« tables à fournir ».
+
+**À valider par Gerson** : les seuils du poids pour la taille (−2 émaciation, −3 émaciation
+sévère, +2 surpoids selon l'OMS). En attendant, le z-score est calculé et tracé, mais n'entre pas
+dans le statut « à surveiller / à orienter » ni dans les alertes.
+
 ## À venir
 
 - **20 nov.** : vérification des calculs sur 3 enfants de test (Cherif prépare les 3 enfants et envoie à Gerson les dates, z-scores et alertes affichés).
