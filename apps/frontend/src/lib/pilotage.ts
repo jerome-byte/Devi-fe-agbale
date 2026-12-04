@@ -7,7 +7,31 @@
 import { clientSupabase } from "./base";
 import { ANTIGENES } from "./indicateurs";
 
-export type LigneZone = { q: string; n: number; penta3: number; abandon: number; sansActe: number; retards: number; risque: number; choisie?: boolean };
+export type LigneZone = {
+  id: number;
+  q: string;
+  n: number;
+  penta3: number;
+  abandon: number;
+  sansActe: number;
+  retards: number;
+  risque: number;
+  /** Position approximative du quartier (sql/22_tableau_de_bord.sql) ; null : pas encore placée. */
+  lat: number | null;
+  lng: number | null;
+  choisie?: boolean;
+};
+
+export type Depistages = {
+  eligibles: number;
+  depistes: number;
+  taux: number;
+  ok: number;
+  aSurveiller: number;
+  aOrienter: number;
+  specialisteVu: number;
+  derniers30j: number;
+};
 
 export type DonneesPilotage = {
   source: "base" | "local";
@@ -24,6 +48,10 @@ export type DonneesPilotage = {
   signaux: { enRetard: number; croissance: number; reponses: string; reponsesDetail: string };
   /** Nombre total d'alertes ouvertes (croissance, vaccin manqué, acte de naissance, rappel). */
   alertes: number;
+  /** Dépistages aux âges clés (vue v_screening_by_zone). */
+  depistages: Depistages;
+  /** Taux d'écoute par type de message (vue v_listen_by_template). */
+  ecouteParType: { code: string; envoyes: number; ecoutes: number; taux: number }[];
   textes: { zones: string; vaccins: string; courbe: string; enRetard: string };
 };
 
@@ -41,6 +69,18 @@ type VueCroissance = { zone_id: number; a_surveiller: number; a_orienter: number
 type VueTendance = { month: string; due_count: number; done_count: number; coverage_pct: number | null };
 type VueAlertes = { zone_id: number; type: string; open_count: number };
 type VueRisque = { zone_id: number; children: number; high_risk: number; high_risk_pct: number | null };
+type VueCarte = { zone_id: number; zone: string; lat: number | null; lng: number | null };
+type VueDepistage = {
+  zone_id: number;
+  children_eligible: number;
+  children_screened: number;
+  ok: number;
+  a_surveiller: number;
+  a_orienter: number;
+  specialiste_vu: number;
+  last_30d: number;
+};
+type VueEcoute = { template_code: string; sent: number; listened: number; listen_pct: number | null };
 
 export type VuesPilotage = {
   zones: VueZone[];
@@ -52,6 +92,9 @@ export type VuesPilotage = {
   tendance: VueTendance[];
   alertes: VueAlertes[];
   risque: VueRisque[];
+  carte: VueCarte[];
+  depistages: VueDepistage[];
+  ecoute: VueEcoute[];
 };
 
 /** Lit les vues agrégées de la base. Lève une erreur lisible si une vue manque. */
@@ -62,7 +105,13 @@ export async function chargerVuesPilotage(): Promise<VuesPilotage> {
     if (error) throw new Error(`Lecture de ${vue} : ${error.message}`);
     return (data ?? []) as unknown as T[];
   };
-  const [zones, couverture, abandon, actes, messages, croissance, tendance, alertes, risque] = await Promise.all([
+  // Vues du 3 décembre (sql/22_tableau_de_bord.sql) : tant qu'elles manquent, le tableau de bord
+  // s'affiche sans carte ni dépistages.
+  const lireSiPresente = async <T,>(vue: string, colonnes: string) => {
+    const { data, error } = await sb.from(vue).select(colonnes);
+    return error ? [] : ((data ?? []) as unknown as T[]);
+  };
+  const [zones, couverture, abandon, actes, messages, croissance, tendance, alertes, risque, carte, depistages, ecoute] = await Promise.all([
     lire<VueZone>("v_zone_summary", "zone_id, zone, children, missed_count"),
     lire<VueCouverture>("v_coverage_by_zone", "zone_id, zone, vaccine_code, dose, due_count, done_count"),
     lire<VueAbandon>("v_penta_dropout", "zone_id, penta1_cohort, penta3_done, dropout_pct"),
@@ -72,8 +121,11 @@ export async function chargerVuesPilotage(): Promise<VuesPilotage> {
     lire<VueTendance>("v_coverage_trend", "month, due_count, done_count, coverage_pct"),
     lire<VueAlertes>("v_alerts_summary", "zone_id, type, open_count"),
     lire<VueRisque>("v_risk_by_zone", "zone_id, children, high_risk, high_risk_pct"),
+    lireSiPresente<VueCarte>("v_zones_carte", "zone_id, zone, lat, lng"),
+    lireSiPresente<VueDepistage>("v_screening_by_zone", "zone_id, children_eligible, children_screened, ok, a_surveiller, a_orienter, specialiste_vu, last_30d"),
+    lireSiPresente<VueEcoute>("v_listen_by_template", "template_code, sent, listened, listen_pct"),
   ]);
-  return { zones, couverture, abandon, actes, messages, croissance, tendance, alertes, risque };
+  return { zones, couverture, abandon, actes, messages, croissance, tendance, alertes, risque, carte, depistages, ecoute };
 }
 
 /** Zones proposées dans le sélecteur (0 = toutes zones). */
@@ -119,8 +171,12 @@ export function pilotageBase(v: VuesPilotage, zoneId: number): DonneesPilotage {
   const zones: LigneZone[] = v.zones
     .map((z) => {
       const p3 = cumul(v.couverture.filter((x) => Number(x.zone_id) === Number(z.zone_id)), "PENTA", 3);
+      const pos = v.carte.find((x) => Number(x.zone_id) === Number(z.zone_id));
       return {
+        id: Number(z.zone_id),
         q: z.zone,
+        lat: pos?.lat === null || pos?.lat === undefined ? null : Number(pos.lat),
+        lng: pos?.lng === null || pos?.lng === undefined ? null : Number(pos.lng),
         n: nombre(z.children),
         penta3: Math.round(p3.taux),
         abandon: arrondi(v.abandon.find((x) => Number(x.zone_id) === Number(z.zone_id))?.dropout_pct),
@@ -141,6 +197,8 @@ export function pilotageBase(v: VuesPilotage, zoneId: number): DonneesPilotage {
     }));
 
   const reponses = nombre(msg?.responses);
+  const dep = pourZone(v.depistages);
+  const eligibles = nombre(dep?.children_eligible);
   return {
     source: "base",
     total,
@@ -157,6 +215,20 @@ export function pilotageBase(v: VuesPilotage, zoneId: number): DonneesPilotage {
     }),
     courbe,
     alertes,
+    depistages: {
+      eligibles,
+      depistes: nombre(dep?.children_screened),
+      taux: eligibles ? (nombre(dep?.children_screened) / eligibles) * 100 : 0,
+      ok: nombre(dep?.ok),
+      aSurveiller: nombre(dep?.a_surveiller),
+      aOrienter: nombre(dep?.a_orienter),
+      specialisteVu: nombre(dep?.specialiste_vu),
+      derniers30j: nombre(dep?.last_30d),
+    },
+    ecouteParType: v.ecoute
+      .map((e) => ({ code: e.template_code, envoyes: nombre(e.sent), ecoutes: nombre(e.listened), taux: nombre(e.listen_pct) }))
+      .filter((e) => e.envoyes > 0)
+      .sort((a, b) => b.envoyes - a.envoyes),
     signaux: {
       enRetard,
       croissance: nombre(crois?.a_surveiller) + nombre(crois?.a_orienter),

@@ -184,6 +184,15 @@ alerte `referral` pour l'agent quand, 30 jours après un dépistage « à orient
 (`parametres.specialiste_delai_jours`), aucun passage chez le spécialiste n'est noté. L'agent
 le note dans l'onglet Développement du dossier : l'alerte se ferme. Rejouable.
 
+### Tableau de bord : carte, dépistages, écoute (3 déc.)
+
+`22_tableau_de_bord.sql`, après `21` : positions **approximatives** des 6 quartiers de la démo
+(`zones.lat`, `zones.lng`, à corriger au besoin) et trois vues agrégées, filtrées par district :
+`v_zones_carte` (carte schématique du pilotage, sans fond de carte chargé d'Internet),
+`v_screening_by_zone` (enfants en âge d'être dépistés, dépistés, résultats, orientés vus par le
+spécialiste) et `v_listen_by_template` (taux d'écoute par type de message). Le bouton
+« Exporter » du tableau de bord télécharge ces chiffres en CSV (aucun nom). Rejouable.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux

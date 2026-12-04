@@ -102,8 +102,10 @@ git pull origin master
   - Fait le 3 décembre : `sql/18_doublons.sql`, `apps/backend/app/doublons.py` ; les trois critères concordent : dossier existant complété ; doute : fenêtre « Cet enfant est peut-être déjà inscrit » à l'inscription par l'agent, et carte « Doublons à vérifier » sur son accueil (inscriptions faites par l'éducatrice) ; dossiers réunis dans le plus ancien, deux numéros gardés, ancienne carte QR valable.
 - [x] **Confidentialité des annonces** : ciblage calculé par le serveur, au moins une vingtaine de familles par envoi, aucune donnée d'enfant dans un message de masse, désabonnement (répondre « 0 »), une à deux annonces par semaine au plus, journal (qui a enregistré, qui a validé, quand, combien de familles).
   - Fait le 3 décembre : `sql/19_annonces.sql`, `apps/backend/app/annonces.py`, page Annonces vocales (brouillon, validation par une autre personne, journal, écoutes) ; réponse « 0 » dans le webhook et dans le téléphone simulé. Pour la démo avec un seul compte de pilotage, voir `sql/README.md`.
-- [ ] **Carte dans le tableau de bord** de pilotage.
-- [ ] **Tableau de bord** : dépistages réalisés, taux d'écoute des messages, export des données (dossier).
+- [x] **Carte dans le tableau de bord** de pilotage.
+  - Fait le 3 décembre : onglet « Carte » du tableau de bord (`components/carte-zones.tsx`, `sql/22_tableau_de_bord.sql`) : un cercle par zone, taille selon les enfants suivis, couleur selon l'indicateur choisi (Penta 3, abandon, sans acte, risque). Positions des quartiers approximatives, à vérifier.
+- [x] **Tableau de bord** : dépistages réalisés, taux d'écoute des messages, export des données (dossier).
+  - Fait le 3 décembre : cartes « Dépistages aux âges clés » et « Écoute des messages » (par type), bouton « Exporter » (CSV des chiffres agrégés, sans nom).
 - [x] **Vérifier le rendez-vous chez le spécialiste** après un dépistage « à orienter » (dossier).
   - Fait le 3 décembre : `sql/21_specialiste.sql` et règle R12 de `run_rules` (alerte à l'agent 30 jours après, si le passage n'est pas noté) ; l'agent note le passage dans l'onglet Développement, l'alerte se ferme.
 - [ ] **Courbes « taille pour l'âge » et « poids pour la taille »** (dossier). Les tables existent déjà dans la base ; Gerson valide.
