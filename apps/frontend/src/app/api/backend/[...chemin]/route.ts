@@ -21,7 +21,7 @@ const AUTORISEES: { motif: RegExp; roles: Role[] }[] = [
   // de son centre seulement (vérifié par le backend et par la base).
   { motif: /^admin\/demo\//, roles: ["agent", "admin"] },
   { motif: /^simulation\/reponse$/, roles: ["agent", "admin"] },
-  { motif: /^admin\/(structures|comptes|zones)(\/|$)/, roles: ["pilotage", "admin"] },
+  { motif: /^admin\/(structures|comptes|zones|districts)(\/|$)/, roles: ["pilotage", "admin"] },
 ];
 
 /** Vérifie le jeton de session auprès de Supabase et lit le rôle de l'utilisateur (compte actif seulement). */

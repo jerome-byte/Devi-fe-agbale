@@ -163,6 +163,19 @@ Seuils dans `parametres` (`annonces_familles_min`, `annonces_par_semaine`,
 `update parametres set valeur = 'false' where cle = 'annonces_validation_par_un_autre';`
 `09_reset_demo.sql` efface aussi les annonces de la répétition. Rejouable.
 
+### Plusieurs districts et plusieurs administrateurs (3 déc.)
+
+`20_districts.sql`, après `19`, **puis rejouer `02_views.sql`** :
+
+- table `districts` (le Golfe pour les zones existantes) ; chaque zone a son district ;
+- un compte de pilotage est rattaché à un district (`profiles.district_id`, le Golfe pour les
+  comptes existants) : vues du tableau de bord (`zones_visibles`), structures, comptes,
+  annonces et alertes graves limitées à son district ;
+- l'administrateur (rôle `admin`, national) voit tout, crée les districts et les comptes de
+  pilotage et d'administration (pages Structures et Comptes) ; il peut y en avoir plusieurs.
+
+Rejouable. À exécuter avant le déploiement du backend du 3 décembre.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux

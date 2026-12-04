@@ -92,7 +92,8 @@ git pull origin master
   - Fait le 3 décembre, sur une copie locale : rapport `docs/audit_securite_3dec.md` (10 failles corrigées, dont une traversée de chemin dans le relais `/api/backend`) ; règles d'accès testées avec chaque compte et la clé publique ; aucun secret dans git ; `npm audit` et `pip-audit` sans vulnérabilité ; connexion bloquée 15 minutes après 5 essais ratés (`sql/15_securite_connexion.sql`). Reste : sqlmap et OWASP ZAP sur une copie en ligne, conseiller de sécurité de Supabase (commandes dans le rapport).
 - [x] **Journal des actions** : qui a inscrit, vacciné, pesé ou consulté quel dossier, et quand.
   - Fait le 3 décembre : table `journal_actions` (`sql/16_journal_actions.sql`), écrite par le backend à chaque action et à chaque ouverture d'un dossier ; ni modifiable ni effaçable ; onglet « Historique » du dossier pour l'agent ; les signalements d'enfant en danger restent visibles du seul administrateur.
-- [ ] **Plusieurs districts et plusieurs administrateurs.**
+- [x] **Plusieurs districts et plusieurs administrateurs.**
+  - Fait le 3 décembre : `sql/20_districts.sql` (puis rejouer `02_views.sql`) ; le pilotage ne voit et ne gère que son district (chiffres, structures, comptes, annonces, alertes graves) ; l'administrateur national crée les districts et les comptes de pilotage et d'administration. Les cas graves d'un district vont au pilotage de ce district et aux administrateurs.
 - [x] **Alertes lues depuis la table `alerts`**, filtrées par rôle et par centre, au lieu d'être recalculées dans le navigateur (`lib/regles.ts`).
   - Fait le 3 décembre : `sql/17_alertes_risque.sql` ; l'application lit la table `alerts` (règle de lecture par rôle et par centre) ; les alertes se ferment seules quand leur cause disparaît ; l'agent les prend en charge ou les résout depuis le dossier ; `lib/regles.ts` ne garde que les rappels d'agenda.
 - [x] **Liste de l'agent classée par risque** (vue `v_child_risk`).

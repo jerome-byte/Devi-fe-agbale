@@ -51,6 +51,7 @@ const FONCTIONS: Record<Role, string> = {
 type LigneProfil = {
   full_name: string | null;
   active?: boolean;
+  district_id?: number | null;
   role: Role | "admin";
   health_centers: { name: string } | null;
   daycares: { name: string } | null;
@@ -66,8 +67,15 @@ async function profilDe(userId: string, email: string | undefined): Promise<Sess
   const p = data as unknown as LigneProfil | null;
   if (!p) throw new Error("Ce compte n'a pas encore de rôle. Demandez à l'administrateur de l'activer.");
   if (p.active === false) throw new Error("Ce compte est désactivé. Contactez le pilotage du district.");
-  // Un administrateur utilise l'interface de pilotage.
+  // Un administrateur (national) utilise l'interface de pilotage, sur tous les districts.
+  const admin = p.role === "admin";
   const role: Role = p.role === "admin" ? "pilotage" : p.role;
+  // District du compte de pilotage (sql/20_districts.sql). Avant ce script : pas de district.
+  let district: string | null = null;
+  if (p.district_id) {
+    const d = await supabase().from("districts").select("name").eq("id", p.district_id).maybeSingle();
+    district = (d.data as { name: string } | null)?.name ?? null;
+  }
   // Le lieu sert de périmètre : pour une éducatrice c'est sa garderie, jamais son centre.
   const lieu =
     role === "educatrice"
@@ -76,8 +84,10 @@ async function profilDe(userId: string, email: string | undefined): Promise<Sess
   return {
     role,
     nom: p.full_name || email || "Utilisateur",
-    fonction: FONCTIONS[role],
-    lieu,
+    fonction: admin ? "Administration nationale" : role === "pilotage" && district ? `District sanitaire du ${district}` : FONCTIONS[role],
+    lieu: admin ? "Tous les districts" : role === "pilotage" && district ? `District du ${district}` : lieu,
+    admin,
+    district,
   };
 }
 

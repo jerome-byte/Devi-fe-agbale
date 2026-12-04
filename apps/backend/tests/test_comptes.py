@@ -59,14 +59,22 @@ class _Curseur:
 
 
 class _Connexion:
-    def __init__(self, role):
+    """Base imitée : le compte visé (role) et la personne qui agit (acteur, son district)."""
+
+    def __init__(self, role, acteur="admin", district_acteur=None, district_cible=1):
         self.role = role
+        self.acteur = {"role": acteur, "district_id": district_acteur}
+        self.district_cible = district_cible
         self.requetes = []
 
     async def execute(self, sql, params=None):
         self.requetes.append(" ".join(sql.split()))
+        if sql.startswith("select role, district_id from profiles"):
+            return _Curseur(self.acteur)
         if sql.startswith("select id, role from profiles"):
             return _Curseur({"id": params[0], "role": self.role} if self.role else None)
+        if "as district_id from profiles p" in " ".join(sql.split()):
+            return _Curseur({"district_id": self.district_cible})
         return _Curseur(None)
 
     @asynccontextmanager
@@ -117,8 +125,14 @@ def test_suppression_refusee_pour_soi_meme_et_le_pilotage(monkeypatch):
     with pytest.raises(HTTPException) as e:
         asyncio.run(comptes.supprimer_compte(_requete(_Connexion("agent")), uid, uid))
     assert e.value.status_code == 403
+    # Le pilotage d'un district ne gère pas les comptes de pilotage (l'administrateur, oui).
     with pytest.raises(HTTPException) as e:
-        asyncio.run(comptes.supprimer_compte(_requete(_Connexion("pilotage")), uuid4(), uuid4()))
+        asyncio.run(comptes.supprimer_compte(_requete(_Connexion("pilotage", acteur="pilotage", district_acteur=1)), uuid4(), uuid4()))
+    assert e.value.status_code == 403
+    # Ni les comptes d'un autre district.
+    with pytest.raises(HTTPException) as e:
+        conn = _Connexion("agent", acteur="pilotage", district_acteur=1, district_cible=2)
+        asyncio.run(comptes.supprimer_compte(_requete(conn), uuid4(), uuid4()))
     assert e.value.status_code == 403
     with pytest.raises(HTTPException) as e:
         asyncio.run(comptes.supprimer_compte(_requete(_Connexion(None)), uuid4(), uuid4()))

@@ -78,11 +78,13 @@ Garde-fous :
 
 | Route | Rôle |
 |---|---|
-| `POST /admin/zones` | Nouvelle zone : `nom`, `commune` (facultatif) |
+| `GET /admin/districts` | Districts (le sien pour le pilotage, tous pour l'administrateur) |
+| `POST /admin/districts` | Administrateur : nouveau district `nom`, `region` |
+| `POST /admin/zones` | Nouvelle zone : `nom`, `commune` (facultatif) ; `district_id` pour l'administrateur (le pilotage : son district) |
 | `GET /admin/structures` | Zones, hôpitaux, centres de santé et garderies, avec leur nombre de comptes et d'enfants |
 | `POST /admin/structures` | Nouvelle structure : `type` (`hopital`, `centre`, `garderie`), `nom`, `zone_id`, `centre_id` (garderie) |
-| `GET /admin/comptes` | Comptes des agents et des éducatrices |
-| `POST /admin/comptes` | Nouveau compte : `nom`, `email`, `role` (`agent`, `educatrice`), `structure_id` ; renvoie le mot de passe provisoire, une seule fois |
+| `GET /admin/comptes` | Comptes des agents et des éducatrices du district (l'administrateur : tous les comptes) |
+| `POST /admin/comptes` | Nouveau compte : `nom`, `email`, `role` (`agent`, `educatrice` avec `structure_id` ; administrateur seulement : `pilotage` avec `district_id`, `admin`) ; renvoie le mot de passe provisoire, une seule fois |
 | `PATCH /admin/comptes/{id}` | `{"actif": false}` désactive le compte (plus de connexion, plus de lecture), `true` le réactive |
 | `POST /admin/comptes/{id}/mot-de-passe` | Nouveau mot de passe provisoire |
 

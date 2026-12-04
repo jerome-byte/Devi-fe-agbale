@@ -6,12 +6,33 @@
 
 set search_path = public, extensions;
 
+-- Zones que la personne connectée peut voir (plusieurs districts, 3 décembre) :
+-- le pilotage voit les zones de son district, l'administrateur et le serveur toutes.
+-- Avant 20_districts.sql (un seul district), le pilotage voit tout.
+-- plpgsql : mon_role(), mon_district() et appel_serveur() sont créés par des scripts suivants.
+create or replace function zone_visible(p_zone_id int) returns boolean
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare
+  v_role text;
+begin
+  if appel_serveur() then return true; end if;
+  v_role := mon_role();
+  if v_role = 'admin' then return true; end if;
+  if v_role is distinct from 'pilotage' then return false; end if;
+  if to_regclass('public.districts') is null then return true; end if;
+  return exists (select 1 from zones z where z.id = p_zone_id and z.district_id = mon_district());
+end $$;
+
+create or replace view zones_visibles as
+select z.* from zones z where zone_visible(z.id);
+
 -- Bandeau « données de démonstration » (exigé par la checklist de dépôt)
 create or replace view v_demo_banner as
 select count(*) filter (where is_demo)            as demo_children,
        count(*)                                   as total_children,
        coalesce(bool_or(is_demo), false)          as contains_demo_data
-from children;
+from children
+where zone_id in (select id from zones_visibles);
 
 -- Base commune : rendez-vous échus (due_date <= aujourd'hui) avec zone et vaccin
 create or replace view v_appt_due as
@@ -23,7 +44,8 @@ select a.id, a.child_id, c.zone_id, c.center_id, c.birth_date,
 from appointments a
 join vaccine_schedule s on s.id = a.schedule_id
 join children c         on c.id = a.child_id
-where a.due_date <= current_date;
+where a.due_date <= current_date
+  and c.zone_id in (select id from zones_visibles);
 
 -- Couverture par zone et par vaccin/dose
 create or replace view v_coverage_by_zone as
@@ -32,7 +54,7 @@ select z.id as zone_id, z.name as zone, d.vaccine_code, d.dose,
        count(*) filter (where d.is_done)                as done_count,
        count(*) filter (where d.status = 'missed')      as missed_count,
        round(100.0 * count(*) filter (where d.is_done) / nullif(count(*), 0), 1) as coverage_pct
-from v_appt_due d join zones z on z.id = d.zone_id
+from v_appt_due d join zones_visibles z on z.id = d.zone_id
 group by z.id, z.name, d.vaccine_code, d.dose;
 
 -- Synthèse par zone (carte des zones qui vont bien / en difficulté)
@@ -47,7 +69,7 @@ select z.id as zone_id, z.name as zone,
        case when 100.0 * count(d.id) filter (where d.is_done) / nullif(count(d.id), 0) >= 85 then 'bon'
             when 100.0 * count(d.id) filter (where d.is_done) / nullif(count(d.id), 0) >= 70 then 'moyen'
             else 'en difficulté' end                                       as level
-from zones z left join v_appt_due d on d.zone_id = z.id
+from zones_visibles z left join v_appt_due d on d.zone_id = z.id
 group by z.id, z.name;
 
 -- Abandon Penta1 -> Penta3 (cohorte : enfants dont Penta3 est échu et Penta1 reçu)
@@ -68,7 +90,7 @@ select coalesce(z.id, 0)                    as zone_id,
        count(*) filter (where p1 and p3 and p3_due)        as penta3_done,
        round(100.0 * (1 - count(*) filter (where p1 and p3 and p3_due)::numeric
              / nullif(count(*) filter (where p1 and p3_due), 0)), 1) as dropout_pct
-from p join zones z on z.id = p.zone_id
+from p join zones_visibles z on z.id = p.zone_id
 group by grouping sets ((z.id, z.name), ());
 
 -- Actes de naissance manquants
@@ -78,7 +100,7 @@ select coalesce(z.id, 0) as zone_id, coalesce(z.name, 'Toutes zones') as zone,
        count(*) filter (where not c.has_birth_certificate) as missing,
        count(*) filter (where c.birth_cert_resolved_at is not null) as resolved,
        round(100.0 * count(*) filter (where not c.has_birth_certificate) / nullif(count(*), 0), 1) as missing_pct
-from children c join zones z on z.id = c.zone_id
+from children c join zones_visibles z on z.id = c.zone_id
 group by grouping sets ((z.id, z.name), ());
 
 -- Engagement des familles (écoute des messages, réponses aux rappels)
@@ -93,7 +115,7 @@ select coalesce(z.id, 0) as zone_id, coalesce(z.name, 'Toutes zones') as zone,
        count(*) filter (where m.response_key = 2)                              as answered_no
 from messages m
 join children c on c.id = m.child_id
-join zones z    on z.id = c.zone_id
+join zones_visibles z on z.id = c.zone_id
 group by grouping sets ((z.id, z.name), ());
 
 -- Alertes ouvertes par type et par zone
@@ -102,7 +124,7 @@ select z.id as zone_id, z.name as zone, a.type,
        count(*) filter (where a.status = 'open')         as open_count,
        count(*) filter (where a.status = 'acknowledged') as acknowledged_count,
        count(*) filter (where a.status = 'resolved')     as resolved_count
-from alerts a join children c on c.id = a.child_id join zones z on z.id = c.zone_id
+from alerts a join children c on c.id = a.child_id join zones_visibles z on z.id = c.zone_id
 group by z.id, z.name, a.type;
 
 -- Dernière pesée par enfant (base des indicateurs de croissance)
@@ -125,7 +147,7 @@ select coalesce(z.id, 0) as zone_id, coalesce(z.name, 'Toutes zones') as zone,
        count(*) filter (where l.status = 'a_orienter')                as a_orienter
 from v_last_weigh_in l
 join children c on c.id = l.child_id
-join zones z    on z.id = c.zone_id
+join zones_visibles z on z.id = c.zone_id
 group by grouping sets ((z.id, z.name), ());
 
 -- Tendance mensuelle : couverture des rendez-vous échus, par mois d'échéance
@@ -167,14 +189,17 @@ left join (select child_id, count(*) as unlistened from messages
 -- Indicateurs clés en une ligne (cartes du haut du dashboard)
 create or replace view v_kpis as
 select
-  (select count(*) from children)                                                as children_total,
+  (select count(*) from children where zone_id in (select id from zones_visibles)) as children_total,
   (select round(100.0 * count(*) filter (where is_done) / nullif(count(*), 0), 1) from v_appt_due) as coverage_pct,
   (select dropout_pct from v_penta_dropout where zone_id = 0)                    as penta_dropout_pct,
-  (select count(*) from children where not has_birth_certificate)                as missing_birth_certs,
+  (select count(*) from children where not has_birth_certificate
+      and zone_id in (select id from zones_visibles))                            as missing_birth_certs,
   (select listen_pct from v_message_engagement where zone_id = 0)                as listen_pct,
-  (select count(*) from alerts where status = 'open')                            as open_alerts,
+  (select count(*) from alerts a join children c on c.id = a.child_id
+    where a.status = 'open' and c.zone_id in (select id from zones_visibles))    as open_alerts,
   (select flagged_pct from v_growth_by_zone where zone_id = 0)                   as growth_flagged_pct,
-  (select count(*) from v_child_risk where risk_score >= 10)                      as high_risk_children;
+  (select count(*) from v_child_risk where risk_score >= 10
+      and zone_id in (select id from zones_visibles))                            as high_risk_children;
 
 -- Risque d'abandon par zone, sans aucun nom (lisible par le pilotage).
 -- Élevé : score >= 10 ; moyen : 5 à 9. Zone 0 = toutes zones.
@@ -185,7 +210,7 @@ select coalesce(z.id, 0) as zone_id, coalesce(z.name, 'Toutes zones') as zone,
        count(*) filter (where r.risk_score between 5 and 9)    as medium_risk,
        round(100.0 * count(*) filter (where r.risk_score >= 10) / nullif(count(*), 0), 1) as high_risk_pct
 from v_child_risk r
-join zones z on z.id = r.zone_id
+join zones_visibles z on z.id = r.zone_id
 group by grouping sets ((z.id, z.name), ());
 
 -- ========== VUES DE COMPATIBILITÉ ====================================
@@ -276,7 +301,7 @@ limit 1;
 do $$
 declare
   referentiels text := 'calendrier_vaccinal, oms_reference, calendrier_vitamine_a';
-  agregees text := 'v_kpis, v_zone_summary, v_coverage_by_zone, v_penta_dropout,
+  agregees text := 'zones_visibles, v_kpis, v_zone_summary, v_coverage_by_zone, v_penta_dropout,
                     v_birth_cert, v_message_engagement, v_alerts_summary,
                     v_growth_by_zone, v_coverage_trend, v_demo_banner, v_risk_by_zone,
                     v_zones, v_health_centers, v_daycares';

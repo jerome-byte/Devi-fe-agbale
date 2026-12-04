@@ -122,4 +122,8 @@ export type Session = {
   nom: string;
   fonction: string;
   lieu: string;
+  /** Administrateur national (rôle admin) : tous les districts, districts et comptes de pilotage. */
+  admin?: boolean;
+  /** District du compte de pilotage (sql/20_districts.sql) ; null pour l'administrateur. */
+  district?: string | null;
 };
