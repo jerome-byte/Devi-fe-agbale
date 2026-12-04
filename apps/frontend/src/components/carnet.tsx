@@ -28,14 +28,15 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ageMois, dateCourte, dateSansAnnee, ecartJours, heure, libelleAge, relatif } from "@/lib/dates";
-import { etatCroissance, LIBELLE_NIVEAU, zScorePoidsTaille, zScoreTaille, type NiveauCroissance } from "@/lib/oms";
+import { INDICATEURS_OMS } from "@/lib/lecture-oms";
+import { etatCroissance, LIBELLE_NIVEAU, zOMS, type IndicateurOMS, type NiveauCroissance } from "@/lib/oms";
 import { calendrierEnfant, COULEUR_VACCIN, couvertureEnfant, type RendezVous } from "@/lib/pev";
 import { AGES_DEPISTAGE, alertesATraiter, alertesEnfant } from "@/lib/regles";
 import { useAuJour, useEnfant, useStore, type EtapeSimulation } from "@/lib/store";
 import type { Enfant } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CENTRES, audioPour, messageCatalogue, texteMessage } from "@/lib/voix";
-import { CourbeCroissance, LegendeCroissance, type IndicateurCourbe } from "./courbe-croissance";
+import { AideLectureOMS, CourbeOMS, LectureCourbe } from "./courbe-oms";
 import { HistoriqueDossier, useNoterConsultation } from "./historique-dossier";
 import { PastilleAlerte } from "./enfant-ui";
 import { LecteurAudio } from "./lecteur-audio";
@@ -502,69 +503,36 @@ function Vaccins({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
 
 /* --------------------------------------------------------------- croissance */
 
-const COURBES: { v: IndicateurCourbe; l: string }[] = [
-  { v: "poids", l: "Poids pour l'âge" },
-  { v: "taille", l: "Taille pour l'âge" },
-  { v: "poids_taille", l: "Poids pour la taille" },
-];
+const COURBES: IndicateurOMS[] = ["poids_age", "taille_age", "poids_taille", "imc_age"];
 
-/** Niveau d'après un z-score : seuils -2 et -3 validés par Gerson (poids, taille, IMC). */
-const niveauZ = (z: number | null): NiveauCroissance => (z === null ? "inconnu" : z < -3 ? "a_orienter" : z < -2 ? "a_surveiller" : "normal");
-
+/**
+ * Onglet Croissance : les quatre courbes de l'OMS (fiches PCIME du Togo, de la naissance à 5 ans,
+ * valeurs du z), la lecture de la dernière mesure, puis les mesures. L'interprétation de l'OMS
+ * (insuffisance pondérale, retard de croissance, émaciation...) est réservée à l'agent de santé ;
+ * l'éducatrice voit la position du point et la conduite.
+ */
 function Croissance({ enfant, auJour, educ }: { enfant: Enfant; auJour: string; educ: boolean }) {
-  const [courbe, setCourbe] = useState<IndicateurCourbe>("poids");
-  const etat = etatCroissance(enfant);
+  const [courbe, setCourbe] = useState<IndicateurOMS>("poids_age");
   const mesures = [...enfant.pesees].sort((a, b) => b.date.localeCompare(a.date));
-  const avecTaille = mesures.find((p) => p.tailleCm);
-  const zTaille = avecTaille ? zScoreTaille(enfant.sexe, ageMois(enfant.naissance, avecTaille.date), avecTaille.tailleCm!) : null;
-  const zPT = avecTaille ? zScorePoidsTaille(enfant.sexe, ageMois(enfant.naissance, avecTaille.date), avecTaille.tailleCm!, avecTaille.poidsKg) : null;
-  const niveau: NiveauCroissance = courbe === "poids" ? etat.niveau : courbe === "taille" ? niveauZ(zTaille) : "inconnu";
   return (
-    <div className="grid gap-4 xl:grid-cols-3">
-      <Carte className="xl:col-span-2">
-        <CarteEntete
-          titre={COURBES.find((x) => x.v === courbe)!.l}
-          description={`Normes OMS 2006, ${enfant.sexe === "F" ? "filles" : "garçons"}${courbe === "poids_taille" ? (ageMois(enfant.naissance, auJour) < 24 ? ", couché" : ", debout") : ""}`}
-          icone={Activity}
-          action={
-            courbe !== "poids_taille" ? (
-              <Pastille ton={TON_NIVEAU[niveau]} point>
-                {LIBELLE_NIVEAU[niveau]}
-              </Pastille>
-            ) : undefined
-          }
-        />
+    <div className="space-y-4">
+      <Carte>
+        <CarteEntete titre="Courbes de croissance" description="Normes OMS de croissance de l'enfant, de la naissance à 5 ans (valeurs du z)" icone={Activity} />
         <div className="px-3">
-          <Onglets valeur={courbe} onChange={setCourbe} onglets={COURBES.map((x) => ({ valeur: x.v, libelle: x.l }))} />
+          <Onglets valeur={courbe} onChange={setCourbe} onglets={COURBES.map((c) => ({ valeur: c, libelle: INDICATEURS_OMS[c].onglet }))} />
         </div>
-        <CarteCorps>
-          <CourbeCroissance enfant={enfant} auJour={auJour} indicateur={courbe} />
-          <LegendeCroissance />
-          {courbe === "poids" && etat.niveau !== "inconnu" && (
-            <p className="mt-3 text-[0.88rem] text-muted">
-              {etat.stagnation ? "Stagnation : " : ""}
-              {etat.detail}. Seuils : à surveiller sous -2, à orienter sous -3.
-            </p>
-          )}
-          {courbe === "taille" && (
-            <p className="mt-3 text-[0.88rem] text-muted">
-              {zTaille === null
-                ? "Aucune taille mesurée : notez la taille à la prochaine pesée."
-                : `Dernière taille : z-score ${(Math.round(zTaille * 10) / 10).toLocaleString("fr-FR")}. Taille mesurée couché avant 2 ans, debout ensuite. Seuils : à surveiller sous -2, à orienter sous -3.`}
-            </p>
-          )}
-          {courbe === "poids_taille" && (
-            <p className="mt-3 text-[0.88rem] text-muted">
-              {zPT !== null ? `Dernière mesure : z-score ${(Math.round(zPT * 10) / 10).toLocaleString("fr-FR")}. ` : ""}
-              Indicateur affiché pour information : ses seuils doivent être validés par le référent médical avant d&apos;entrer dans les alertes.
-            </p>
-          )}
+        <CarteCorps className="space-y-3">
+          <CourbeOMS enfant={enfant} auJour={auJour} indicateur={courbe} />
+          <div className="grid gap-3 lg:grid-cols-2">
+            <LectureCourbe enfant={enfant} indicateur={courbe} interpretation={!educ} />
+            <AideLectureOMS />
+          </div>
         </CarteCorps>
       </Carte>
-      <div className="space-y-4">
+      <div className="grid gap-4 xl:grid-cols-2">
         <ActeDuJour enfant={enfant} auJour={auJour} educ={educ} scanne={false} />
         <Carte>
-          <CarteEntete titre="Historique des mesures" icone={Ruler} />
+          <CarteEntete titre="Historique des mesures" description={`z-score : ${INDICATEURS_OMS[courbe].onglet.toLowerCase()}`} icone={Ruler} />
           {mesures.length ? (
             <Tableau>
               <thead>
@@ -572,6 +540,7 @@ function Croissance({ enfant, auJour, educ }: { enfant: Enfant; auJour: string; 
                   <th>Date</th>
                   <th>Poids</th>
                   <th>Taille</th>
+                  <th className="text-right">z</th>
                   <th>Lieu</th>
                 </tr>
               </thead>
@@ -579,6 +548,7 @@ function Croissance({ enfant, auJour, educ }: { enfant: Enfant; auJour: string; 
                 {mesures.slice(0, 10).map((p, i) => {
                   const prec = mesures[i + 1];
                   const diff = prec ? Math.round((p.poidsKg - prec.poidsKg) * 10) / 10 : null;
+                  const z = zOMS(courbe, enfant.sexe, enfant.naissance, p);
                   return (
                     <tr key={p.date}>
                       <td className="tnum whitespace-nowrap">
@@ -590,6 +560,9 @@ function Croissance({ enfant, auJour, educ }: { enfant: Enfant; auJour: string; 
                         {diff !== null && <span className={cn("block text-[0.78rem]", diff > 0 ? "text-ok" : "text-danger")}>{diff > 0 ? "+" : ""}{diff.toLocaleString("fr-FR")}</span>}
                       </td>
                       <td className="tnum whitespace-nowrap text-fg-soft">{p.tailleCm ? `${p.tailleCm.toLocaleString("fr-FR")} cm` : ""}</td>
+                      <td className={cn("tnum whitespace-nowrap text-right", z !== null && z < -3 ? "font-semibold text-danger" : z !== null && z < -2 ? "font-semibold text-warn" : "text-fg-soft")}>
+                        {z === null ? "" : (Math.round(z * 10) / 10).toLocaleString("fr-FR")}
+                      </td>
                       <td className="text-fg-soft">{p.lieu === "garderie" ? "Garderie" : "Centre"}</td>
                     </tr>
                   );

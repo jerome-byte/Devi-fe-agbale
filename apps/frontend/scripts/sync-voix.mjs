@@ -56,16 +56,20 @@ const lireOms = (fichier) => {
 const oms = { F: lireOms("oms_poids_age_filles.csv"), M: lireOms("oms_poids_age_garcons.csv") };
 writeFileSync(join(cibleData, "oms_poids_age.json"), JSON.stringify(oms));
 
-// Taille pour l'âge : table 0-2 ans (couché) avant 24 mois, 2-5 ans (debout) ensuite.
-const taille = (s) => [
-  ...lireOms(`oms_taille_age_0_2ans_${s}.csv`).filter((l) => l.Month < 24),
-  ...lireOms(`oms_taille_age_2_5ans_${s}.csv`),
-];
-const omsTaille = { F: taille("filles"), M: taille("garcons") };
+// Taille et IMC pour l'âge : deux bandes, comme sur les courbes OMS (cassure à 2 ans) :
+// 0-2 ans (taille couchée, mois 0 à 24) et 2-5 ans (taille debout, mois 24 à 60).
+const bandes = (prefixe, s) => ({
+  "0-2": lireOms(`${prefixe}_0_2ans_${s}.csv`),
+  "2-5": lireOms(`${prefixe}_2_5ans_${s}.csv`),
+});
+const omsTaille = { F: bandes("oms_taille_age", "filles"), M: bandes("oms_taille_age", "garcons") };
 writeFileSync(join(cibleData, "oms_taille_age.json"), JSON.stringify(omsTaille));
+const omsImc = { F: bandes("oms_imc_age", "filles"), M: bandes("oms_imc_age", "garcons") };
+writeFileSync(join(cibleData, "oms_imc_age.json"), JSON.stringify(omsImc));
 
-// Poids pour la taille (couché avant 2 ans, debout ensuite) : tables à fournir par Gerson.
-// Tant qu'elles manquent, des listes vides : la courbe affiche « tables à fournir ».
+// Poids pour la taille : couché (longueur, tables OMS 0-2 ans) sous 87 cm, debout (taille,
+// tables OMS 2-5 ans) à partir de 87 cm, comme sur les courbes PCIME. Tables OMS officielles
+// (who.int), converties dans donnees_sante/ ; listes vides si un fichier manque.
 const lireSiPresent = (f) => (existsSync(join(racine, "donnees_sante", f)) ? lireOms(f) : []);
 const poidsTaille = (s) => ({
   couche: lireSiPresent(`oms_poids_taille_couche_${s}.csv`),
@@ -74,5 +78,5 @@ const poidsTaille = (s) => ({
 writeFileSync(join(cibleData, "oms_poids_taille.json"), JSON.stringify({ F: poidsTaille("filles"), M: poidsTaille("garcons") }));
 
 console.log(
-  `[sync-voix] ${n} audios .ogg, index des messages, calendrier PEV (${pev.length} doses) et tables OMS (poids ${oms.F.length} + ${oms.M.length}, taille ${omsTaille.F.length} + ${omsTaille.M.length} lignes) synchronisés`,
+  `[sync-voix] ${n} audios .ogg, index des messages, calendrier PEV (${pev.length} doses) et tables OMS (poids ${oms.F.length} + ${oms.M.length}, taille, IMC, poids pour la taille) synchronisés`,
 );
