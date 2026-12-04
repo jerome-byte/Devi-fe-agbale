@@ -549,6 +549,52 @@ async def acte(request: Request, enfant_id: UUID, corps: Acte, utilisateur: Util
     return {"ok": True}
 
 
+class VisiteRelais(BaseModel):
+    """La mère relais est passée voir la famille (ou ne l'a pas trouvée)."""
+
+    action: Literal["visite_faite", "injoignable"]
+    note: str | None = Field(default=None, max_length=300)
+
+
+@router.post("/relais/{alerte_id}")
+async def visite_relais(request: Request, alerte_id: UUID, corps: VisiteRelais, utilisateur: Utilisateur = None):
+    """Alerte « visite » de la mère relais (sql/24_mere_relais.sql) : seulement dans son quartier.
+    La visite faite ferme son alerte ; l'alerte de l'agent reste jusqu'au vaccin. Le journal du
+    dossier garde la visite, que l'agent lit dans l'historique."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        a = await (
+            await conn.execute(
+                """select a.child_id, a.status, c.zone_id from alerts a join children c on c.id = a.child_id
+                    where a.id = %s and a.type = 'relais_visite' for update of a""",
+                (alerte_id,),
+            )
+        ).fetchone()
+        if a is None:
+            raise HTTPException(404, "visite introuvable")
+        if utilisateur is not None:
+            p = await (
+                await conn.execute(
+                    "select role, zone_id from profiles where id = %s and coalesce(active, true)", (utilisateur,)
+                )
+            ).fetchone()
+            if p is None or p["role"] not in ("relais", "admin"):
+                raise HTTPException(403, "action non permise pour ce compte")
+            if p["role"] == "relais" and p["zone_id"] != a["zone_id"]:
+                raise HTTPException(403, "cette famille n'est pas dans votre quartier")
+        if corps.action == "visite_faite":
+            await conn.execute(
+                "update alerts set status = 'resolved', resolved_at = now() where id = %s and status <> 'resolved'",
+                (alerte_id,),
+            )
+        else:
+            await conn.execute("update alerts set status = 'acknowledged' where id = %s and status = 'open'", (alerte_id,))
+        await journaliser(
+            conn, utilisateur, "alerte", a["child_id"],
+            {"type": "relais_visite", "action": corps.action, **({"note": corps.note.strip()} if corps.note and corps.note.strip() else {})},
+        )
+    return {"ok": True}
+
+
 class TraitementAlerte(BaseModel):
     """L'agent (ou l'éducatrice) prend l'alerte en charge, ou la résout."""
 

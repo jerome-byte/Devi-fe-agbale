@@ -1,4 +1,4 @@
-export type Role = "agent" | "educatrice" | "pilotage";
+export type Role = "agent" | "educatrice" | "pilotage" | "relais";
 
 export type CentreId = "be_kpota" | "sylvanus_olympio";
 

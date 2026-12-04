@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Baby,
+  DoorOpen,
   Building2,
   LayoutDashboard,
   Megaphone,
@@ -30,6 +31,7 @@ export const NAV: SectionNav[] = [
       { href: "/agent", libelle: "Tableau de bord", icone: LayoutDashboard, roles: ["agent"], motsCles: "accueil aujourd'hui" },
       { href: "/garderie", libelle: "Ma garderie", icone: Store, roles: ["educatrice"], motsCles: "accueil présences" },
       { href: "/pilotage", libelle: "Tableau de bord", icone: BarChart3, roles: ["pilotage"], motsCles: "accueil indicateurs couverture" },
+      { href: "/relais", libelle: "Mes visites", icone: DoorOpen, roles: ["relais"], motsCles: "accueil familles quartier vaccin manqué" },
     ],
   },
   {
@@ -56,18 +58,20 @@ export const NAV: SectionNav[] = [
   },
 ];
 
-export const ACCUEIL: Record<Role, string> = { agent: "/agent", educatrice: "/garderie", pilotage: "/pilotage" };
+export const ACCUEIL: Record<Role, string> = { agent: "/agent", educatrice: "/garderie", pilotage: "/pilotage", relais: "/relais" };
 
 export const ACTION_PRINCIPALE: Record<Role, { href: string; libelle: string }> = {
   agent: { href: "/inscription", libelle: "Inscrire un enfant" },
   educatrice: { href: "/scan", libelle: "Scanner une arrivée" },
   pilotage: { href: "/pilotage/annonces", libelle: "Nouvelle annonce" },
+  relais: { href: "/relais", libelle: "Mes visites" },
 };
 
 export const LIBELLE_ROLE: Record<Role, string> = {
   agent: "Agent de santé",
   educatrice: "Éducatrice",
   pilotage: "Pilotage",
+  relais: "Mère relais",
 };
 
 export function liensPour(role: Role) {

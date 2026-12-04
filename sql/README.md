@@ -200,6 +200,15 @@ ensuite) et z-score `weigh_ins.wfh_z` calculé à chaque mesure. Les tables OMS 
 Gerson (`donnees_sante/README.md`), puis `npm run db:reference`. Le z-score n'entre pas encore
 dans le statut ni dans les alertes (seuils à valider). Rejouable.
 
+### Mère relais (3 déc.)
+
+`24_mere_relais.sql`, après `23` et le `04` du 3 décembre : rôle `relais`, rattaché à une zone
+(`profiles.zone_id`). La règle R4b de `run_rules` crée une alerte `relais_visite` quand un enfant
+du quartier a manqué un vaccin depuis 7 jours (en même temps que l'alerte de l'agent). La mère
+relais ne lit que `v_relais_visites` (prénom et âge, mère et téléphone, vaccin manqué) : aucun
+dossier. Le vaccin fait ferme aussi son alerte. Compte de démonstration : créer
+`relais@example.com` dans Supabase Auth, puis rejouer le script (quartier de Bè-Kpota). Rejouable.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, BarChart3, ChevronRight, Eye, EyeOff, HeartPulse, Info, Loader2, LockKeyhole, Store } from "lucide-react";
+import { ArrowLeft, BarChart3, ChevronRight, DoorOpen, Eye, EyeOff, HeartPulse, Info, Loader2, LockKeyhole, Store } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -15,6 +15,7 @@ const ROLES: { role: Role; icone: typeof HeartPulse; texte: string }[] = [
   { role: "agent", icone: HeartPulse, texte: "Inscrire, scanner une carte, voir qui appeler en premier." },
   { role: "educatrice", icone: Store, texte: "Pointer les arrivées, mesurer, faire les dépistages du mois." },
   { role: "pilotage", icone: BarChart3, texte: "Couverture, abandons, actes manquants et annonces vocales." },
+  { role: "relais", icone: DoorOpen, texte: "Familles du quartier à visiter : vaccin manqué depuis 7 jours." },
 ];
 
 /** Lieux des comptes de test dans la base (profiles), affichés sur les cartes. */
@@ -22,6 +23,7 @@ const LIEUX_BASE: Record<Role, string> = {
   agent: "Centre de santé de Bè-Kpota",
   educatrice: "Garderie du marché de Hanoukopé",
   pilotage: "District sanitaire du Golfe",
+  relais: "Quartier de Bè-Kpota",
 };
 
 /** Choix de l'espace, puis connexion par e-mail et mot de passe (Supabase Auth). */

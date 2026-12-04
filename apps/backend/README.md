@@ -63,6 +63,7 @@ Garde-fous :
 | `POST /app/doublons/{id}` `{"decision": "meme" \| "different"}` | Agent : même enfant (dossiers réunis) ou enfants différents |
 | `POST /app/enfants/{id}/pesees` | Pesée (et taille) ; renvoie le z-score et le statut calculés par la base |
 | `PATCH /app/enfants/{id}/acte` | Acte de naissance obtenu ou non |
+| `POST /app/relais/{alerte_id}` `{"action": "visite_faite" \| "injoignable", "note"}` | Mère relais : visite d'une famille de son quartier (journal du dossier) |
 | `POST /app/alertes/{id}` `{"action": "prise_en_charge" \| "resolue"}` | L'agent (ou l'éducatrice) traite une alerte de la table `alerts` qui lui est destinée |
 | `POST /app/enfants/{id}/specialiste` `{"age_mois", "vu_le", "note"}` | Agent : passage chez le spécialiste après un dépistage « à orienter » ; ferme l'alerte `referral` |
 | `POST /app/enfants/{id}/consultation` | Le dossier a été ouvert : noté dans le journal des actions (une fois toutes les 10 minutes) |
@@ -85,7 +86,7 @@ Garde-fous :
 | `GET /admin/structures` | Zones, hôpitaux, centres de santé et garderies, avec leur nombre de comptes et d'enfants |
 | `POST /admin/structures` | Nouvelle structure : `type` (`hopital`, `centre`, `garderie`), `nom`, `zone_id`, `centre_id` (garderie) |
 | `GET /admin/comptes` | Comptes des agents et des éducatrices du district (l'administrateur : tous les comptes) |
-| `POST /admin/comptes` | Nouveau compte : `nom`, `email`, `role` (`agent`, `educatrice` avec `structure_id` ; administrateur seulement : `pilotage` avec `district_id`, `admin`) ; renvoie le mot de passe provisoire, une seule fois |
+| `POST /admin/comptes` | Nouveau compte : `nom`, `email`, `role` (`agent`, `educatrice` avec `structure_id` ; `relais` avec `zone_id` ; administrateur seulement : `pilotage` avec `district_id`, `admin`) ; renvoie le mot de passe provisoire, une seule fois |
 | `PATCH /admin/comptes/{id}` | `{"actif": false}` désactive le compte (plus de connexion, plus de lecture), `true` le réactive |
 | `POST /admin/comptes/{id}/mot-de-passe` | Nouveau mot de passe provisoire |
 
