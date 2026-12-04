@@ -8,7 +8,7 @@ Tous sont rejouables.
 | Script | Rôle |
 |---|---|
 | `01_schema.sql` | Tables, calendrier PEV, migrations douces |
-| `02_views.sql` | Vues du tableau de bord et droits des vues (filtre par district après `20`) |
+| `02_views.sql` | Vues du tableau de bord et droits des vues (pilotage global après `26`) |
 | `03_seed_demo.sql` | 300 enfants fictifs (1,6 Mo : trop gros pour le SQL Editor, passer par `npm run db:init`) |
 | `04_rules.sql` | Moteur de règles `run_rules`, déclencheurs, fonctions de démo sécurisées, paramètres |
 | `05_demo.sql` | Enfant de démonstration (Kossi) |
@@ -31,9 +31,9 @@ après l'autre (copier tout le fichier, **Run**, attendre « Success ») :
 2. `06b_demo_envoi.sql`
 3. `02_views.sql`
 4. `15_securite_connexion.sql`, `16_journal_actions.sql`, `17_alertes_risque.sql`, `18_doublons.sql`,
-   `19_annonces.sql`, `20_districts.sql`, `21_specialiste.sql`, `22_tableau_de_bord.sql`,
+   `19_annonces.sql`, `21_specialiste.sql`, `22_tableau_de_bord.sql`,
    `23_poids_taille.sql`, `24_retrait_mere_relais.sql`
-5. `02_views.sql` à nouveau (vues filtrées par district, **après** `20`)
+5. `20_districts.sql`, `26_pilotage_global.sql`, puis `02_views.sql` (pilotage global)
 6. `25_reference_poids_taille.sql`
 7. `controles.sql` : comparer chaque résultat au résultat attendu
 
@@ -135,7 +135,7 @@ version en ligne. Rejouable.
 `16_journal_actions.sql`, après `15` : table `journal_actions`, qui note qui a inscrit,
 vacciné, pesé, dépisté ou consulté quel dossier, et quand (écrite par le backend ; chaque
 ouverture d'un dossier dans l'application est notée, une fois toutes les 10 minutes). Le
-journal ne se modifie pas et ne s'efface pas (déclencheur). Lecture : l'administrateur tout,
+journal ne se modifie pas et ne s'efface pas (déclencheur). Lecture : le pilotage tout,
 l'agent l'historique des dossiers de son centre (onglet « Historique » du dossier), sauf les
 signalements d'enfant en danger. Les vaccins et les pesées gardent aussi leur auteur
 (`recorded_by`). Sans danger pour la version en ligne : le backend continue sans journal tant
@@ -186,22 +186,24 @@ combien de familles), `messages.annonce_id`, `guardians.annonces_refusees_at`, f
 - La famille qui répond « 0 » ne reçoit plus d'annonces (ses rappels de vaccins continuent).
 
 Seuils dans `parametres` (`annonces_familles_min`, `annonces_par_semaine`,
-`annonces_validation_par_un_autre`). Démo avec un seul compte de pilotage :
+`annonces_validation_par_un_autre`). La validation à deux personnes exige deux comptes
+`pilotage` (même rôle global). Si la démo n'a qu'un seul compte :
 `update parametres set valeur = 'false' where cle = 'annonces_validation_par_un_autre';`
 `09_reset_demo.sql` efface aussi les annonces de la répétition. Rejouable.
 
-### Plusieurs districts et plusieurs administrateurs (3 déc.)
+### Pilotage global : fusion de `admin` dans `pilotage` (4 déc.)
 
-`20_districts.sql`, après `19`, **puis rejouer `02_views.sql`** :
+`20_districts.sql`, puis `26_pilotage_global.sql`, **puis rejouer `02_views.sql`** :
 
-- table `districts` (le Golfe pour les zones existantes) ; chaque zone a son district ;
-- un compte de pilotage est rattaché à un district (`profiles.district_id`, le Golfe pour les
-  comptes existants) : vues du tableau de bord (`zones_visibles`), structures, comptes,
-  annonces et alertes graves limitées à son district ;
-- l'administrateur (rôle `admin`, national) voit tout, crée les districts et les comptes de
-  pilotage et d'administration (pages Structures et Comptes) ; il peut y en avoir plusieurs.
+- trois rôles seulement : `agent`, `educatrice`, `pilotage` ;
+- les anciens comptes `admin` deviennent `pilotage` ; le pilotage n'est rattaché à aucun district ;
+- le pilotage est global : tableau de bord, structures, comptes, annonces et alertes graves de
+  toutes les zones, sans filtre de district ;
+- les districts restent une étiquette géographique des zones, jamais un filtre d'accès ;
+- confidentialité inchangée : le pilotage ne lit pas les dossiers nominatifs des enfants ;
+  seule exception, la carte « Alertes graves » (prénom et téléphone des parents pour l'UNICEF).
 
-Rejouable. À exécuter avant le déploiement du backend du 3 décembre.
+Rejouable. À exécuter avant le déploiement du backend.
 
 ### Rendez-vous chez le spécialiste après un dépistage « à orienter » (3 déc.)
 
@@ -214,7 +216,7 @@ le note dans l'onglet Développement du dossier : l'alerte se ferme. Rejouable.
 ### Tableau de bord : carte, dépistages, écoute (3 déc.)
 
 `22_tableau_de_bord.sql`, après `21` : positions **approximatives** des 6 quartiers de la démo
-(`zones.lat`, `zones.lng`, à corriger au besoin) et trois vues agrégées, filtrées par district :
+(`zones.lat`, `zones.lng`, à corriger au besoin) et trois vues agrégées pour le pilotage global :
 `v_zones_carte` (carte schématique du pilotage, sans fond de carte chargé d'Internet),
 `v_screening_by_zone` (enfants en âge d'être dépistés, dépistés, résultats, orientés vus par le
 spécialiste) et `v_listen_by_template` (taux d'écoute par type de message). Le bouton
@@ -314,7 +316,7 @@ rendez-vous à J+2 et efface ses messages.
   `resolve_alert(alert_id)` (→ resolved, avec `resolved_at`).
 - **Sécurité (3 déc.)** : ces fonctions sont `security definer` (elles passent outre la
   RLS), donc chacune vérifie qui l'appelle (`peut_agir_sur_enfant`, `peut_traiter_alerte`) :
-  - serveur (backend, scripts : connexion directe sans jeton) et administrateur : tout ;
+  - serveur (backend, scripts : connexion directe sans jeton) : tout ;
   - agent : les enfants et les alertes « agent » de son centre ; `run_rules` pour tout le
     district reste réservé au serveur ;
   - éducatrice : seulement les alertes « éducatrice » de sa garderie ;
@@ -330,7 +332,9 @@ rendez-vous à J+2 et efface ses messages.
 - `lib/dashboard.ts` lit les vues `v_*` ; `app/dashboard/page.tsx` compose l'écran.
 - `v_message_log` alimente l'écran `/journal` (vue de démonstration, prénoms fictifs).
 - Variables : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-- Le rôle pilotage ne lit que les vues agrégées (voir les `grant` en bas de `02_views.sql`).
+- Le rôle pilotage ne lit pas les tables nominatives des enfants (`children`, `guardians`,
+  `appointments`, `weigh_ins`, `messages`, `alerts`) ; il lit les vues agrégées, les structures,
+  les comptes, les annonces et les alertes graves des garderies.
 
 ## Audio
 

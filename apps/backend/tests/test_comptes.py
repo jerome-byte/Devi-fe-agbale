@@ -59,9 +59,9 @@ class _Curseur:
 
 
 class _Connexion:
-    """Base imitée : le compte visé (role) et la personne qui agit (acteur, son district)."""
+    """Base imitée : le compte visé (role) et la personne qui agit (pilotage global)."""
 
-    def __init__(self, role, acteur="admin", district_acteur=None, district_cible=1):
+    def __init__(self, role, acteur="pilotage", district_acteur=None, district_cible=1):
         self.role = role
         self.acteur = {"role": acteur, "district_id": district_acteur}
         self.district_cible = district_cible
@@ -119,20 +119,11 @@ def test_suppression_detache_les_donnees_puis_supprime(monkeypatch):
     assert sql[-1] == "delete from profiles where id = %s"
 
 
-def test_suppression_refusee_pour_soi_meme_et_le_pilotage(monkeypatch):
+def test_suppression_refusee_pour_soi_meme(monkeypatch):
     monkeypatch.setattr(comptes, "auth_admin", lambda request: _Auth())
     uid = uuid4()
     with pytest.raises(HTTPException) as e:
         asyncio.run(comptes.supprimer_compte(_requete(_Connexion("agent")), uid, uid))
-    assert e.value.status_code == 403
-    # Le pilotage d'un district ne gère pas les comptes de pilotage (l'administrateur, oui).
-    with pytest.raises(HTTPException) as e:
-        asyncio.run(comptes.supprimer_compte(_requete(_Connexion("pilotage", acteur="pilotage", district_acteur=1)), uuid4(), uuid4()))
-    assert e.value.status_code == 403
-    # Ni les comptes d'un autre district.
-    with pytest.raises(HTTPException) as e:
-        conn = _Connexion("agent", acteur="pilotage", district_acteur=1, district_cible=2)
-        asyncio.run(comptes.supprimer_compte(_requete(conn), uuid4(), uuid4()))
     assert e.value.status_code == 403
     with pytest.raises(HTTPException) as e:
         asyncio.run(comptes.supprimer_compte(_requete(_Connexion(None)), uuid4(), uuid4()))

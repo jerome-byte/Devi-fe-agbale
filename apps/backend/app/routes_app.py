@@ -183,7 +183,7 @@ async def enfant_accessible(conn, utilisateur: UUID | None, enfant_id: UUID, rol
             "select role, center_id, daycare_id from profiles where id = %s and coalesce(active, true)", (utilisateur,)
         )
     ).fetchone()
-    if p is None or (p["role"] not in roles and p["role"] != "admin"):
+    if p is None or p["role"] not in roles:
         raise HTTPException(403, "action non permise pour ce compte")
     if p["role"] == "educatrice" and (p["daycare_id"] is None or enfant["daycare_id"] != p["daycare_id"]):
         raise HTTPException(403, "cet enfant n'est pas inscrit dans votre garderie")
@@ -370,19 +370,19 @@ async def _completer(conn, enfant_id: UUID, corps: Inscription, utilisateur: UUI
         )
 
 
-def _agent_ou_admin(utilisateur: UUID | None, role: str | None) -> None:
-    """Les doublons : l'agent ou l'administrateur, jamais l'éducatrice (en plus de la dépendance de la route)."""
-    if utilisateur is not None and role not in ("agent", "admin"):
+def _agent(utilisateur: UUID | None, role: str | None) -> None:
+    """Les doublons : l'agent seulement, jamais l'éducatrice (en plus de la dépendance de la route)."""
+    if utilisateur is not None and role != "agent":
         raise HTTPException(403, "action non permise pour ce compte")
 
 
-@router.post("/enfants/doublons", dependencies=[Depends(roles_permis("agent", "admin"))])
+@router.post("/enfants/doublons", dependencies=[Depends(roles_permis("agent"))])
 async def chercher_doublons(request: Request, corps: RechercheDoublon, utilisateur: Utilisateur = None):
     """Avant d'inscrire : le même enfant est-il déjà inscrit (garderie ou centre) ? Agent seulement :
     l'éducatrice ne voit jamais cet écran."""
     async with request.app.state.pool.connection() as conn:
         role = await _role(conn, utilisateur)
-        _agent_ou_admin(utilisateur, role)
+        _agent(utilisateur, role)
         liste = await doublons.candidats(
             conn, corps.prenom, corps.naissance, corps.telephone, role, await _centre_de(conn, utilisateur), None
         )
@@ -421,12 +421,12 @@ def _fiche(l: dict, p: str) -> dict:
     }
 
 
-@router.get("/doublons", dependencies=[Depends(roles_permis("agent", "admin"))])
+@router.get("/doublons", dependencies=[Depends(roles_permis("agent"))])
 async def lister_doublons(request: Request, utilisateur: Utilisateur = None):
     """Doutes à trancher par l'agent de ce centre (deux dossiers, peut-être le même enfant)."""
     async with request.app.state.pool.connection() as conn:
         role = await _role(conn, utilisateur)
-        _agent_ou_admin(utilisateur, role)
+        _agent(utilisateur, role)
         centre = await _centre_de(conn, utilisateur) if role == "agent" else None
         if role == "agent" and centre is None:
             return []
@@ -437,7 +437,7 @@ async def lister_doublons(request: Request, utilisateur: Utilisateur = None):
     ]
 
 
-@router.post("/doublons/{doute_id}", dependencies=[Depends(roles_permis("agent", "admin"))])
+@router.post("/doublons/{doute_id}", dependencies=[Depends(roles_permis("agent"))])
 async def trancher_doublon(request: Request, doute_id: UUID, corps: DecisionDoublon, utilisateur: Utilisateur = None):
     """L'agent tranche : même enfant (les deux dossiers sont réunis dans le plus ancien) ou enfants différents."""
     async with request.app.state.pool.connection() as conn, conn.transaction():
@@ -450,7 +450,7 @@ async def trancher_doublon(request: Request, doute_id: UUID, corps: DecisionDoub
         if d is None or d["statut"] != "a_verifier":
             raise HTTPException(404, "doute introuvable ou déjà tranché")
         role = await _role(conn, utilisateur)
-        _agent_ou_admin(utilisateur, role)
+        _agent(utilisateur, role)
         if role == "agent" and d["center_id"] != await _centre_de(conn, utilisateur):
             raise HTTPException(403, "ce doute concerne un autre centre")
         if corps.decision == "different":
@@ -772,36 +772,22 @@ async def signalement_vu(
     signalement_id: UUID,
     utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
 ):
-    """L'UNICEF (pilotage) a pris en charge une urgence vitale signalée par une garderie.
+    """L'UNICEF (pilotage global) a pris en charge une urgence vitale signalée par une garderie.
 
-    Un compte de pilotage ne peut marquer que les urgences des garderies de son district
-    (sql/20_districts.sql) ; l'administrateur national les voit toutes.
+    Le pilotage est national : il voit et marque toutes les urgences, sans filtre de district.
     """
     async with request.app.state.pool.connection() as conn:
-        district: int | None = None
         if utilisateur is not None:
-            p = await (
-                await conn.execute(
-                    "select role, district_id from profiles where id = %s and coalesce(active, true)",
-                    (utilisateur,),
-                )
-            ).fetchone()
-            if p is None or p["role"] not in ("pilotage", "admin"):
+            role = await _role(conn, utilisateur)
+            if role != "pilotage":
                 raise HTTPException(403, "réservé au pilotage")
-            if p["role"] == "pilotage":
-                if p["district_id"] is None:
-                    raise HTTPException(403, "ce compte de pilotage n'est rattaché à aucun district")
-                district = p["district_id"]
         ligne = await (
             await conn.execute(
-                """update daycare_incidents i
-                      set unicef_seen_at = coalesce(i.unicef_seen_at, now())
-                     from daycares d join zones z on z.id = d.zone_id
-                    where d.id = i.daycare_id
-                      and i.id = %s and i.unicef_alerted_at is not null
-                      and (%s::int is null or z.district_id = %s::int)
-                    returning i.id""",
-                (signalement_id, district, district),
+                """update daycare_incidents
+                      set unicef_seen_at = coalesce(unicef_seen_at, now())
+                    where id = %s and unicef_alerted_at is not null
+                    returning id""",
+                (signalement_id,),
             )
         ).fetchone()
     if ligne is None:

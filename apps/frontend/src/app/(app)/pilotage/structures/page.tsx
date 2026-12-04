@@ -15,7 +15,6 @@ import {
   useChargement,
   type TypeStructure,
 } from "@/lib/administration";
-import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const TON_TYPE: Record<TypeStructure, Ton> = { hopital: "violet", centre: "brand", garderie: "warn" };
@@ -23,7 +22,7 @@ const ICONE_TYPE = { hopital: Hospital, centre: Building2, garderie: Store };
 
 type Filtre = "tout" | TypeStructure;
 
-/** Districts (administrateur national) : liste et création. */
+/** Districts : liste et création (pilotage global). */
 function Districts({ onCree }: { onCree: () => void }) {
   const { donnees, erreur, recharger } = useChargement(chargerDistricts);
   const [nom, setNom] = useState("");
@@ -51,7 +50,7 @@ function Districts({ onCree }: { onCree: () => void }) {
 
   return (
     <Carte className="mb-4">
-      <CarteEntete titre="Districts" description="Administration nationale : chaque compte de pilotage ne voit que son district." icone={IconeCarte} />
+      <CarteEntete titre="Districts" description="Étiquette géographique des zones ; ne limite pas l’accès du pilotage." icone={IconeCarte} />
       {erreur ? (
         <p className="px-4 py-3 text-[0.88rem] text-danger">{erreur}</p>
       ) : (
@@ -93,8 +92,7 @@ function Districts({ onCree }: { onCree: () => void }) {
 }
 
 export default function Structures() {
-  const admin = useStore((s) => !!s.session?.admin);
-  const districts = useChargement(chargerDistricts, admin);
+  const districts = useChargement(chargerDistricts);
   const [districtZone, setDistrictZone] = useState("");
   const { donnees, erreur, recharger } = useChargement(chargerStructures);
   const [filtre, setFiltre] = useState<Filtre>("tout");
@@ -125,7 +123,7 @@ export default function Structures() {
       // Zone absente de la liste : on la crée d'abord.
       let zoneId = Number(zone);
       if (zoneACreer) {
-        const z = await creerZone({ nom: nouvelleZone.trim(), commune: commune.trim() || null, district_id: admin && districtZone ? Number(districtZone) : null });
+        const z = await creerZone({ nom: nouvelleZone.trim(), commune: commune.trim() || null, district_id: districtZone ? Number(districtZone) : null });
         zoneId = z.id;
         setZone(String(z.id));
         setNouvelleZone("");
@@ -147,11 +145,7 @@ export default function Structures() {
     <>
       <EntetePage
         titre="Structures"
-        description={
-          admin
-            ? "Administration nationale : districts, puis hôpitaux, centres de santé et garderies de chaque district."
-            : "Hôpitaux, centres de santé et garderies du district. Chaque structure reçoit ensuite les comptes de ses agents."
-        }
+        description="Pilotage national (UNICEF + administration) : districts géographiques, hôpitaux, centres de santé et garderies de toutes les zones."
         ariane={[{ libelle: "Administration" }, { libelle: "Structures" }]}
         actions={
           <LienBouton href="/pilotage/comptes" variante="secondaire" icone={UserPlus}>
@@ -160,14 +154,12 @@ export default function Structures() {
         }
       />
 
-      {admin && (
-        <Districts
-          onCree={() => {
-            districts.recharger();
-            recharger();
-          }}
-        />
-      )}
+      <Districts
+        onCree={() => {
+          districts.recharger();
+          recharger();
+        }}
+      />
 
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <Indicateur libelle="Hôpitaux" valeur={donnees ? nb("hopital") : "–"} icone={Hospital} onClick={() => setFiltre("hopital")} actif={filtre === "hopital"} />
@@ -285,7 +277,7 @@ export default function Structures() {
                 {zones.map((z) => (
                   <option key={z.id} value={z.id}>
                     {z.nom}
-                    {admin && z.district ? ` (${z.district})` : ""}
+                    {z.district ? ` (${z.district})` : ""}
                   </option>
                 ))}
                 <option value="nouvelle">+ Nouvelle zone…</option>
@@ -299,18 +291,16 @@ export default function Structures() {
                 <Champ label="Commune (facultatif)">
                   <input className="input" value={commune} onChange={(e) => setCommune(e.target.value)} placeholder="Ex. Golfe 2" />
                 </Champ>
-                {admin && (
-                  <Champ label="District">
-                    <Selecteur value={districtZone} onChange={(e) => setDistrictZone(e.target.value)} required>
-                      <option value="">Choisir</option>
-                      {(districts.donnees ?? []).map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.nom}
-                        </option>
-                      ))}
-                    </Selecteur>
-                  </Champ>
-                )}
+                <Champ label="District">
+                  <Selecteur value={districtZone} onChange={(e) => setDistrictZone(e.target.value)} required>
+                    <option value="">Choisir</option>
+                    {(districts.donnees ?? []).map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.nom}
+                      </option>
+                    ))}
+                  </Selecteur>
+                </Champ>
               </div>
             )}
             {type === "garderie" && (

@@ -62,7 +62,7 @@ def dans_le_perimetre(c: dict, role: str | None, centre: int | None, garderie: i
         return c["center_id"] is None or c["center_id"] == centre or c["centre_garderie"] == centre
     if role == "educatrice":
         return c["daycare_id"] is None or c["daycare_id"] == garderie
-    return role in (None, "admin")
+    return role is None
 
 
 def resume(c: dict) -> dict:

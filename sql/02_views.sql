@@ -6,9 +6,9 @@
 
 set search_path = public, extensions;
 
--- Zones que la personne connectée peut voir (plusieurs districts, 3 décembre) :
--- le pilotage voit les zones de son district, l'administrateur et le serveur toutes.
--- Avant 20_districts.sql (un seul district), le pilotage voit tout.
+-- Zones que la personne connectée peut voir (pilotage global, 4 décembre) :
+-- le pilotage (UNICEF + administration) voit toutes les zones ; l'agent et l'éducatrice
+-- n'utilisent pas ces vues. Les districts restent une étiquette géographique, pas un accès.
 -- plpgsql : mon_role(), mon_district() et appel_serveur() sont créés par des scripts suivants.
 create or replace function zone_visible(p_zone_id int) returns boolean
 language plpgsql stable security definer set search_path = public, extensions as $$
@@ -17,10 +17,8 @@ declare
 begin
   if appel_serveur() then return true; end if;
   v_role := mon_role();
-  if v_role = 'admin' then return true; end if;
-  if v_role is distinct from 'pilotage' then return false; end if;
-  if to_regclass('public.districts') is null then return true; end if;
-  return exists (select 1 from zones z where z.id = p_zone_id and z.district_id = mon_district());
+  if v_role = 'pilotage' then return true; end if;
+  return false;
 end $$;
 
 create or replace view zones_visibles as

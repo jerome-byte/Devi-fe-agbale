@@ -85,18 +85,17 @@ grant select (id, qr_token, first_name, birth_date, sex, center_id, daycare_id, 
               distance_km, is_demo, created_by, created_at)
   on public.children to authenticated;
 
--- Profil : chacun lit le sien (l'administrateur lit tout).
+-- Profil : chacun lit le sien (le pilotage lit tout).
 drop policy if exists lecture_profil on public.profiles;
 create policy lecture_profil on public.profiles for select to authenticated
-  using (id = auth.uid() or public.mon_role() = 'admin');
+  using (id = auth.uid() or public.mon_role() = 'pilotage');
 
--- Enfants : centre de l'agent, garderie de l'éducatrice, tout pour l'administrateur.
--- Le pilotage n'a aucune règle ici : il ne voit aucun enfant.
+-- Enfants : centre de l'agent, garderie de l'éducatrice. Le pilotage n'a aucune règle ici :
+-- il ne voit aucun enfant (confidentialité ; seule exception : les alertes graves garderie).
 drop policy if exists lecture_par_role on public.children;
 create policy lecture_par_role on public.children for select to authenticated
   using (
-    public.mon_role() = 'admin'
-    or (public.mon_role() = 'agent' and center_id = public.mon_centre())
+    (public.mon_role() = 'agent' and center_id = public.mon_centre())
     or (public.mon_role() = 'educatrice' and daycare_id = public.ma_garderie())
   );
 
@@ -135,8 +134,7 @@ create policy lecture_par_role on public.messages for select to authenticated
 drop policy if exists lecture_par_role on public.alerts;
 create policy lecture_par_role on public.alerts for select to authenticated
   using (
-    public.mon_role() = 'admin'
-    or exists (
+    exists (
       select 1 from public.children c
        where c.id = alerts.child_id
          and ((public.mon_role() = 'agent' and alerts.target_role = 'agent'
@@ -160,7 +158,7 @@ end $$;
 
 -- ---------- 6. Fonctions du moteur : utilisateurs connectés -----------
 -- Mêmes droits que 04_rules.sql : chaque fonction vérifie ensuite le rôle et le centre de
--- l'appelant (agent de son centre, administrateur, serveur). demo_envoyer et
+-- l'appelant (agent de son centre, serveur). demo_envoyer et
 -- demo_reset_envoi (backend) ne s'appellent que depuis le serveur.
 do $$
 declare f text;

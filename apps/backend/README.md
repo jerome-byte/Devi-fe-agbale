@@ -79,13 +79,13 @@ Garde-fous :
 
 | Route | Rôle |
 |---|---|
-| `GET /admin/districts` | Districts (le sien pour le pilotage, tous pour l'administrateur) |
-| `POST /admin/districts` | Administrateur : nouveau district `nom`, `region` |
-| `POST /admin/zones` | Nouvelle zone : `nom`, `commune` (facultatif) ; `district_id` pour l'administrateur (le pilotage : son district) |
+| `GET /admin/districts` | Tous les districts (pilotage global) |
+| `POST /admin/districts` | Pilotage : nouveau district `nom`, `region` |
+| `POST /admin/zones` | Nouvelle zone : `nom`, `commune` (facultatif), `district_id` (étiquette géographique) |
 | `GET /admin/structures` | Zones, hôpitaux, centres de santé et garderies, avec leur nombre de comptes et d'enfants |
 | `POST /admin/structures` | Nouvelle structure : `type` (`hopital`, `centre`, `garderie`), `nom`, `zone_id`, `centre_id` (garderie) |
-| `GET /admin/comptes` | Comptes des agents et des éducatrices du district (l'administrateur : tous les comptes) |
-| `POST /admin/comptes` | Nouveau compte : `nom`, `email`, `role` (`agent`, `educatrice` avec `structure_id` ; administrateur seulement : `pilotage` avec `district_id`, `admin`) ; renvoie le mot de passe provisoire, une seule fois |
+| `GET /admin/comptes` | Tous les comptes (pilotage global) |
+| `POST /admin/comptes` | Nouveau compte : `nom`, `email`, `role` (`agent`, `educatrice` avec `structure_id` ; `pilotage` sans structure) ; renvoie le mot de passe provisoire, une seule fois |
 | `PATCH /admin/comptes/{id}` | `{"actif": false}` désactive le compte (plus de connexion, plus de lecture), `true` le réactive |
 | `POST /admin/comptes/{id}/mot-de-passe` | Nouveau mot de passe provisoire |
 
@@ -93,7 +93,7 @@ Ces routes créent les comptes dans Supabase Auth avec `SUPABASE_URL` et `SUPABA
 
 Les routes `/app` servent l'application (`apps/frontend`), qui les appelle par sa route serveur `/api/backend`. Les routes `/app`, `/admin` et `/simulation` exigent l'en-tête `Authorization: Bearer <ADMIN_TOKEN>`. La documentation interactive est sur `/docs`.
 
-**Contrôles d'accès (audit du 3 décembre, `docs/audit_securite_3dec.md`)** : le relais transmet l'utilisateur connecté (`x-devi-utilisateur`) ; chaque route `/app/enfants/{id}/…` vérifie qu'il agit sur un enfant de son centre (agent) ou de sa garderie (éducatrice) ; vaccins et acte de naissance : agent seulement. `/admin/demo/…` et `/simulation/reponse` : agent du centre de l'enfant, et seulement si la démo est active (`parametres.demo_active`). `/admin/zones|structures|comptes` et `/app/annonces` : pilotage ou administrateur, revérifié dans la base. Le webhook WhatsApp exige toujours `WHATSAPP_APP_SECRET` (signature de Meta), même en simulation.
+**Contrôles d'accès (audit du 3 décembre, `docs/audit_securite_3dec.md`)** : le relais transmet l'utilisateur connecté (`x-devi-utilisateur`) ; chaque route `/app/enfants/{id}/…` vérifie qu'il agit sur un enfant de son centre (agent) ou de sa garderie (éducatrice) ; vaccins et acte de naissance : agent seulement. `/admin/demo/…` et `/simulation/reponse` : agent du centre de l'enfant, et seulement si la démo est active (`parametres.demo_active`). `/admin/zones|structures|comptes` et `/app/annonces` : pilotage global, revérifié dans la base. Le webhook WhatsApp exige toujours `WHATSAPP_APP_SECRET` (signature de Meta), même en simulation.
 
 ## Brancher WhatsApp (mode live)
 

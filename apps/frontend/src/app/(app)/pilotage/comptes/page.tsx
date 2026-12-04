@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, BarChart3, Building2, CheckCircle2, Copy, Crown, KeyRound, Power, PowerOff, ShieldCheck, Store, Trash2, UserPlus, Users } from "lucide-react";
+import { AlertCircle, BarChart3, Building2, CheckCircle2, Copy, KeyRound, Power, PowerOff, ShieldCheck, Store, Trash2, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
@@ -10,7 +10,6 @@ import {
   LIBELLE_TYPE,
   changerEtat,
   chargerComptes,
-  chargerDistricts,
   chargerStructures,
   creerCompte,
   messageErreur,
@@ -22,7 +21,6 @@ import {
   type RoleGere,
 } from "@/lib/administration";
 import { dateCourte, heure } from "@/lib/dates";
-import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 type Filtre = "actifs" | "desactives" | "tout";
@@ -66,16 +64,14 @@ function MotDePasseUnique({ email, nom, motDePasse, fermer }: { email: string; n
   );
 }
 
-const ICONE_ROLE: Record<RoleGere, typeof Building2> = { agent: Building2, educatrice: Store, pilotage: BarChart3, admin: Crown };
+const ICONE_ROLE: Record<RoleGere, typeof Building2> = { agent: Building2, educatrice: Store, pilotage: BarChart3 };
 
 function PageComptes() {
   const parametres = useSearchParams();
-  // L'administrateur national crée aussi les comptes de pilotage (par district) et d'administration.
-  const admin = useStore((s) => !!s.session?.admin);
+  // Le pilotage est global : il crée les agents, les éducatrices et les autres comptes de pilotage.
   const comptes = useChargement(chargerComptes);
   const structures = useChargement(chargerStructures);
-  const districts = useChargement(chargerDistricts, admin);
-  const roles: RoleGere[] = admin ? ["agent", "educatrice", "pilotage", "admin"] : ["agent", "educatrice"];
+  const roles: RoleGere[] = ["agent", "educatrice", "pilotage"];
   const liste = useMemo(() => comptes.donnees ?? [], [comptes.donnees]);
   const toutesStructures = useMemo(() => structures.donnees?.structures ?? [], [structures.donnees]);
   const [filtre, setFiltre] = useState<Filtre>("actifs");
@@ -98,7 +94,7 @@ function PageComptes() {
   const choix = structuresPour(role, toutesStructures);
   const affiches = liste.filter((c) => (filtre === "tout" ? true : filtre === "actifs" ? c.actif : !c.actif));
 
-  const rattachementOk = role === "admin" || !!structure;
+  const rattachementOk = role === "pilotage" || !!structure;
 
   async function creer(e: React.FormEvent) {
     e.preventDefault();
@@ -112,7 +108,6 @@ function PageComptes() {
         email: email.trim(),
         role,
         structure_id: role === "agent" || role === "educatrice" ? Number(structure) : null,
-        district_id: role === "pilotage" ? Number(structure) : null,
       });
       setAcces({ email: r.email, nom: r.nom, motDePasse: r.mot_de_passe });
       setNom("");
@@ -154,11 +149,7 @@ function PageComptes() {
     <>
       <EntetePage
         titre="Comptes"
-        description={
-          admin
-            ? "Administration nationale : comptes de tous les districts, dont ceux du pilotage et des administrateurs."
-            : "Le pilotage crée les comptes des agents et des éducatrices de son district. Chacun ne voit que les enfants de sa structure."
-        }
+        description="Pilotage national (UNICEF + administration) : comptes des agents, des éducatrices et des autres membres du pilotage, toutes zones."
         ariane={[{ libelle: "Administration" }, { libelle: "Comptes" }]}
         actions={
           <LienBouton href="/pilotage/structures" variante="secondaire" icone={Building2}>
@@ -213,8 +204,8 @@ function PageComptes() {
 
           <Carte>
             <CarteEntete
-              titre={admin ? "Comptes" : "Agents et éducatrices"}
-              description={admin ? "Tous les districts." : "Les comptes de pilotage sont gérés par l'administrateur national."}
+              titre="Comptes"
+              description="Tous les comptes, toutes zones."
               icone={Users}
             />
             <div className="px-4 pt-2">
@@ -347,20 +338,8 @@ function PageComptes() {
               </Champ>
             )}
             {role === "pilotage" && (
-              <Champ label="District" aide={<Link href="/pilotage/structures" className="text-brand-fg hover:underline">District absent ? Le créer d&apos;abord</Link>}>
-                <Selecteur value={structure} onChange={(e) => setStructure(e.target.value)} required>
-                  <option value="">Choisir</option>
-                  {(districts.donnees ?? []).map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.nom}
-                    </option>
-                  ))}
-                </Selecteur>
-              </Champ>
-            )}
-            {role === "admin" && (
-              <p className="rounded-md bg-warn-soft px-3 py-2 text-[0.82rem] text-warn">
-                Un administrateur voit et gère tous les districts. À réserver à l&apos;équipe nationale.
+              <p className="rounded-md bg-brand-soft px-3 py-2 text-[0.82rem] text-brand-fg">
+                Un compte de pilotage est global : il voit toutes les zones et ne dépend d’aucune structure.
               </p>
             )}
             <Champ label="Nom complet">

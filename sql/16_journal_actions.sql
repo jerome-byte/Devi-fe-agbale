@@ -7,7 +7,7 @@
 -- - Le backend écrit une ligne à chaque action (apps/backend/app/journal.py) ; l'application
 --   note chaque ouverture d'un dossier (consultation).
 -- - Personne ne modifie ni n'efface une ligne : le journal ne fait que s'allonger.
--- - Lecture : l'administrateur lit tout ; l'agent de santé lit l'historique des dossiers de son
+-- - Lecture : le pilotage lit tout ; l'agent de santé lit l'historique des dossiers de son
 --   centre (sauf les signalements d'enfant en danger, confidentiels) ; personne d'autre.
 -- - Le nom et le rôle de l'auteur sont copiés : la ligne reste lisible si le compte est supprimé.
 -- =====================================================================
@@ -19,7 +19,7 @@ create table if not exists public.journal_actions (
   at          timestamptz not null default now(),
   acteur      uuid,                 -- profiles.id ; null pour le serveur (règles, scripts)
   acteur_nom  text,
-  acteur_role text,                 -- agent, educatrice, pilotage, admin, serveur
+  acteur_role text,                 -- agent, educatrice, pilotage, serveur
   action      text not null check (action in (
                 'inscription', 'consultation', 'vaccination', 'pesee', 'acte_naissance',
                 'presence', 'depistage', 'orientation', 'specialiste', 'signalement',
@@ -51,7 +51,7 @@ grant select on public.journal_actions to authenticated;
 drop policy if exists lecture_journal on public.journal_actions;
 create policy lecture_journal on public.journal_actions for select to authenticated
   using (
-    public.mon_role() = 'admin'
+    public.mon_role() = 'pilotage'
     or (public.mon_role() = 'agent'
         and action <> 'protection'
         and center_id = public.mon_centre())

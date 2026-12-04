@@ -45,13 +45,12 @@ export const EMAILS_DEMO: Record<Role, string> = {
 const FONCTIONS: Record<Role, string> = {
   agent: "Agent de santé",
   educatrice: "Éducatrice",
-  pilotage: "District sanitaire du Golfe",
+  pilotage: "Pilotage national (UNICEF)",
 };
 
 type LigneProfil = {
   full_name: string | null;
   active?: boolean;
-  district_id?: number | null;
   role: Role | "admin";
   health_centers: { name: string } | null;
   daycares: { name: string } | null;
@@ -65,17 +64,10 @@ async function profilDe(userId: string, email: string | undefined): Promise<Sess
     .maybeSingle();
   if (error) throw new Error(`Lecture du profil : ${error.message}`);
   const p = data as unknown as LigneProfil | null;
-  if (!p) throw new Error("Ce compte n'a pas encore de rôle. Demandez à l'administrateur de l'activer.");
-  if (p.active === false) throw new Error("Ce compte est désactivé. Contactez le pilotage du district.");
-  // Un administrateur (national) utilise l'interface de pilotage, sur tous les districts.
-  const admin = p.role === "admin";
+  if (!p) throw new Error("Ce compte n'a pas encore de rôle. Demandez au pilotage de l'activer.");
+  if (p.active === false) throw new Error("Ce compte est désactivé. Contactez le pilotage national.");
+  // Un ancien compte « admin » est traité comme un compte de pilotage global.
   const role: Role = p.role === "admin" ? "pilotage" : p.role;
-  // District du compte de pilotage (sql/20_districts.sql). Avant ce script : pas de district.
-  let district: string | null = null;
-  if (p.district_id) {
-    const d = await supabase().from("districts").select("name").eq("id", p.district_id).maybeSingle();
-    district = (d.data as { name: string } | null)?.name ?? null;
-  }
   // Le lieu sert de périmètre : pour une éducatrice c'est sa garderie, jamais son centre.
   const lieu =
     role === "educatrice"
@@ -84,10 +76,8 @@ async function profilDe(userId: string, email: string | undefined): Promise<Sess
   return {
     role,
     nom: p.full_name || email || "Utilisateur",
-    fonction: admin ? "Administration nationale" : role === "pilotage" && district ? `District sanitaire du ${district}` : FONCTIONS[role],
-    lieu: admin ? "Tous les districts" : role === "pilotage" && district ? `District du ${district}` : lieu,
-    admin,
-    district,
+    fonction: FONCTIONS[role],
+    lieu: role === "pilotage" ? "Tous les districts" : lieu,
   };
 }
 

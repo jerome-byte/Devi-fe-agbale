@@ -1,4 +1,4 @@
-"""Administration du district : structures (hôpital, centre de santé, garderie) et comptes.
+"""Pilotage global : structures (hôpital, centre de santé, garderie), zones et comptes.
 
 Réservé au pilotage. Le relais de l'application (apps/frontend, /api/backend) vérifie
 le rôle avant d'appeler ces routes, et transmet l'identifiant de l'utilisateur connecté
@@ -9,17 +9,16 @@ Les comptes sont créés dans Supabase Auth avec la clé d'administration
 le navigateur ne la voit jamais.
 
 Règles :
-- le pilotage crée des comptes d'agent (rattachés à un hôpital ou un centre de santé)
-  et d'éducatrice (rattachés à une garderie) ;
+- le pilotage est global (UNICEF + administration) : il gère toutes les zones, structures
+  et tous les comptes, sans découpage par district ;
+- il crée des comptes d'agent (rattachés à un hôpital ou un centre de santé),
+  d'éducatrice (rattachés à une garderie) et d'autres comptes de pilotage ;
 - un mot de passe provisoire est généré ici et renvoyé une seule fois ;
 - un compte désactivé ne peut plus se connecter (Supabase Auth) et ne lit plus rien
   dans la base (profiles.active, voir sql/07_comptes_structures.sql) ;
 - un compte supprimé disparaît de Supabase Auth et de profiles ; les enfants inscrits,
   les vaccins et les pesées qu'il a saisis restent, sans auteur ;
-- plusieurs districts (sql/20_districts.sql) : un compte de pilotage ne voit et ne gère que
-  les zones, les structures et les comptes de son district ;
-- l'administrateur (national) gère tous les districts : il crée les districts et les comptes
-  de pilotage (rattachés à un district) et d'administration ; il peut y en avoir plusieurs.
+- les districts restent une étiquette géographique des zones, jamais un filtre d'accès.
 """
 
 import secrets
@@ -32,13 +31,11 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .securite import admin, roles_permis
 
-# Pilotage et administrateur seulement : le relais le vérifie, le backend le revérifie.
-router = APIRouter(prefix="/admin", dependencies=[Depends(admin), Depends(roles_permis("pilotage", "admin"))])
+# Pilotage global seulement : le relais le vérifie, le backend le revérifie.
+router = APIRouter(prefix="/admin", dependencies=[Depends(admin), Depends(roles_permis("pilotage"))])
 
 TypeStructure = Literal["hopital", "centre", "garderie"]
-RoleGere = Literal["agent", "educatrice", "pilotage", "admin"]
-# Rôles que le pilotage d'un district peut gérer ; l'administrateur gère tous les rôles.
-ROLES_DU_PILOTAGE = ("agent", "educatrice")
+RoleGere = Literal["agent", "educatrice", "pilotage"]
 
 # Lettres et chiffres sans ambiguïté à la lecture (pas de 0/O, 1/l/I).
 ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -106,24 +103,22 @@ Utilisateur = Annotated[UUID | None, Header(alias="x-devi-utilisateur")]
 
 
 async def acteur(conn, utilisateur: UUID | None) -> dict:
-    """Rôle et district de la personne connectée. Sans en-tête : le serveur, qui voit tout."""
+    """Rôle de la personne connectée. Sans en-tête : le serveur, qui voit tout."""
     if utilisateur is None:
-        return {"role": "admin", "district_id": None}
+        return {"role": "pilotage", "district_id": None}
     p = await (
         await conn.execute(
             "select role, district_id from profiles where id = %s and coalesce(active, true)", (utilisateur,)
         )
     ).fetchone()
-    if p is None or p["role"] not in ("pilotage", "admin"):
+    if p is None or p["role"] != "pilotage":
         raise HTTPException(403, "action non permise pour ce compte")
-    if p["role"] == "pilotage" and p["district_id"] is None:
-        raise HTTPException(403, "ce compte de pilotage n'est rattaché à aucun district : voir l'administrateur")
     return p
 
 
 def district_de(a: dict) -> int | None:
-    """District à filtrer ; None : tous (administrateur, serveur)."""
-    return None if a["role"] == "admin" else a["district_id"]
+    """Le pilotage est global : plus aucun filtre par district."""
+    return None
 
 
 async def _zone_du_district(conn, zone_id: int, district: int | None) -> None:
@@ -168,10 +163,10 @@ async def lister_districts(request: Request, utilisateur: Utilisateur = None):
 
 @router.post("/districts", status_code=201)
 async def creer_district(request: Request, corps: NouveauDistrict, utilisateur: Utilisateur = None):
-    """Nouveau district : administrateur seulement."""
+    """Nouveau district : pilotage global seulement."""
     async with request.app.state.pool.connection() as conn, conn.transaction():
-        if (await acteur(conn, utilisateur))["role"] != "admin":
-            raise HTTPException(403, "seul l'administrateur crée un district")
+        if (await acteur(conn, utilisateur))["role"] != "pilotage":
+            raise HTTPException(403, "seul le pilotage crée un district")
         if await (await conn.execute("select 1 from districts where lower(name) = lower(%s)", (corps.nom,))).fetchone():
             raise HTTPException(409, "un district porte déjà ce nom")
         await conn.execute("lock table districts in share row exclusive mode")
@@ -190,7 +185,7 @@ async def creer_district(request: Request, corps: NouveauDistrict, utilisateur: 
 class NouvelleZone(BaseModel):
     nom: str = Field(min_length=2, max_length=80)
     commune: str | None = Field(default=None, max_length=80)
-    # Administrateur : district de la zone. Pilotage : toujours le sien.
+    # District géographique de la zone (aucun contrôle d'accès).
     district_id: int | None = None
 
     @field_validator("nom", "commune", mode="before")
@@ -317,15 +312,11 @@ class NouveauCompte(BaseModel):
     role: RoleGere
     # Agent : hôpital ou centre ; éducatrice : garderie.
     structure_id: int | None = None
-    # Pilotage : district (l'administrateur seul crée ces comptes).
-    district_id: int | None = None
 
     @model_validator(mode="after")
     def rattachement(self):
         if self.role in ("agent", "educatrice") and self.structure_id is None:
             raise ValueError("un agent ou une éducatrice se rattache à une structure")
-        if self.role == "pilotage" and self.district_id is None:
-            raise ValueError("un compte de pilotage se rattache à un district")
         return self
 
     @field_validator("email", mode="before")
@@ -367,7 +358,7 @@ order by actif desc, role, structure, nom
 
 
 def roles_geres(a: dict) -> tuple[str, ...]:
-    return ("agent", "educatrice", "pilotage", "admin") if a["role"] == "admin" else ROLES_DU_PILOTAGE
+    return ("agent", "educatrice", "pilotage")
 
 
 SQL_DISTRICT_DU_COMPTE = """
@@ -408,17 +399,15 @@ async def creer_compte(request: Request, corps: NouveauCompte, utilisateur: Util
     auth = auth_admin(request)
     pool = request.app.state.pool
 
-    # 1. Le rôle doit être géré par l'acteur, la structure ou le district correspondre au rôle,
-    #    et rester dans son district.
+    # 1. Le rôle doit être géré par le pilotage, et la structure correspondre au rôle.
     async with pool.connection() as conn:
         a = await acteur(conn, utilisateur)
         if corps.role not in roles_geres(a):
-            raise HTTPException(403, "seul l'administrateur crée les comptes de pilotage et d'administration")
-        d = district_de(a)
+            raise HTTPException(403, "rôle non géré par le pilotage")
         if corps.role == "educatrice":
             s = await (
                 await conn.execute(
-                    "select d.name, z.district_id from daycares d left join zones z on z.id = d.zone_id where d.id = %s",
+                    "select d.name from daycares d where d.id = %s",
                     (corps.structure_id,),
                 )
             ).fetchone()
@@ -427,22 +416,14 @@ async def creer_compte(request: Request, corps: NouveauCompte, utilisateur: Util
         elif corps.role == "agent":
             s = await (
                 await conn.execute(
-                    "select h.name, z.district_id from health_centers h left join zones z on z.id = h.zone_id where h.id = %s",
+                    "select h.name from health_centers h where h.id = %s",
                     (corps.structure_id,),
                 )
             ).fetchone()
             if not s:
                 raise HTTPException(422, "un agent se rattache à un hôpital ou un centre de santé existant")
-        elif corps.role == "pilotage":
-            s = await (
-                await conn.execute("select name, id as district_id from districts where id = %s", (corps.district_id,))
-            ).fetchone()
-            if not s:
-                raise HTTPException(422, "district inconnu")
         else:
-            s = {"name": "Administration nationale", "district_id": None}
-        if d is not None and s["district_id"] != d:
-            raise HTTPException(403, "cette structure n'est pas dans votre district")
+            s = {"name": "Pilotage national (UNICEF)"}
         if await (await conn.execute("select 1 from profiles where lower(email) = %s", (corps.email,))).fetchone():
             raise HTTPException(409, "un compte existe déjà avec cet e-mail")
 
@@ -455,15 +436,14 @@ async def creer_compte(request: Request, corps: NouveauCompte, utilisateur: Util
             if utilisateur and await (await conn.execute("select 1 from profiles where id = %s", (utilisateur,))).fetchone():
                 createur = utilisateur
             await conn.execute(
-                """insert into profiles (id, full_name, role, center_id, daycare_id, district_id, email, active, created_by)
-                   values (%s, %s, %s, %s, %s, %s, %s, true, %s)""",
+                """insert into profiles (id, full_name, role, center_id, daycare_id, email, active, created_by)
+                   values (%s, %s, %s, %s, %s, %s, true, %s)""",
                 (
                     uid,
                     corps.nom,
                     corps.role,
                     corps.structure_id if corps.role == "agent" else None,
                     corps.structure_id if corps.role == "educatrice" else None,
-                    corps.district_id if corps.role == "pilotage" else None,
                     corps.email,
                     createur,
                 ),

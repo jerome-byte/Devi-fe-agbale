@@ -110,8 +110,7 @@ create policy lecture_par_role on public.screenings for select to authenticated
 drop policy if exists lecture_par_role on public.daycare_incidents;
 create policy lecture_par_role on public.daycare_incidents for select to authenticated
   using (
-    public.mon_role() = 'admin'
-    or (public.mon_role() = 'educatrice' and daycare_id = public.ma_garderie())
+    (public.mon_role() = 'educatrice' and daycare_id = public.ma_garderie())
     or (public.mon_role() = 'pilotage' and unicef_alerted_at is not null)
   );
 
@@ -140,8 +139,7 @@ create policy lecture_par_role on public.messages for select to authenticated
 drop policy if exists lecture_par_role on public.alerts;
 create policy lecture_par_role on public.alerts for select to authenticated
   using (
-    public.mon_role() = 'admin'
-    or exists (
+    exists (
       select 1 from public.children c
        where c.id = alerts.child_id
          and ((public.mon_role() = 'agent' and alerts.target_role = 'agent'

@@ -7,21 +7,21 @@
 // Zones, structures et comptes : pilotage seulement.
 import { NextResponse, type NextRequest } from "next/server";
 
-type Role = "agent" | "educatrice" | "pilotage" | "admin";
+type Role = "agent" | "educatrice" | "pilotage";
 
 // Routes du backend accessibles depuis l'application, et rôles autorisés.
 const AUTORISEES: { motif: RegExp; roles: Role[] }[] = [
-  // Les annonces vocales partent du pilotage (brouillon, validation par une autre personne, journal) ;
+  // Les annonces vocales partent du pilotage global (brouillon, validation par une autre personne, journal) ;
   // elles créent un message par famille, calculé par le serveur.
-  { motif: /^app\/annonces(\/|$)/, roles: ["pilotage", "admin"] },
+  { motif: /^app\/annonces(\/|$)/, roles: ["pilotage"] },
   // Urgences vitales signalées par les garderies : l'UNICEF les prend en charge.
-  { motif: /^app\/signalements\/[^/]+\/vu$/, roles: ["pilotage", "admin"] },
-  { motif: /^app\//, roles: ["agent", "educatrice", "admin"] },
+  { motif: /^app\/signalements\/[^/]+\/vu$/, roles: ["pilotage"] },
+  { motif: /^app\//, roles: ["agent", "educatrice"] },
   // Démo (avance rapide, remise à zéro, réponse simulée de la mère) : l'agent, sur les enfants
   // de son centre seulement (vérifié par le backend et par la base).
-  { motif: /^admin\/demo\//, roles: ["agent", "admin"] },
-  { motif: /^simulation\/reponse$/, roles: ["agent", "admin"] },
-  { motif: /^admin\/(structures|comptes|zones|districts)(\/|$)/, roles: ["pilotage", "admin"] },
+  { motif: /^admin\/demo\//, roles: ["agent"] },
+  { motif: /^simulation\/reponse$/, roles: ["agent"] },
+  { motif: /^admin\/(structures|comptes|zones|districts)(\/|$)/, roles: ["pilotage"] },
 ];
 
 /** Vérifie le jeton de session auprès de Supabase et lit le rôle de l'utilisateur (compte actif seulement). */

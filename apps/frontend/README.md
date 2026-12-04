@@ -38,7 +38,7 @@ Si Jérôme régénère les audios ou si Gerson met à jour le calendrier, il su
 | `/garderie` | Éducatrice | Arrivées du jour, pesées, dépistages, numéro des parents |
 | `/pilotage` | Pilotage | Couverture, abandons, actes manquants, carte, dépistages, écoute (données anonymes) |
 | `/pilotage/annonces` | Pilotage | Annonces vocales ciblées |
-| `/pilotage/structures`, `/pilotage/comptes` | Pilotage, administrateur | Structures, zones, districts et comptes |
+| `/pilotage/structures`, `/pilotage/comptes` | Pilotage global | Structures, zones, districts et comptes |
 | `/messages` | Agent | Journal des messages avec lecteur audio |
 
 Le bouton « Parcours de démo » (barre latérale ou en haut sur mobile) ouvre les 5 étapes de la démo, chacune avec le bon compte.

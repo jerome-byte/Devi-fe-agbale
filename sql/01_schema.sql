@@ -92,7 +92,7 @@ create table if not exists who_bmi_for_age (
 create table if not exists profiles (
   id        uuid primary key,   -- = auth.users.id
   full_name text,
-  role      text not null check (role in ('agent','educatrice','pilotage','admin')),
+  role      text not null check (role in ('agent','educatrice','pilotage')),
   center_id  int references health_centers(id),
   daycare_id int references daycares(id)
 );

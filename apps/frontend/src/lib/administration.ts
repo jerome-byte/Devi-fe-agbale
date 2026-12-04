@@ -1,15 +1,14 @@
-// Administration du district (pilotage) : structures et comptes.
+// Administration du pilotage global : structures, zones et comptes.
 //
 // Tout passe par le backend (/api/backend/admin/...), qui seul détient la clé
 // d'administration de Supabase. Le relais n'ouvre ces routes qu'au rôle pilotage.
-// Plusieurs districts (sql/20_districts.sql) : le pilotage ne gère que son district ;
-// l'administrateur national crée les districts et les comptes de pilotage et d'administration.
+// Le pilotage est global : aucun cloisonnement par district.
 
 import { useCallback, useEffect, useState } from "react";
 import { backend } from "./base";
 
 export type TypeStructure = "hopital" | "centre" | "garderie";
-export type RoleGere = "agent" | "educatrice" | "pilotage" | "admin";
+export type RoleGere = "agent" | "educatrice" | "pilotage";
 
 export type Zone = { id: number; nom: string; district_id?: number | null; district?: string | null };
 
@@ -49,12 +48,11 @@ export const LIBELLE_TYPE: Record<TypeStructure, string> = {
 export const LIBELLE_ROLE_GERE: Record<RoleGere, string> = {
   agent: "Agent de santé",
   educatrice: "Éducatrice",
-  pilotage: "Pilotage du district",
-  admin: "Administrateur national",
+  pilotage: "Pilotage national (UNICEF)",
 };
 
-/** Un agent se rattache à un hôpital ou un centre de santé, une éducatrice à une garderie
- *  (le pilotage à un district, l'administrateur à rien). */
+/** Un agent se rattache à un hôpital ou un centre de santé, une éducatrice à une garderie.
+ *  Un compte de pilotage n'est rattaché à aucune structure. */
 export const structuresPour = (role: RoleGere, liste: Structure[]) =>
   role === "educatrice" ? liste.filter((s) => s.type === "garderie") : role === "agent" ? liste.filter((s) => s.type !== "garderie") : [];
 
@@ -69,7 +67,7 @@ export const creerDistrict = (corps: { nom: string; region: string | null }) => 
 export const creerStructure = (corps: { type: TypeStructure; nom: string; zone_id: number; centre_id: number | null }) =>
   backend<{ type: TypeStructure; id: number; nom: string }>("admin/structures", "POST", corps);
 
-export const creerCompte = (corps: { nom: string; email: string; role: RoleGere; structure_id?: number | null; district_id?: number | null }) =>
+export const creerCompte = (corps: { nom: string; email: string; role: RoleGere; structure_id?: number | null }) =>
   backend<{ id: string; email: string; nom: string; structure: string; mot_de_passe: string }>("admin/comptes", "POST", corps);
 
 export const changerEtat = (id: string, actif: boolean) => backend(`admin/comptes/${id}`, "PATCH", { actif });

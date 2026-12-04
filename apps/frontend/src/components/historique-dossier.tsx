@@ -28,7 +28,7 @@ const ROLES: Record<string, string> = {
   agent: "agent de santé",
   educatrice: "éducatrice",
   pilotage: "pilotage",
-  admin: "administrateur",
+  admin: "administrateur (ancien)",
   serveur: "système",
 };
 

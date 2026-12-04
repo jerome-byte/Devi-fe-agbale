@@ -19,8 +19,7 @@ set search_path = public, extensions;
 drop policy if exists lecture_par_role on public.alerts;
 create policy lecture_par_role on public.alerts for select to authenticated
   using (
-    public.mon_role() = 'admin'
-    or exists (
+    exists (
       select 1 from public.children c
        where c.id = alerts.child_id
          and ((public.mon_role() = 'agent' and alerts.target_role = 'agent'
@@ -90,8 +89,7 @@ create or replace view public.v_risque_enfants with (security_barrier = true) as
 select r.child_id, r.risk_score, r.missed_vaccines, r.no_birth_cert, r.growth_flag,
        r.unlistened_msgs, r.distance_km
   from public.v_child_risk r
- where public.mon_role() = 'admin'
-    or (public.mon_role() = 'agent' and r.center_id = public.mon_centre());
+ where public.mon_role() = 'agent' and r.center_id = public.mon_centre();
 revoke all on public.v_risque_enfants from anon;
 grant select on public.v_risque_enfants to authenticated;
 

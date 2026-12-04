@@ -24,9 +24,12 @@ alter table public.alerts drop constraint if exists alerts_target_role_check;
 alter table public.alerts add constraint alerts_target_role_check
   check (target_role in ('agent', 'educatrice', 'pilotage'));
 
+-- Fusion des anciens comptes « admin » dans le rôle global « pilotage » (4 décembre).
+update public.profiles set role = 'pilotage' where role = 'admin';
+
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check
-  check (role in ('agent', 'educatrice', 'pilotage', 'admin'));
+  check (role in ('agent', 'educatrice', 'pilotage'));
 alter table public.profiles drop column if exists zone_id;
 
 notify pgrst, 'reload schema';

@@ -30,7 +30,7 @@ create table if not exists public.child_protection_reports (
   note        text,
   -- L'auteur a aussi appelé la ligne Allô 1011.
   called_1011 boolean not null default false,
-  reporter_role text check (reporter_role in ('educatrice', 'agent', 'admin')),
+  reporter_role text check (reporter_role in ('educatrice', 'agent', 'pilotage')),
   created_by  uuid references public.profiles(id) on delete set null,
   created_at  timestamptz not null default now()
 );

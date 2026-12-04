@@ -1,13 +1,13 @@
 -- =====================================================================
--- 20_districts.sql : plusieurs districts et plusieurs administrateurs
--- À exécuter après 19, puis rejouer 02_views.sql (vues filtrées par district). Rejouable.
--- À exécuter AVANT le déploiement du backend du 3 décembre.
+-- 20_districts.sql : districts géographiques et pilotage global
+-- À exécuter après 19, puis rejouer 02_views.sql. Rejouable.
+-- À exécuter AVANT le déploiement du backend.
 --
--- - Chaque zone appartient à un district ; les zones existantes vont au district du Golfe.
--- - Un compte de pilotage est rattaché à un district : il ne voit que les chiffres, les
---   structures, les comptes, les annonces et les alertes graves de son district.
--- - L'administrateur (rôle admin, national) voit tous les districts, crée les districts et
---   les comptes de pilotage et d'administration. Il peut y avoir plusieurs administrateurs.
+-- - Chaque zone appartient à un district (étiquette géographique) ; les zones existantes vont
+--   au district du Golfe.
+-- - Le pilotage (UNICEF + administration) est GLOBAL : il ne voit et ne gère plus par district.
+--   Les districts restent une information de regroupement, jamais un filtre d'accès.
+-- - L'agent et l'éducatrice restent limités à leur structure.
 -- =====================================================================
 
 set search_path = public, extensions;
@@ -27,8 +27,8 @@ alter table public.zones alter column district_id set default 1;
 alter table public.zones alter column district_id set not null;
 
 alter table public.profiles add column if not exists district_id int references public.districts(id);
--- Les comptes de pilotage existants : district du Golfe.
-update public.profiles set district_id = 1 where role = 'pilotage' and district_id is null;
+-- Le pilotage est global : plus de rattachement à un district.
+update public.profiles set district_id = null where role = 'pilotage';
 
 -- Référentiel : lecture libre, comme les zones.
 alter table public.districts enable row level security;
@@ -49,8 +49,7 @@ update public.annonces set district_id = 1 where district_id is null;
 
 drop policy if exists lecture_pilotage on public.annonces;
 create policy lecture_pilotage on public.annonces for select to authenticated
-  using (public.mon_role() = 'admin'
-         or (public.mon_role() = 'pilotage' and district_id = public.mon_district()));
+  using (public.mon_role() = 'pilotage');
 
 -- Familles ciblées : seulement dans le district de l'annonce.
 drop function if exists public.familles_cibles(int);
@@ -80,34 +79,23 @@ begin
   end if;
 end $$;
 
--- ---------- 4. Alertes graves des garderies : par district ------------
--- Le pilotage d'un district reçoit les cas graves des garderies de son district ;
--- l'administrateur (national) les reçoit tous.
+-- ---------- 4. Alertes graves des garderies : toutes pour le pilotage -----
+-- Le pilotage global (UNICEF) reçoit les cas graves de toutes les garderies ;
+-- l'éducatrice ne voit que les siens.
 drop policy if exists lecture_par_role on public.daycare_incidents;
 create policy lecture_par_role on public.daycare_incidents for select to authenticated
   using (
-    public.mon_role() = 'admin'
-    or (public.mon_role() = 'educatrice' and daycare_id = public.ma_garderie())
-    or (public.mon_role() = 'pilotage' and unicef_alerted_at is not null
-        and exists (select 1 from public.daycares d join public.zones z on z.id = d.zone_id
-                     where d.id = daycare_incidents.daycare_id and z.district_id = public.mon_district()))
+    (public.mon_role() = 'educatrice' and daycare_id = public.ma_garderie())
+    or (public.mon_role() = 'pilotage' and unicef_alerted_at is not null)
   );
 
+-- La maltraitance a été laissée de côté (Gerson, 4 décembre) : personne ne lit
+-- child_protection_reports par l'application. La table reste pour l'historique.
+revoke select on public.child_protection_reports from authenticated;
 drop policy if exists lecture_unicef on public.child_protection_reports;
-create policy lecture_unicef on public.child_protection_reports for select to authenticated
-  using (
-    public.mon_role() = 'admin'
-    -- (Le pilotage ne lit pas les enfants : le district vient de la garderie ou du centre du signalement.)
-    or (public.mon_role() = 'pilotage'
-        and exists (select 1 from public.zones z
-                     where z.district_id = public.mon_district()
-                       and z.id = coalesce(
-                         (select d.zone_id from public.daycares d where d.id = child_protection_reports.daycare_id),
-                         (select h.zone_id from public.health_centers h where h.id = child_protection_reports.center_id))))
-  );
 
 notify pgrst, 'reload schema';
 
 -- ---------- 5. Vérification -------------------------------------------
 -- select d.name, count(z.*) from districts d left join zones z on z.district_id = d.id group by 1;
--- select email, role, district_id from profiles where role in ('pilotage', 'admin');
+-- select email, role, district_id from profiles where role = 'pilotage';

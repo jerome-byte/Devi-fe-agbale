@@ -20,12 +20,11 @@ sécurité des fonctions SQL, journal des actions, districts, alertes, score de 
 annonces, carte et indicateurs du tableau de bord, rendez-vous chez le spécialiste, courbes OMS,
 conseil nutrition, et retrait de la mère relais et de l’activité d’éveil.
 
-La revue a toutefois trouvé et corrigé **trois défauts fonctionnels** :
+La revue a toutefois trouvé et corrigé **deux défauts fonctionnels** :
 
 1. la vue des dépistages comptait des dépistages d’enfants sortis de la tranche d’âge ;
 2. une éducatrice pouvait faire enregistrer un acte de naissance ou des vaccins déjà faits par
-   l’API d’inscription, alors que ces données sont réservées à l’agent de santé ;
-3. un compte de pilotage pouvait marquer comme « vu » une urgence vitale d’un autre district.
+   l’API d’inscription, alors que ces données sont réservées à l’agent de santé.
 
 Une **route morte** contraire à la décision de Gerson (vocal d’orientation automatique) a été
 supprimée. Trois **notices obsolètes** et une **ancienne copie du catalogue** ont été retirées,
@@ -42,7 +41,7 @@ seul ; elle ne remplace pas les scripts SQL et ne fait pas partie de la migratio
 | Corriger la faille des cinq fonctions SQL | `run_rules`, `demo_fast_forward`, `demo_reset_child`, `ack_alert`, `resolve_alert` vérifient le rôle et le centre ; `anon` est révoqué dans `04_rules.sql` et `06_securite_roles.sql` ; rejouer `04` après `06` ne rouvre plus les fonctions. | Conforme |
 | Audit de sécurité et test d’intrusion | `docs/audit_securite_3dec.md` : 10 failles corrigées, dont la traversée de chemin du relais `/api/backend`, le webhook non signé et les routes de démo. | Conforme sur le rapport ; sqlmap/OWASP ZAP restent à faire (voir §9) |
 | Journal des actions | `sql/16_journal_actions.sql` : table `journal_actions`, trigger qui interdit modification et effacement, écriture backend à chaque action, onglet « Historique » pour l’agent. | Conforme |
-| Plusieurs districts et plusieurs administrateurs | `sql/20_districts.sql` : table `districts`, `zones.district_id`, `profiles.district_id`, vues filtrées, structures/comptes/annonces/alertes limités au district ; l’administrateur national crée les districts et les comptes de pilotage et d’administration. | Conforme |
+| Pilotage global (UNICEF + administration) | `sql/26_pilotage_global.sql` : fusion des anciens comptes `admin` dans `pilotage` ; trois rôles seulement ; le pilotage voit et gère toutes les zones, structures, comptes, annonces et alertes graves, sans filtre de district. | Conforme au modèle du 4 décembre |
 | Alertes lues dans la table `alerts` | `sql/17_alertes_risque.sql` : lecture par rôle et par centre, fermeture automatique des alertes quand la cause disparaît, actions « prise en charge » et « résolue » dans le dossier. `lib/regles.ts` ne garde que les rappels d’agenda. | Conforme |
 | Liste de l’agent classée par risque | Vue `v_risque_enfants`, tri par score de risque puis par urgence, colonne et pastille « Risque » dans l’accueil agent et `/enfants`. | Conforme |
 | Anti-doublon garderie / centre de santé | `sql/18_doublons.sql`, `apps/backend/app/doublons.py`, écran « Doublons à vérifier » réservé à l’agent, fusion dans le dossier existant, deux numéros gardés, ancienne carte QR valable. | Conforme |
@@ -79,26 +78,25 @@ que reçus, sans tenir compte du rôle. Une éducatrice pouvait donc envoyer ces
 naissance ou des vaccins, pourtant réservés à l’agent de santé.
 
 **Après** : pour le rôle `educatrice`, `acte = false` et `vaccins_faits = []` ; les champs sont
-ignorés et le journal note 0 vaccin. L’agent et l’administrateur conservent le comportement
-normal.
+ignorés et le journal note 0 vaccin. L’agent de santé conserve le comportement normal.
 
 - Fichier : `apps/backend/app/routes_app.py`, fonction `inscrire`
 - Effet : respect de la règle « l’éducatrice ne voit jamais les vaccins ni l’acte de naissance,
   y compris dans la base » ; aucune migration nécessaire.
 
-### 3.3 Isolation par district des urgences vitales — `apps/backend/app/routes_app.py`
+### 3.3 Pilotage global et urgence vitale — `apps/backend/app/routes_app.py`
 
-**Avant** : `POST /app/signalements/{id}/vu` vérifiait seulement que l’appelant était
-`pilotage` ou `admin`. Un compte de pilotage pouvait marquer comme « vu » un signalement
-d’une garderie d’un autre district, alors que les règles de `sql/20_districts.sql` limitent
-la lecture à son district.
+**Décision du 4 décembre** : l’UNICEF et l’administration forment un seul rôle `pilotage`,
+global, sans `admin` séparé et sans pilotage par district.
 
-**Après** : la route lit le `district_id` du profil ; pour un compte de pilotage, l’urgence
-n’est marquée que si la garderie est dans son district. L’administrateur national et le serveur
-continuent de tout voir.
+**Après** : `POST /app/signalements/{id}/vu` accepte tout compte `pilotage` et marque l’urgence
+de n’importe quelle garderie, sans filtre de district. La politique RLS de
+`sql/20_districts.sql` autorise le pilotage à lire toutes les urgences `unicef_alerted_at`.
 
 - Fichier : `apps/backend/app/routes_app.py`, fonction `signalement_vu`
-- Effet : cohérence avec la politique RLS `daycare_incidents` et avec la carte « Alertes graves ».
+- Effet : cohérence avec `sql/26_pilotage_global.sql` et avec la carte « Alertes graves ».
+- Confidentialité conservée : le pilotage ne lit pas les dossiers nominatifs des enfants ;
+  cette route ne lit que la ligne de signalement et met à jour `unicef_seen_at`.
 
 ### 3.4 Documentation et libellés
 
@@ -184,12 +182,13 @@ l’autre.
 17_alertes_risque.sql
 18_doublons.sql
 19_annonces.sql
-20_districts.sql
 21_specialiste.sql
 22_tableau_de_bord.sql
 23_poids_taille.sql
 24_retrait_mere_relais.sql
-02_views.sql          (deuxième passage, après 20)
+20_districts.sql
+26_pilotage_global.sql
+02_views.sql          (deuxième passage, après 26)
 25_reference_poids_taille.sql
 controles.sql         (lecture seule)
 ```
@@ -197,10 +196,11 @@ controles.sql         (lecture seule)
 ### 5.1 Pourquoi cet ordre
 
 - `04` doit précéder `02` et `06b` : il crée `appel_serveur()`, `demo_active()` et les paramètres.
-- `02` doit passer avant `15`–`24`, puis **une seconde fois après `20`** : le second passage
-  applique le filtre par district aux vues (`zones_visibles`, `v_kpis`, etc.).
+- `02` doit passer avant `15`–`24`, puis **une seconde fois après `26`** : le second passage
+  applique le pilotage global aux vues (`zones_visibles`, `v_kpis`, etc.).
 - `19` doit précéder `20` : `20` ajoute `annonces.district_id`.
-- `20` doit précéder `21` et `22` : le tableau de bord et les alertes graves filtrent par district.
+- `20` doit précéder `26` : `26` fusionne `admin` dans `pilotage` et supprime le rattachement
+  des comptes de pilotage aux districts.
 - `23` doit précéder `25` : `25` alimente `who_weight_for_height`, créée par `23`.
 - `controles.sql` se lance en dernier ; il ne modifie rien.
 
@@ -221,11 +221,12 @@ il supprime des messages et des annonces, et ne sert qu’avant une répétition
 | `17_alertes_risque.sql` | Politique `alerts` par rôle/centre ; triggers de fermeture ; vue `v_risque_enfants`. |
 | `18_doublons.sql` | Tables `doublons_possibles`, `enfants_fusionnes` ; fonctions `prenom_cle`, `telephone_cle`, `fusionner_enfants`. |
 | `19_annonces.sql` | Table `annonces`, `messages.annonce_id`, `guardians.annonces_refusees_at`, fonction `familles_cibles`, paramètres. |
-| `20_districts.sql` | Table `districts` ; **données** : Golfe, toutes les zones existantes et les comptes de pilotage existants passent au Golfe, `zones.district_id` devient NOT NULL, `annonces.district_id` = 1 ; policies `daycare_incidents` et `child_protection_reports`. |
+| `20_districts.sql` | Table `districts` (étiquette géographique) ; **données** : Golfe, toutes les zones existantes passent au Golfe, `zones.district_id` devient NOT NULL, `annonces.district_id` = 1 ; policies `daycare_incidents` et `child_protection_reports` ouvertes au pilotage global. |
 | `21_specialiste.sql` | Colonnes `specialiste_vu_le`, `specialiste_note`, `specialiste_note_par` ; paramètre de délai. |
 | `22_tableau_de_bord.sql` | **Données** : positions `lat/lng` approximatives des 6 quartiers ; vues `v_zones_carte`, `v_screening_by_zone`, `v_listen_by_template`. |
 | `23_poids_taille.sql` | Table `who_weight_for_height`, colonne `weigh_ins.wfh_z`, trigger de calcul. |
 | `24_retrait_mere_relais.sql` | **Données** : suppression des alertes `relais_visite` et des profils `role='relais'` ; contraintes de rôle ; suppression de `profiles.zone_id`. |
+| `26_pilotage_global.sql` | **Données** : comptes `admin` → `pilotage`, `profiles.district_id` remis à NULL pour le pilotage ; contrainte de rôle à 3 valeurs ; policy `lecture_profil` du pilotage. |
 | `25_reference_poids_taille.sql` | **Données** : 484 lignes OMS (131 + 131 + 111 + 111) et recalcul de `weigh_ins.wfh_z`. |
 | `controles.sql` | Lecture seule : 7 tables attendues, `anon` sans `run_rules`, paramètres, 484 lignes, 6 zones cartographiées. |
 
@@ -245,14 +246,14 @@ il supprime des messages et des annonces, et ne sert qu’avant une répétition
 
 | Carte / élément | Où | Pour qui | Demandée ? | Verdict |
 |---|---|---|---|---|
-| « Dépistages aux âges clés » | Tableau de bord pilotage | pilotage / admin | Oui, §6 | Validée, vue corrigée |
-| « Écoute des messages » (par type) | Tableau de bord pilotage | pilotage / admin | Oui, §6 | Validée |
-| Onglet « Carte » (`CarteZones`) | Tableau de bord pilotage | pilotage / admin | Oui, §6 | Validée |
-| Bouton « Exporter » (CSV agrégé) | Tableau de bord pilotage | pilotage / admin | Oui, §6 | Validée |
-| « Alertes graves » (UNICEF) | Tableau de bord pilotage | pilotage / admin | Oui, §2 et §4 | Validée ; seule carte avec prénom + téléphone |
+| « Dépistages aux âges clés » | Tableau de bord pilotage | pilotage | Oui, §6 | Validée, vue corrigée |
+| « Écoute des messages » (par type) | Tableau de bord pilotage | pilotage | Oui, §6 | Validée |
+| Onglet « Carte » (`CarteZones`) | Tableau de bord pilotage | pilotage | Oui, §6 | Validée |
+| Bouton « Exporter » (CSV agrégé) | Tableau de bord pilotage | pilotage | Oui, §6 | Validée |
+| « Alertes graves » (UNICEF) | Tableau de bord pilotage | pilotage | Oui, §2 et §4 | Validée ; seule carte avec prénom + téléphone |
 | « Doublons à vérifier » | Accueil agent | agent uniquement | Oui, §6 anti-doublon | Validée |
 | Colonne / pastille « Risque » | Accueil agent et `/enfants` | agent uniquement | Oui, §6 | Validée |
-| Onglet « Historique » | Carnet enfant | agent / admin, jamais éducatrice | Oui, §6 journal | Validée |
+| Onglet « Historique » | Carnet enfant | agent, jamais éducatrice | Oui, §6 journal | Validée |
 | Carte « Alertes » du dossier | Carnet enfant | agent uniquement | Oui, §6 | Validée |
 
 Aucune carte hors périmètre n’a été ajoutée. Les cartes « Enfants à risque élevé », « Signaux à
@@ -264,16 +265,16 @@ pilotage en dehors d’« Alertes graves ».
 
 | Route | Rôle autorisé | Fonction | Verdict |
 |---|---|---|---|
-| `GET /admin/districts` | pilotage (son district) / admin (tous) | Lister les districts | Légitime |
-| `POST /admin/districts` | admin seulement | Créer un district | Légitime |
-| `GET /app/annonces/cible` | pilotage / admin | Nombre de familles ciblées, seuils | Légitime |
-| `GET /app/annonces` | pilotage / admin | Journal des annonces | Légitime |
-| `POST /app/annonces` | pilotage / admin | Brouillon d’annonce | Légitime |
-| `POST /app/annonces/{id}/valider` | pilotage / admin | Validation par une autre personne, envoi | Légitime |
-| `POST /app/annonces/{id}/annuler` | pilotage / admin | Annulation d’un brouillon | Légitime |
-| `POST /app/enfants/doublons` | agent / admin | Chercher les dossiers ressemblants | Légitime |
-| `GET /app/doublons` | agent / admin | Doutes à trancher | Légitime |
-| `POST /app/doublons/{id}` | agent / admin | Même enfant / enfants différents | Légitime |
+| `GET /admin/districts` | pilotage global | Lister les districts | Légitime |
+| `POST /admin/districts` | pilotage seulement | Créer un district | Légitime |
+| `GET /app/annonces/cible` | pilotage | Nombre de familles ciblées, seuils | Légitime |
+| `GET /app/annonces` | pilotage | Journal des annonces | Légitime |
+| `POST /app/annonces` | pilotage | Brouillon d’annonce | Légitime |
+| `POST /app/annonces/{id}/valider` | pilotage | Validation par une autre personne, envoi | Légitime |
+| `POST /app/annonces/{id}/annuler` | pilotage | Annulation d’un brouillon | Légitime |
+| `POST /app/enfants/doublons` | agent | Chercher les dossiers ressemblants | Légitime |
+| `GET /app/doublons` | agent | Doutes à trancher | Légitime |
+| `POST /app/doublons/{id}` | agent | Même enfant / enfants différents | Légitime |
 | `POST /app/alertes/{id}` | agent ou éducatrice destinataire | Prise en charge / résolution | Légitime |
 | `POST /app/enfants/{id}/consultation` | agent / éducatrice | Journaliser l’ouverture du dossier | Légitime |
 | `POST /app/enfants/{id}/specialiste` | agent | Noter le passage chez le spécialiste | Légitime |
@@ -284,7 +285,7 @@ pilotage en dehors d’« Alertes graves ».
 
 - `POST /app/relais/{id}` : ajouté dans le merge, retiré par `4e4548d` ; aucune trace restante.
 - `POST /app/enfants/{id}/orientation` : route morte, supprimée dans cette revue.
-- `POST /app/signalements/{id}/vu` : préexistante, corrigée pour l’isolation par district.
+- `POST /app/signalements/{id}/vu` : préexistante, ouverte au pilotage global (plus de filtre district).
 - `POST /app/enfants` : préexistante, corrigée pour ignorer acte et vaccins envoyés par une
   éducatrice.
 
@@ -367,9 +368,11 @@ production, le passer à `false`.
 
 ## 11. Conclusion
 
-Le travail de Cherif est conforme au périmètre de `README_FINALE.md` §6. Les trois corrections
-apportées ne changent pas les fonctionnalités demandées : elles sécurisent les rôles, l’isolation
-par district et l’exactitude de la carte « Dépistages aux âges clés ». La route d’orientation
-automatique, contraire à la décision de Gerson, a été retirée ; la mère relais et l’activité
-d’éveil avaient déjà été retirées lors de l’intégration. Les documents obsolètes ont été enlevés
-et les guides actifs renvoient désormais à l’état du 4 décembre.
+Le travail de Cherif est conforme au périmètre de `README_FINALE.md` §6. Les corrections
+apportées ne changent pas les fonctionnalités demandées : elles sécurisent les rôles et
+l’exactitude de la carte « Dépistages aux âges clés ». Le 4 décembre, le rôle `admin` a été
+fusionné dans un `pilotage` global : plus de pilotage par district, mais la confidentialité
+des dossiers enfants est conservée. La route d’orientation automatique, contraire à la décision
+de Gerson, a été retirée ; la mère relais et l’activité d’éveil avaient déjà été retirées lors
+de l’intégration. Les documents obsolètes ont été enlevés et les guides actifs renvoient
+désormais à l’état du 4 décembre.

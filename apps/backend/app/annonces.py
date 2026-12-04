@@ -7,8 +7,9 @@
   d'enfant dans un message de masse.
 - Une personne enregistre l'annonce (brouillon), une autre la valide : c'est l'envoi.
 - Journal : qui a enregistré, qui a validé, quand, combien de familles.
-- Plusieurs districts (sql/20_districts.sql) : le pilotage n'annonce et ne voit que dans son
-  district ; la limite de la semaine compte par district.
+- Le pilotage est global (UNICEF + administration) : il annonce et voit dans toutes les zones.
+- Plusieurs zones : une annonce sans zone part à tout le pays ; une annonce ciblée sur une zone
+  garde son district comme information, sans limiter l'accès du pilotage.
 """
 
 from typing import Annotated
@@ -23,7 +24,7 @@ from .journal import journaliser
 from .securite import admin, roles_permis
 
 router = APIRouter(
-    prefix="/app/annonces", dependencies=[Depends(admin), Depends(roles_permis("pilotage", "admin"))]
+    prefix="/app/annonces", dependencies=[Depends(admin), Depends(roles_permis("pilotage"))]
 )
 
 Utilisateur = Annotated[UUID | None, Header(alias="x-devi-utilisateur")]
@@ -75,8 +76,8 @@ async def _envoyees_7j(conn, district: int | None) -> int:
 
 
 async def _district_cible(conn, utilisateur: UUID | None, zone_id: int | None) -> int | None:
-    """District de l'annonce : celui du pilotage ; pour l'administrateur, celui de la zone choisie
-    (aucune zone : tout le pays). Une zone hors du district du pilotage est refusée."""
+    """District de l'annonce : celui de la zone choisie, ou None pour tout le pays.
+    Le pilotage est global : aucune zone ne lui est interdite."""
     d = district_de(await acteur(conn, utilisateur))
     if zone_id is None:
         return d

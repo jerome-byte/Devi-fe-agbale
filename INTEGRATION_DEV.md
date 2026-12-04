@@ -83,7 +83,7 @@ Toutes les tables sont dans le schéma `public`.
 
 | Table | Colonnes utiles |
 |---|---|
-| `profiles` | `id` (= `auth.users.id`), `full_name`, `role` (`agent`, `educatrice`, `pilotage`, `admin`), `center_id`, `daycare_id` |
+| `profiles` | `id` (= `auth.users.id`), `full_name`, `role` (`agent`, `educatrice`, `pilotage`), `center_id`, `daycare_id` |
 | `children` | `id`, `qr_token`, `first_name`, `birth_date`, `sex`, `center_id`, `daycare_id`, `zone_id`, `has_birth_certificate`, `birth_cert_resolved_at`, `distance_km`, `is_demo`, `created_by` |
 | `guardians` | `id`, `child_id`, `name`, `phone`, `language` (`ewe`, `mina`, `kabiye`, `fr`), `channel_pref` (`whatsapp`/`voice`), `is_primary` |
 | `appointments` | `id`, `child_id`, `schedule_id`, `due_date`, `status` (`planned`/`done`/`missed`), `done_at` |
@@ -427,13 +427,15 @@ Le backend utilise la clé service role. Aucune clé WhatsApp dans le navigateur
 
 ## 10. Rôles et sécurité
 
-- `profiles.role` : `agent`, `educatrice`, `pilotage`, `admin`.
+- `profiles.role` : `agent`, `educatrice`, `pilotage` (UNICEF + administration, rôle global).
 - `profiles.id` = `auth.users.id`.
-- Le rôle `pilotage` ne doit lire que les vues agrégées.
+- Le rôle `pilotage` est global : il ne lit pas les tables nominatives des enfants
+  (`children`, `guardians`, `appointments`, `weigh_ins`, `messages`, `alerts`) ; il lit les
+  vues agrégées, les structures, les comptes, les annonces et les alertes graves des garderies.
 - Fonctions du moteur (`run_rules`, `demo_fast_forward`, `demo_reset_child`,
   `ack_alert`, `resolve_alert`) : fermées à `anon` ; chacune vérifie l'appelant
   (`sql/04_rules.sql`, 3 décembre) :
-  - serveur (connexion directe sans jeton) et `admin` : tout ;
+  - serveur (connexion directe sans jeton) : tout ;
   - `agent` : enfants et alertes « agent » de son centre ; `run_rules` sans enfant
     (tout le district) reste réservé au serveur ;
   - `educatrice` : alertes « éducatrice » de sa garderie ; `pilotage` : rien.

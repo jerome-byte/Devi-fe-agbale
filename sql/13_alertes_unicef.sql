@@ -31,8 +31,7 @@ update public.daycare_incidents i
 drop policy if exists lecture_par_role on public.daycare_incidents;
 create policy lecture_par_role on public.daycare_incidents for select to authenticated
   using (
-    public.mon_role() = 'admin'
-    or (public.mon_role() = 'educatrice' and daycare_id = public.ma_garderie())
+    (public.mon_role() = 'educatrice' and daycare_id = public.ma_garderie())
     or (public.mon_role() = 'pilotage' and unicef_alerted_at is not null)
   );
 
@@ -50,12 +49,10 @@ update public.child_protection_reports r
   from public.children c
  where c.id = r.child_id;
 
--- Lisible seulement par le pilotage (UNICEF) et l'administrateur. L'auteur, la famille et
--- les autres utilisateurs ne le voient toujours pas.
-grant select on public.child_protection_reports to authenticated;
+-- La maltraitance a été laissée de côté (Gerson, 4 décembre) : plus aucune lecture par
+-- l'application, même pour le pilotage. La table reste pour l'historique.
+revoke select on public.child_protection_reports from authenticated;
 drop policy if exists lecture_unicef on public.child_protection_reports;
-create policy lecture_unicef on public.child_protection_reports for select to authenticated
-  using (public.mon_role() in ('pilotage', 'admin'));
 
 -- Supabase : l'API relit le schéma.
 notify pgrst, 'reload schema';

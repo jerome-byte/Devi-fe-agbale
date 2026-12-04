@@ -17,8 +17,7 @@ grant select (id, qr_token, first_name, birth_date, sex, center_id, daycare_id, 
 create or replace view public.v_actes_naissance with (security_barrier = true) as
 select c.id as child_id, c.has_birth_certificate, c.birth_cert_resolved_at
   from public.children c
- where public.mon_role() = 'admin'
-    or (public.mon_role() = 'agent' and c.center_id = public.mon_centre());
+ where public.mon_role() = 'agent' and c.center_id = public.mon_centre();
 revoke all on public.v_actes_naissance from anon;
 grant select on public.v_actes_naissance to authenticated;
 

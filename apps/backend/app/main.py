@@ -269,12 +269,9 @@ async def simuler_reponse(request: Request, corps: ReponseSimulee, utilisateur: 
             role = await (
                 await conn.execute("select role from profiles where id = %s and coalesce(active, true)", (utilisateur,))
             ).fetchone()
-            if role is None or (
-                role["role"] != "admin"
-                and not await (
-                    await conn.execute(SQL_NUMERO_DU_CENTRE, {"tel": chiffres(corps.telephone), "utilisateur": utilisateur})
-                ).fetchone()
-            ):
+            if role is None or role["role"] != "agent" or not await (
+                await conn.execute(SQL_NUMERO_DU_CENTRE, {"tel": chiffres(corps.telephone), "utilisateur": utilisateur})
+            ).fetchone():
                 raise HTTPException(403, "ce numéro n'est pas celui d'une famille de votre centre")
     resultat = await traiter_reponse(request.app.state.pool, Reponse(chiffres(corps.telephone), corps.cle))
     if resultat is None:

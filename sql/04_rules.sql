@@ -9,7 +9,6 @@
 -- « security definer » : elles passent outre les règles d'accès (RLS). Chacune vérifie
 -- donc elle-même qui l'appelle :
 --   - le serveur (backend, scripts : connexion directe sans jeton) peut tout faire ;
---   - l'administrateur peut tout faire ;
 --   - l'agent de santé n'agit que sur les enfants et les alertes de son centre ;
 --   - l'éducatrice seulement sur les alertes qui lui sont destinées, dans sa garderie ;
 --   - le pilotage et les visiteurs non connectés n'agissent sur rien.
@@ -75,7 +74,6 @@ begin
   if appel_serveur() then return true; end if;
   v_role := mon_role();
   if v_role is null then return false; end if;
-  if v_role = 'admin' then return true; end if;
   if not v_role = any(p_roles) then return false; end if;
   select center_id, daycare_id into c from children where id = p_child_id;
   if not found then return false; end if;
@@ -94,7 +92,6 @@ begin
   if appel_serveur() then return true; end if;
   v_role := mon_role();
   if v_role is null then return false; end if;
-  if v_role = 'admin' then return true; end if;
   select x.target_role, coalesce(x.center_id, c.center_id) as center_id, c.daycare_id
     into a
     from alerts x join children c on c.id = x.child_id
@@ -148,13 +145,11 @@ declare
   v_off int;
   v_tpl text;
 begin
-  -- Tout le district : serveur ou administrateur. Un enfant : l'agent de son centre.
+  -- Tout le district : serveur seulement. Un enfant : l'agent de son centre.
   -- Une date simulée ou des messages « simulés » : seulement si la démo est active.
   if not appel_serveur() then
     if p_child_id is null then
-      if mon_role() is distinct from 'admin' then
-        perform refuser('run_rules : réservé au serveur pour tout le district');
-      end if;
+      perform refuser('run_rules : réservé au serveur pour tout le district');
     elsif not peut_agir_sur_enfant(p_child_id, array['agent']) then
       perform refuser('run_rules : enfant hors de votre centre');
     end if;

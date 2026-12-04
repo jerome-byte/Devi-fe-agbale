@@ -88,7 +88,7 @@ revoke all on public.annonces from anon, authenticated;
 grant select on public.annonces to authenticated;
 drop policy if exists lecture_pilotage on public.annonces;
 create policy lecture_pilotage on public.annonces for select to authenticated
-  using (public.mon_role() in ('pilotage', 'admin'));
+  using (public.mon_role() = 'pilotage');
 
 notify pgrst, 'reload schema';
 
