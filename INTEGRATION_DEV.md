@@ -11,7 +11,7 @@ et dans quel ordre.
 - `scripts/README.md` : les scripts de la base (schéma, seed, référentiels).
 - `sql/README.md` : l'ordre d'application du SQL et les référentiels.
 - `voix/README_voix.md` : le catalogue audio et le circuit WhatsApp.
-- `donnees_sante/README_Cherif.md` : les règles médicales et les calculs.
+- `donnees_sante/README.md` et `donnees_sante/regles_croissance.md` : les règles médicales et les calculs.
 
 ---
 

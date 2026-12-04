@@ -1,5 +1,12 @@
 # ɖevi ƒe agbalẽ — Hack4Children 2026 (UNICEF Togo)
 
+> **Document historique : état au 22 novembre 2026.**
+> Pour l’état final, la répartition des tâches et la mise en ligne du 4 décembre, voir
+> **[`README_FINALE.md`](README_FINALE.md)**. Les guides techniques à jour sont
+> [`sql/README.md`](sql/README.md), [`INTEGRATION_DEV.md`](INTEGRATION_DEV.md) et
+> [`apps/backend/README.md`](apps/backend/README.md).
+
+
 
 **Le carnet vivant de chaque enfant, de la naissance à 6 ans.**
 ## Le projet en bref
@@ -47,7 +54,7 @@ En ligne :
 - application (agent, garderie, pilotage) : https://devi-fe-agbale.vercel.app
 
 
-Ce qui a changé depuis la fusion des branches : **`README_Cherif_Blaise.md`**.
+Ce qui a changé depuis la fusion des branches et ce qui reste pour la finale : **`README_FINALE.md`**.
 
 ## Tâches par membre — état au 22 novembre
 
@@ -104,8 +111,8 @@ Ce qui a changé depuis la fusion des branches : **`README_Cherif_Blaise.md`**.
 
 ```
 ɖevi_ƒe_agbalẽ_Hack4Children_2026/
-├── README.md                                 ce fichier
-├── README_Cherif_Blaise.md                   ce qui a changé depuis la fusion des branches, et ce qui reste
+├── README.md                                 ce fichier (état au 22 novembre)
+├── README_FINALE.md                          état final et répartition des tâches
 ├── docs/                                     dossier de candidature, plan détaillé (Word et PDF), vérification médicale
 ├── apps/
 │   ├── frontend/                             application Next.js de l'agent, de la garderie et du pilotage, tableau de bord compris (apps/frontend/README.md)

@@ -3,7 +3,8 @@
 Ce dossier contient les données médicales du prototype, fournies et validées par **Gerson** (référent médical).
 Ne jamais modifier une valeur sans son accord (via Jérôme).
 
-Notices détaillées : **`README_Cherif.md`** (base de données, règles, tableau de bord) et **`README_Blaise.md`** (écrans de l'application).
+Notices techniques à jour : **`sql/README.md`** (base, référentiels, ordre des scripts)
+et **`INTEGRATION_DEV.md`** (contrats, vues, parcours, WhatsApp).
 
 ## Ce qu'il y a dans `donnees_sante/`
 
@@ -15,7 +16,6 @@ Notices détaillées : **`README_Cherif.md`** (base de données, règles, tablea
 | `oms_imc_age_0_2ans_filles.csv`, `oms_imc_age_2_5ans_filles.csv` (idem `_garcons`) | Tables OMS IMC pour l'âge, même format | **Cherif** et **Blaise** |
 | `calendrier_vitamineA_deparasitage.csv` | Prises de vitamine A (6 à 54 mois) et de déparasitage (12 à 54 mois), avec la dose | **Cherif** |
 | `regles_croissance.md` | Rythme des mesures, seuils « à surveiller » / « à orienter », surpoids, stagnation, qui alerter | **Cherif** et **Blaise** (à lire en entier) |
-| `README_Cherif.md`, `README_Blaise.md` | Notice de chacun | chacun la sienne |
 | `sources/` : `calendrier_pev_source.pdf`, `courbes de croissance.pdf`, les `.xlsx` OMS (`table_*`, `IMC_*`) | Documents sources de Gerson (les `.xlsx` ont été convertis en CSV ci-dessus) | personne (référence seulement) |
 | `sources/reponses_Gerson_18nov.docx` | Réponses de Gerson du 18 novembre | **Jérôme** |
 
@@ -49,7 +49,8 @@ Notices détaillées : **`README_Cherif.md`** (base de données, règles, tablea
 | Où | centre de santé, campagne | centre de santé, campagne |
 
 Les dates sont dans `calendrier_vitamineA_deparasitage.csv` (âge en mois révolus, comme les tables OMS).
-Audio : `annonce_vitamine_a` existe déjà ; le message de rappel individuel et celui du déparasitage sont à générer (Jérôme).
+Audio : les rappels individuels `rappel_vitamine_a` et `rappel_deparasitage` ont été générés
+le 4 décembre. `nutrition_suivi` reste à enregistrer (règle R14 coupée en attendant).
 
 ## Poids pour la taille (4 déc.)
 
@@ -73,8 +74,10 @@ Gerson : table couchée **sous 87 cm**, table debout **à partir de 87 cm** (cas
 est calculé et tracé, l'interprétation de l'OMS est affichée (émacié, surpoids...), mais il
 n'entre pas dans les alertes.
 
-## À venir
+## Vérifications
 
-- **20 nov.** : vérification des calculs sur 3 enfants de test (Cherif prépare les 3 enfants et envoie à Gerson les dates, z-scores et alertes affichés).
+- **20 nov.** : vérification des calculs sur 3 enfants de test (Cherif a préparé les 3 enfants et envoyé à Gerson les dates, z-scores et alertes affichés).
+- **4 déc.** : les courbes OMS (poids, taille, IMC, poids pour la taille) sont en place ;
+  Gerson doit encore valider les seuils d'action du poids pour la taille.
 
 Contact données santé : **Gerson** (via Jérôme).
