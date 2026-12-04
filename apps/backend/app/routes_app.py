@@ -123,13 +123,6 @@ class SuiteSignalement(BaseModel):
     reponse: Literal["viennent", "secours", "evacuation", "pas_de_reponse"] | None = None
 
 
-class Annonce(BaseModel):
-    """Annonce vocale ciblée depuis le pilotage (campagne vitamine A, journée de santé...)."""
-
-    modele: str = Field(min_length=1)  # id du catalogue : annonce_vaccination, annonce_vitamine_a...
-    zone: str | None = None  # nom de zone ; None = tout le district
-
-
 SQL_DOSE_FAITE = """
 update appointments a set status = 'done', done_at = %(date)s,
        recorded_by = (select id from profiles where id = %(par)s::uuid)
@@ -864,33 +857,7 @@ async def protection_vu(
     return {"ok": True}
 
 
-@router.post("/annonces", status_code=201, dependencies=[Depends(roles_permis("pilotage", "admin"))])
-async def annoncer(request: Request, corps: Annonce):
-    """Annonce vocale ciblée : un message par famille, pas une ligne de campagne.
-
-    Une annonce doit arriver sur le téléphone de chaque mère et se compter dans le
-    journal : il faut donc une ligne `messages` par enfant ciblé.
-    """
-    s = request.app.state
-    async with s.pool.connection() as conn:
-        lignes = await (
-            await conn.execute(
-                """insert into messages (child_id, guardian_id, template_code, channel, language,
-                                         scheduled_for, sent_at, status, is_simulated)
-                   select c.id, g.id, %(modele)s, 'whatsapp', coalesce(g.language, 'ewe'),
-                          now(),
-                          case when %(simule)s::boolean then now() end,
-                          case when %(simule)s::boolean then 'sent' else 'scheduled' end,
-                          %(simule)s::boolean
-                   from children c
-                   join guardians g on g.child_id = c.id and g.is_primary
-                   left join zones z on z.id = c.zone_id
-                   where %(zone)s::text is null or z.name = %(zone)s::text
-                   returning id""",
-                {"modele": corps.modele, "zone": corps.zone, "simule": s.settings.simulation},
-            )
-        ).fetchall()
-    return {"familles": len(lignes)}
+# Annonces vocales du pilotage : apps/backend/app/annonces.py (règles de confidentialité).
 
 
 @router.post("/messages/{message_id}/ecoute")

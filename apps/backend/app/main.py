@@ -23,6 +23,7 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel
 
 from .catalogue import Catalogue
+from .annonces import router as router_annonces
 from .comptes import router as router_comptes
 from .connexion import router as router_connexion
 from .config import Settings, chiffres, get_settings
@@ -90,6 +91,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="ɖevi ƒe agbalẽ — backend", lifespan=lifespan)
 app.include_router(router_app)
+app.include_router(router_annonces)
 app.include_router(router_comptes)
 app.include_router(router_connexion)
 
@@ -244,7 +246,8 @@ async def admin_demo(request: Request, child_id: UUID, evenement: Evenement, uti
 
 class ReponseSimulee(BaseModel):
     telephone: str
-    cle: Literal[1, 2]
+    # 1 : viendra ; 2 : empêchement ; 0 : ne plus recevoir les annonces.
+    cle: Literal[0, 1, 2]
 
 
 # Un enfant de ce numéro suivi dans le centre de l'agent connecté.
@@ -275,6 +278,6 @@ async def simuler_reponse(request: Request, corps: ReponseSimulee, utilisateur: 
                 raise HTTPException(403, "ce numéro n'est pas celui d'une famille de votre centre")
     resultat = await traiter_reponse(request.app.state.pool, Reponse(chiffres(corps.telephone), corps.cle))
     if resultat is None:
-        raise HTTPException(404, "aucune relance MISSED_3 envoyée à ce numéro")
+        raise HTTPException(404, "aucune relance MISSED_3 envoyée à ce numéro" if corps.cle else "numéro inconnu")
     rapport = await envoyer(request.app)
     return {**resultat, "envoi": asdict(rapport)}

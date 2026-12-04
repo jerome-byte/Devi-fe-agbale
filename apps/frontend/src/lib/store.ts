@@ -43,6 +43,8 @@ type Etat = {
   signalements: Signalement[];
   /** Enfants en danger transmis à l'UNICEF : seul le pilotage en reçoit. */
   protections: AlerteProtection[];
+  /** Enfants dont la mère a répondu « 0 » dans le téléphone simulé (affichage de la démo). */
+  desabonnes: string[];
   /** Dernière erreur de lecture ou d'écriture dans la base (affichée en bandeau). */
   erreur: string | null;
   /** Pas de réseau au dernier essai : l'écran montre les données du dernier chargement. */
@@ -101,7 +103,8 @@ type Actions = {
   suivreSignalement: (signalementId: string, suite: SuiteSignalement) => Promise<void>;
   /** Pilotage (UNICEF) : alerte grave prise en charge. */
   marquerPrisEnCharge: (type: "signalement" | "protection", id: string) => Promise<void>;
-  envoyerAnnonce: (messageId: string, cible: string, nbFamilles: number) => Promise<number>;
+  /** Téléphone simulé : la mère répond « 0 » et ne reçoit plus les annonces de masse. */
+  desabonner: (enfantId: string) => void;
   revenirAujourdhui: () => void;
   reinitialiser: () => void;
   rafraichir: () => Promise<void>;
@@ -132,19 +135,6 @@ const idMessage = () => `n${Date.now().toString(36)}${(compteur++).toString(36)}
 export const useStore = create<Etat & Actions>()(
   persist(
     (set, get) => {
-      const envoyer = (messageId: string, enfantId: string | null, extra: Partial<MessageEnvoye> = {}, minutes = 0) => {
-        const m: MessageEnvoye = {
-          id: idMessage(),
-          messageId,
-          enfantId,
-          date: horodatage(get().decalageJours, minutes),
-          statut: "envoye",
-          origine: "systeme",
-          ...extra,
-        };
-        set((s) => ({ messages: [m, ...s.messages] }));
-        return m;
-      };
       const majEnfant = (id: string, f: (e: Enfant) => Enfant) =>
         set((s) => ({ enfants: s.enfants.map((e) => (e.id === id ? f(e) : e)) }));
 
@@ -192,6 +182,7 @@ export const useStore = create<Etat & Actions>()(
         simules: [],
         signalements: [],
         protections: [],
+        desabonnes: [],
         erreur: null,
         horsLigne: false,
         enAttente: [],
@@ -409,23 +400,11 @@ export const useStore = create<Etat & Actions>()(
           }
         },
 
-        envoyerAnnonce: async (messageId, cible, nbFamilles) => {
-          // Une annonce devient un message par famille ciblée : elle arrive sur le
-          // téléphone de chaque mère et se compte dans le journal de l'agent.
-          try {
-            const r = await backend<{ familles: number }>("app/annonces", "POST", {
-              modele: messageId,
-              zone: cible === "Tout le district" ? null : cible,
-            });
-            // Trace de campagne seulement une fois l'envoi accepté, avec le compte réel.
-            envoyer(messageId, null, { cible, nbFamilles: r.familles ?? nbFamilles });
-            await get().rafraichir();
-            return r.familles ?? nbFamilles;
-          } catch (e) {
-            // Rien n'est affiché comme envoyé : le bandeau du store explique l'échec.
-            set({ erreur: (e as Error).message });
-            throw e;
-          }
+        desabonner: (enfantId) => {
+          // Comme si la maman répondait « 0 » sur son téléphone : plus d'annonces de masse.
+          const tel = get().enfants.find((e) => e.id === enfantId)?.mere.telephone ?? "";
+          set({ desabonnes: [...new Set([...get().desabonnes, enfantId])] });
+          ecrire(() => backend("simulation/reponse", "POST", { telephone: tel, cle: 0 }));
         },
 
         revenirAujourdhui: () => set({ decalageJours: 0 }),

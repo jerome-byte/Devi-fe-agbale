@@ -2,6 +2,8 @@
 
 - Réponse de la famille « 1 » / « 2 » à `manque_3j` : enregistrée sur la ligne MISSED_3,
   puis `reponse_vient` ou `reponse_empechement` est mis en file d'envoi.
+- Réponse « 0 » : la famille ne veut plus recevoir les annonces de masse (désabonnement,
+  sql/19_annonces.sql). Les rappels de vaccins de son enfant continuent.
 - Accusés (distribué, lu, échec) : mettent à jour le statut de la ligne.
 """
 
@@ -55,7 +57,7 @@ def _cle(message: dict) -> int | None:
         case _:
             valeur = None
     valeur = (valeur or "").strip()
-    return int(valeur) if valeur in ("1", "2") else None
+    return int(valeur) if valeur in ("0", "1", "2") else None
 
 
 def lire_evenements(payload: dict) -> tuple[list[Reponse], list[Accuse]]:
@@ -124,7 +126,23 @@ where wa_message_id = %(wa_id)s
 """
 
 
+# Désabonnement des annonces : tous les responsables qui ont ce numéro.
+SQL_DESABONNEMENT = r"""
+update guardians set annonces_refusees_at = coalesce(annonces_refusees_at, now())
+where right(regexp_replace(phone, '\D', '', 'g'), 8) = right(%(tel)s, 8)
+returning child_id
+"""
+
+
 async def traiter_reponse(pool: AsyncConnectionPool, reponse: Reponse) -> dict | None:
+    if reponse.cle == 0:
+        async with pool.connection() as conn:
+            lignes = await (await conn.execute(SQL_DESABONNEMENT, {"tel": reponse.telephone})).fetchall()
+        if not lignes:
+            log.info("désabonnement de %s : numéro inconnu", reponse.telephone)
+            return None
+        log.info("désabonnement des annonces pour %s (%d responsables)", reponse.telephone, len(lignes))
+        return {"desabonnement": True, "responsables": len(lignes), "reponse": 0}
     async with pool.connection() as conn, conn.transaction():
         ligne = await (
             await conn.execute(

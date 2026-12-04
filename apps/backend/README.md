@@ -55,7 +55,7 @@ Garde-fous :
 | `POST /admin/demo/{child_id}/{J-2\|J-1\|J0\|MISSED_3\|MISSED_7}` | Avance rapide **avec envoi réel** |
 | `POST /admin/demo/{child_id}/reset` | Remet l'enfant à zéro entre deux répétitions |
 | `GET /admin/messages?statut=failed` | Journal des derniers messages |
-| `POST /simulation/reponse` `{"telephone": "...", "cle": 2}` | Simule la maman qui touche « 2 » (mode simulation) |
+| `POST /simulation/reponse` `{"telephone": "...", "cle": 2}` | Simule la maman qui touche « 2 » (mode simulation) ; `cle: 0` : elle ne veut plus d'annonces |
 | `POST /app/enfants` | Inscription : enfant, tuteur, vaccins déjà faits, première pesée, message de bienvenue. Si l'enfant est déjà inscrit (prénom, date de naissance et téléphone concordent), son dossier est complété (`complete: true`) ; `doublon_de` / `pas_doublon_de` : choix de l'agent en cas de doute |
 | `POST /app/enfants/{id}/vaccins` | Doses faites ce jour |
 | `POST /app/enfants/doublons` `{"prenom", "naissance", "telephone"}` | Agent : dossiers qui ressemblent à l'enfant avant de l'inscrire (`sur` ou `doute`, numéro masqué) |
@@ -66,6 +66,11 @@ Garde-fous :
 | `POST /app/alertes/{id}` `{"action": "prise_en_charge" \| "resolue"}` | L'agent (ou l'éducatrice) traite une alerte de la table `alerts` qui lui est destinée |
 | `POST /app/enfants/{id}/consultation` | Le dossier a été ouvert : noté dans le journal des actions (une fois toutes les 10 minutes) |
 | `POST /app/messages/{id}/ecoute` | Vocal écouté dans le téléphone simulé (simulation seulement) |
+| `GET /app/annonces/cible?zone_id=` | Pilotage : familles qu'atteindrait l'annonce (calcul du serveur), seuils et annonces de la semaine |
+| `GET /app/annonces` | Pilotage : journal des annonces (qui a enregistré, qui a validé, quand, combien de familles, écoutes) |
+| `POST /app/annonces` `{"modele", "zone_id"}` | Pilotage : brouillon d'annonce (20 familles au moins, message « Annonce » sans prénom ni centre) |
+| `POST /app/annonces/{id}/valider` | Pilotage : une autre personne valide, l'annonce part (une fois par famille ; 2 par semaine au plus) |
+| `POST /app/annonces/{id}/annuler` | Pilotage : brouillon annulé |
 | `POST /connexion/verifier` `{"email", "ip"}` | Connexion bloquée ? (5 échecs par e-mail en 15 min, 20 par IP) ; appelé par `/api/connexion` de l'application |
 | `POST /connexion/resultat` `{"email", "ip", "reussi"}` | Note un essai de connexion |
 

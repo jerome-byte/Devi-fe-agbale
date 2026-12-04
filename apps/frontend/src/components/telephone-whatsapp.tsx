@@ -15,6 +15,8 @@ import { LecteurAudio } from "./lecteur-audio";
 export function TelephoneWhatsApp({ enfant, className }: { enfant: Enfant; className?: string }) {
   const tous = useStore((s) => s.messages);
   const repondre = useStore((s) => s.repondre);
+  const desabonner = useStore((s) => s.desabonner);
+  const desabonne = useStore((s) => s.desabonnes.includes(enfant.id));
   const ecouter = useStore((s) => s.ecouter);
   const fil = useMemo(
     () => tous.filter((m) => m.enfantId === enfant.id).sort((a, b) => a.date.localeCompare(b.date)),
@@ -62,7 +64,7 @@ export function TelephoneWhatsApp({ enfant, className }: { enfant: Enfant; class
             )}
             <AnimatePresence initial={false}>
               {fil.map((m) => (
-                <Bulle key={m.id} m={m} enfant={enfant} onRepondre={(c) => repondre(m.id, c)} onEcoute={() => ecouter(m.id)} />
+                <Bulle key={m.id} m={m} enfant={enfant} onRepondre={(c) => repondre(m.id, c)} onEcoute={() => ecouter(m.id)} desabonne={desabonne} onDesabonner={() => desabonner(enfant.id)} />
               ))}
             </AnimatePresence>
             <div ref={bas} />
@@ -78,11 +80,15 @@ function Bulle({
   enfant,
   onRepondre,
   onEcoute,
+  desabonne,
+  onDesabonner,
 }: {
   m: MessageEnvoye;
   enfant: Enfant;
   onRepondre: (c: "1" | "2") => void;
   onEcoute: () => void;
+  desabonne: boolean;
+  onDesabonner: () => void;
 }) {
   const cat = messageCatalogue(m.messageId);
   const audio = audioPour(m.messageId, enfant);
@@ -155,6 +161,20 @@ function Bulle({
               {b}
             </button>
           ))}
+        </div>
+      )}
+      {/* Annonce de masse : la famille peut se désabonner en répondant « 0 ». */}
+      {cat.categorie === "Annonce" && (
+        <div className="mt-1 max-w-[86%]">
+          {desabonne ? (
+            <p className="ml-auto w-fit rounded-2xl rounded-tr-sm bg-[#d9fdd3] px-3 py-1.5 text-[13px] font-bold text-[#111b21] shadow-sm">
+              0 <span className="block text-right text-[10px] font-normal text-[#667781]">Plus d&apos;annonces</span>
+            </p>
+          ) : (
+            <button onClick={onDesabonner} className="w-full rounded-xl bg-white py-1.5 text-center text-[12px] font-semibold text-[#128c7e] shadow-sm hover:bg-[#f0fdf4]">
+              0 · Ne plus recevoir les annonces
+            </button>
+          )}
         </div>
       )}
       {attendReponse && (

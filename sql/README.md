@@ -146,6 +146,23 @@ sur Render. Sans danger pour la version en ligne. Rejouable.
 
 Sans danger pour la version en ligne. Rejouable.
 
+### Confidentialité des annonces (3 déc.)
+
+`19_annonces.sql`, après `18` (et après le `04` du 3 décembre, qui crée `parametres`), **avant**
+le déploiement du backend : table `annonces` (journal : qui a enregistré, qui a validé, quand,
+combien de familles), `messages.annonce_id`, `guardians.annonces_refusees_at`, fonction
+`familles_cibles` (calcul du serveur : une famille par numéro, sans les désabonnés).
+
+- Au moins 20 familles par envoi, deux annonces envoyées par semaine au plus.
+- Seuls les messages « Annonce » du catalogue, sans prénom ni centre, partent en masse.
+- Une personne enregistre l'annonce, une autre la valide (c'est l'envoi).
+- La famille qui répond « 0 » ne reçoit plus d'annonces (ses rappels de vaccins continuent).
+
+Seuils dans `parametres` (`annonces_familles_min`, `annonces_par_semaine`,
+`annonces_validation_par_un_autre`). Démo avec un seul compte de pilotage :
+`update parametres set valeur = 'false' where cle = 'annonces_validation_par_un_autre';`
+`09_reset_demo.sql` efface aussi les annonces de la répétition. Rejouable.
+
 ### Remise à zéro de la démo (avant une répétition)
 
 `09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux

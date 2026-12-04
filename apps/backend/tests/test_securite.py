@@ -104,3 +104,30 @@ def test_blocage_leve_apres_quinze_minutes():
 
 def test_trop_d_echecs_depuis_une_adresse_ip():
     assert etat_blocage(_compteurs(echecs_ip=ECHECS_IP), MAINTENANT)["bloque"]
+
+
+# ---------- Annonces : confidentialité ----------------------------------------
+
+from types import SimpleNamespace  # noqa: E402
+
+from app.annonces import modele_de_masse  # noqa: E402
+from app.reponses import Reponse, lire_evenements  # noqa: E402
+
+
+def test_reponse_zero_desabonne():
+    payload = {"entry": [{"changes": [{"value": {"messages": [{"from": "22890000009", "type": "text", "text": {"body": "0"}}]}}]}]}
+    reponses, _ = lire_evenements(payload)
+    assert reponses == [Reponse("22890000009", 0, None)]
+
+
+def test_annonce_de_masse_sans_donnee_d_enfant():
+    catalogue = SimpleNamespace(messages={
+        "annonce_vaccination": {"categorie": "Annonce", "variables": []},
+        "rappel_veille": {"categorie": "Vaccination", "variables": ["centre", "prenom"]},
+        "faux": {"categorie": "Annonce", "variables": ["prenom"]},
+    })
+    assert modele_de_masse(catalogue, "annonce_vaccination")
+    for modele in ("rappel_veille", "faux", "inconnu"):
+        with pytest.raises(HTTPException) as e:
+            modele_de_masse(catalogue, modele)
+        assert e.value.status_code == 422

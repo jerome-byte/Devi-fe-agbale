@@ -27,6 +27,17 @@ delete from messages
    'orientation'
  );
 
+-- Annonces de la répétition (sql/19_annonces.sql) : sinon la limite de deux annonces par
+-- semaine bloquerait la répétition suivante. Les désabonnements « 0 » de la démo sont levés.
+do $$
+begin
+  if to_regclass('public.annonces') is not null then
+    delete from messages where annonce_id is not null;
+    delete from annonces;
+    update guardians set annonces_refusees_at = null where annonces_refusees_at is not null;
+  end if;
+end $$;
+
 commit;
 
 -- 2) Contrôle après exécution : ces deux compteurs doivent être à 0.

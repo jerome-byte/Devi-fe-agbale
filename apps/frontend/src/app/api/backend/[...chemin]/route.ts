@@ -11,8 +11,9 @@ type Role = "agent" | "educatrice" | "pilotage" | "admin";
 
 // Routes du backend accessibles depuis l'application, et rôles autorisés.
 const AUTORISEES: { motif: RegExp; roles: Role[] }[] = [
-  // Les annonces vocales partent du pilotage ; elles créent un message par famille.
-  { motif: /^app\/annonces$/, roles: ["pilotage", "admin"] },
+  // Les annonces vocales partent du pilotage (brouillon, validation par une autre personne, journal) ;
+  // elles créent un message par famille, calculé par le serveur.
+  { motif: /^app\/annonces(\/|$)/, roles: ["pilotage", "admin"] },
   // Alertes graves des garderies (urgence vitale, enfant en danger) : l'UNICEF les prend en charge.
   { motif: /^app\/(signalements|protection)\/[^/]+\/vu$/, roles: ["pilotage", "admin"] },
   { motif: /^app\//, roles: ["agent", "educatrice", "admin"] },
