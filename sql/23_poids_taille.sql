@@ -2,10 +2,10 @@
 -- 23_poids_taille.sql : poids pour la taille (normes OMS 2006)
 -- À exécuter après 22. Rejouable. Sans danger pour la version en ligne.
 --
--- Les tables OMS « poids pour la longueur » (couché, avant 2 ans, 45 à 110 cm) et « poids pour
--- la taille » (debout, de 2 à 5 ans, 65 à 120 cm) ne sont pas encore dans donnees_sante/ :
--- à fournir par Gerson (voir donnees_sante/README.md), puis `npm run db:reference`.
--- Tant que la table est vide, rien ne change.
+-- Tables OMS officielles (who.int, 4 décembre) dans donnees_sante/ : « poids pour la longueur »
+-- (couché, 45 à 110 cm) et « poids pour la taille » (debout, 65 à 120 cm), chargées par
+-- `npm run db:reference`. Comme la courbe PCIME « Poids-pour-taille couchée/debout » : table
+-- couchée sous 87 cm, table debout à partir de 87 cm.
 --
 -- Le z-score poids pour la taille est calculé à chaque mesure (colonne weigh_ins.wfh_z) et
 -- tracé sur la courbe du dossier. Il n'entre PAS encore dans le statut « à surveiller /
@@ -16,7 +16,7 @@ set search_path = public, extensions;
 
 create table if not exists public.who_weight_for_height (
   sex        char(1) check (sex in ('M', 'F')),
-  band       text not null check (band in ('couche', 'debout')),  -- couché : avant 24 mois
+  band       text not null check (band in ('couche', 'debout')),  -- couché : sous 87 cm
   height_cm  numeric not null,                                   -- pas de 0,5 cm
   l numeric, m numeric, s numeric,
   sd3neg numeric, sd2neg numeric, sd1neg numeric, sd0 numeric,
@@ -31,19 +31,19 @@ grant select on public.who_weight_for_height to anon, authenticated;
 alter table public.weigh_ins add column if not exists wfh_z numeric;
 
 -- Calcul à l'insertion d'une mesure (après le déclencheur weigh_ins_compute, ordre alphabétique).
+-- Table couchée sous 87 cm, debout à partir de 87 cm (règle PCIME de la courbe couchée/debout).
 create or replace function public.trg_poids_taille() returns trigger
 language plpgsql security definer set search_path = public, extensions as $$
 declare
-  c record; r record; v_age numeric;
+  c record; r record;
 begin
   if new.height_cm is null or new.height_cm <= 0 or new.wfh_z is not null then
     return new;
   end if;
   select birth_date, sex into c from children where id = new.child_id;
-  v_age := coalesce(new.age_months, (new.measured_at - c.birth_date) / 30.4375);
   select * into r from who_weight_for_height
    where sex = c.sex
-     and band = case when v_age < 24 then 'couche' else 'debout' end
+     and band = case when new.height_cm < 87 then 'couche' else 'debout' end
      and height_cm = round(new.height_cm * 2) / 2;
   if found then
     new.wfh_z := round(lms_z(new.weight_kg, r.l, r.m, r.s), 2);

@@ -51,28 +51,27 @@ Notices détaillées : **`README_Cherif.md`** (base de données, règles, tablea
 Les dates sont dans `calendrier_vitamineA_deparasitage.csv` (âge en mois révolus, comme les tables OMS).
 Audio : `annonce_vitamine_a` existe déjà ; le message de rappel individuel et celui du déparasitage sont à générer (Jérôme).
 
-## À fournir : poids pour la taille (3 déc.)
+## Poids pour la taille (4 déc.)
 
-Les courbes « taille pour l'âge » et « poids pour la taille » du dossier (dossier de candidature)
-sont prêtes. La taille pour l'âge utilise les tables déjà là. Pour le **poids pour la taille**, il
-manque les tables OMS 2006 (z-scores, filles et garçons) :
+Tables OMS 2006 officielles, téléchargées sur who.int (page « Weight-for-length/height »,
+tableaux « z-scores ») le 4 décembre, originaux dans `sources/` :
 
-| Fichier à déposer ici | Table OMS | Mesure |
+| Fichier | Source OMS | Mesure |
 |---|---|---|
-| `oms_poids_taille_couche_filles.csv` | Weight-for-length, girls, 0 to 2 years (z-scores) | couché, 45 à 110 cm |
-| `oms_poids_taille_couche_garcons.csv` | Weight-for-length, boys, 0 to 2 years (z-scores) | couché, 45 à 110 cm |
-| `oms_poids_taille_debout_filles.csv` | Weight-for-height, girls, 2 to 5 years (z-scores) | debout, 65 à 120 cm |
-| `oms_poids_taille_debout_garcons.csv` | Weight-for-height, boys, 2 to 5 years (z-scores) | debout, 65 à 120 cm |
+| `oms_poids_taille_couche_filles.csv` | `sources/wfl_girls_0-to-2-years_zscores.xlsx` | couché (longueur), 45 à 110 cm |
+| `oms_poids_taille_couche_garcons.csv` | `sources/wfl_boys_0-to-2-years_zscores.xlsx` | couché (longueur), 45 à 110 cm |
+| `oms_poids_taille_debout_filles.csv` | `sources/wfh_girls_2-to-5-years_zscores.xlsx` | debout (taille), 65 à 120 cm |
+| `oms_poids_taille_debout_garcons.csv` | `sources/wfh_boys_2-to-5-years_zscores.xlsx` | debout (taille), 65 à 120 cm |
 
-Format : comme les autres tables, avec la mesure en première colonne :
-`Length,L,M,S,SD3neg,SD2neg,SD1neg,SD0,SD1,SD2,SD3` (ou `Height,...` pour les tables debout),
-une ligne tous les 0,5 cm. Ensuite : `cd scripts && npm run db:reference` (base) et
-`cd apps/frontend && npm run sync` (courbe). Tant que ces fichiers manquent, le dossier affiche
-« tables à fournir ».
+Même format que les autres tables (`Length` ou `Height`, `L`, `M`, `S`, `SD3neg` à `SD3`), une
+ligne tous les 0,5 cm. Comme la fiche PCIME « Poids-pour-taille couchée/debout » fournie par
+Gerson : table couchée **sous 87 cm**, table debout **à partir de 87 cm** (cassure de la courbe
+à 87 cm). Vérifié contre la fiche : à 120 cm, la ligne +3 vaut 31,2 kg (filles) et 30,1 kg
+(garçons).
 
-**À valider par Gerson** : les seuils du poids pour la taille (−2 émaciation, −3 émaciation
-sévère, +2 surpoids selon l'OMS). En attendant, le z-score est calculé et tracé, mais n'entre pas
-dans le statut « à surveiller / à orienter » ni dans les alertes.
+**À valider par Gerson** : les seuils d'action du poids pour la taille. En attendant, le z-score
+est calculé et tracé, l'interprétation de l'OMS est affichée (émacié, surpoids...), mais il
+n'entre pas dans les alertes.
 
 ## À venir
 

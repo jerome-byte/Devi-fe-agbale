@@ -209,10 +209,11 @@ spécialiste) et `v_listen_by_template` (taux d'écoute par type de message). Le
 
 ### Poids pour la taille (3 déc.)
 
-`23_poids_taille.sql`, après `22` : table `who_weight_for_height` (couché avant 2 ans, debout
-ensuite) et z-score `weigh_ins.wfh_z` calculé à chaque mesure. Les tables OMS sont à fournir par
-Gerson (`donnees_sante/README.md`), puis `npm run db:reference`. Le z-score n'entre pas encore
-dans le statut ni dans les alertes (seuils à valider). Rejouable.
+`23_poids_taille.sql`, après `22` : table `who_weight_for_height` et z-score `weigh_ins.wfh_z`
+calculé à chaque mesure, avec la table couchée sous 87 cm et la table debout à partir de 87 cm
+(fiche PCIME). Tables OMS officielles dans `donnees_sante/` (4 déc.) : les charger avec
+`cd scripts && npm run db:reference`. Le z-score n'entre pas encore dans le statut ni dans les
+alertes (seuils à valider par Gerson). Rejouable.
 
 ### Mère relais (3 déc.)
 
