@@ -15,7 +15,9 @@ anyio==4.16.0
     #   starlette
     #   watchfiles
 av==19.0.2
-    # via aiortc
+    # via
+    #   aiortc
+    #   devi-backend
 certifi==2026.10.23
     # via
     #   httpcore

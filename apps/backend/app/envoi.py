@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 
 from psycopg_pool import AsyncConnectionPool
 
+from .audio import MODELE_ENREGISTRE, vocal_annonce
 from .catalogue import Audio, AudioIntrouvable, Catalogue
 from .config import Settings, chiffres
 from .whatsapp import FENETRE_FERMEE, ClientWhatsApp, ErreurWhatsApp
@@ -24,7 +25,7 @@ log = logging.getLogger("devi.envoi")
 # Un message déjà invité n'est repris que lorsque la fenêtre est rouverte.
 # Marge de 5 minutes sur les 24 h : un envoi accepté de justesse peut être refusé à la remise.
 SQL_PROCHAIN = r"""
-select m.id, m.template_code, m.attempts, g.phone, c.first_name, hc.name as centre,
+select m.id, m.template_code, m.annonce_id, m.attempts, g.phone, c.first_name, hc.name as centre,
        coalesce(w.last_inbound_at > now() - interval '23 hours 55 minutes', false) as fenetre_ouverte,
        case when w.last_invitation_at > coalesce(w.last_inbound_at, '-infinity')
              and w.last_invitation_at >= now() - make_interval(hours => %(retard_h)s)
@@ -119,7 +120,10 @@ async def envoyer_lot(
             wa_id = boutons_id = invitation = None
 
             try:
-                audio = catalogue.resoudre(ligne["template_code"], ligne["first_name"], ligne["centre"])
+                if ligne["template_code"] == MODELE_ENREGISTRE:
+                    audio = await vocal_annonce(conn, ligne["annonce_id"])
+                else:
+                    audio = catalogue.resoudre(ligne["template_code"], ligne["first_name"], ligne["centre"])
                 inviter = bool(modele) and not ligne["fenetre_ouverte"]
                 if not inviter:
                     try:

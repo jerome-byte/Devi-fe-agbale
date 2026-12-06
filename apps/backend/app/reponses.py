@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 
 from psycopg_pool import AsyncConnectionPool
 
-from .catalogue import REPONSES, RETOURS
+from .catalogue import REPONSES, RETOURS, normaliser
 from .config import chiffres
 
 log = logging.getLogger("devi.reponses")
@@ -76,11 +76,17 @@ class Evenements:
     appels: list[EvenementAppel] = field(default_factory=list)
     # Numéro -> horodatage (secondes) de son dernier message dans ce lot
     entrants: dict[str, int] = field(default_factory=dict)
+    # Numéros qui ont écrit « carnet » : ils reçoivent le lien de l'espace famille (famille.py).
+    demandes_carnet: list[str] = field(default_factory=list)
 
 
 IDS_RETOUR = {i for i, _ in RETOURS}
 # Demandes transmises à l'agent du centre ; « compris » est seulement enregistré.
 DEMANDES = {"question", "aide"}
+
+# Mots qui demandent le lien de l'espace famille, une fois normalisés (« ɖevi ƒe agbalẽ » devient
+# « evi e agbale » : ɖ et ƒ n'ont pas de forme sans accent).
+MOTS_CARNET = {"carnet", "agbale", "devi fe agbale", "evi e agbale", "lien"}
 
 # Statuts WhatsApp -> statuts de la table messages (Cherif)
 STATUTS = {"sent": "sent", "delivered": "delivered", "read": "listened", "played": "listened", "failed": "failed"}
@@ -159,6 +165,9 @@ def lire_evenements(payload: dict) -> Evenements:
                 elif message.get("type") == "interactive" and bouton in IDS_RETOUR:
                     # Bouton seulement : un mot tapé (« aide »...) n'est pas un retour fiable.
                     ev.retours.append(Retour(telephone, bouton, contexte))
+                elif message.get("type") == "text" and normaliser(bouton) in MOTS_CARNET:
+                    if telephone not in ev.demandes_carnet:
+                        ev.demandes_carnet.append(telephone)
                 else:
                     log.info("message entrant sans réponse reconnue (type %s)", message.get("type"))
             for appel in valeur.get("calls", []):

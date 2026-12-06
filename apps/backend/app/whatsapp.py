@@ -36,6 +36,8 @@ class ClientWhatsApp(Protocol):
 
     async def envoyer_modele(self, telephone: str, nom: str, langue: str) -> str: ...
 
+    async def envoyer_texte(self, telephone: str, texte: str) -> str: ...
+
 
 class ClientSimulation:
     """Ne contacte pas Meta : journalise et renvoie un faux identifiant."""
@@ -52,6 +54,10 @@ class ClientSimulation:
 
     async def envoyer_modele(self, telephone: str, nom: str, langue: str) -> str:
         log.info("[simulation] modèle %s (%s) -> %s", nom, langue, telephone)
+        return f"sim-{uuid.uuid4()}"
+
+    async def envoyer_texte(self, telephone: str, texte: str) -> str:
+        log.info("[simulation] texte de %d caractères -> %s", len(texte), telephone)
         return f"sim-{uuid.uuid4()}"
 
 
@@ -138,6 +144,10 @@ class ClientMeta:
         return await self._message(
             telephone, {"type": "template", "template": {"name": nom, "language": {"code": langue}}}
         )
+
+    async def envoyer_texte(self, telephone: str, texte: str) -> str:
+        """Texte libre, avec l'aperçu du lien : seulement dans la fenêtre de 24 h."""
+        return await self._message(telephone, {"type": "text", "text": {"body": texte[:4096], "preview_url": True}})
 
     # ---------- Appels WhatsApp (Cloud API Calling) ----------
 

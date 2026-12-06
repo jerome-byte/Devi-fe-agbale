@@ -17,22 +17,37 @@ from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import (
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+)
 from fastapi.responses import PlainTextResponse
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel
 
-from .catalogue import Catalogue
 from .annonces import router as router_annonces
+from .catalogue import Catalogue
 from .comptes import router as router_comptes
-from .connexion import router as router_connexion
 from .config import Settings, chiffres, get_settings
+from .connexion import router as router_connexion
 from .envoi import envoyer_lot
+from .famille import repondre_demandes_carnet
+from .famille import router_app as router_famille_app
+from .famille import router_public as router_famille
+from .hors_centre import router as router_hors_centre
 from .journal import journaliser
-from .routes_app import enfant_accessible
-from .routes_app import router as router_app
-from .securite import admin
+from .relance import (
+    Appels,
+    enregistrer_permission,
+    relancer_lot,
+    traiter_evenement_appel,
+)
 from .reponses import (
     Reponse,
     Retour,
@@ -43,7 +58,9 @@ from .reponses import (
     traiter_reponse,
     traiter_retour,
 )
-from .relance import Appels, enregistrer_permission, relancer_lot, traiter_evenement_appel
+from .routes_app import enfant_accessible
+from .routes_app import router as router_app
+from .securite import admin
 from .whatsapp import ClientMeta, ClientSimulation, ErreurWhatsApp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s : %(message)s")
@@ -111,6 +128,9 @@ app.include_router(router_app)
 app.include_router(router_annonces)
 app.include_router(router_comptes)
 app.include_router(router_connexion)
+app.include_router(router_hors_centre)
+app.include_router(router_famille_app)
+app.include_router(router_famille)
 
 
 async def envoyer(app: FastAPI):
@@ -186,6 +206,10 @@ async def webhook(request: Request, taches: BackgroundTasks):
     if request.app.state.appels:
         for evenement in ev.appels:
             await traiter_evenement_appel(pool, request.app.state.appels, evenement)
+    if ev.demandes_carnet:
+        # « carnet » : lien de l'espace famille, par enfant inscrit avec ce numéro.
+        s = request.app.state
+        taches.add_task(repondre_demandes_carnet, pool, s.client, s.settings, ev.demandes_carnet)
     if traitees or ev.entrants:
         # Envoyer tout de suite reponse_vient / reponse_empechement, et les vocaux
         # qui attendaient la réouverture de la fenêtre, sans attendre la boucle.

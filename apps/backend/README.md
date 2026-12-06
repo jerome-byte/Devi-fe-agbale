@@ -28,7 +28,13 @@ psql "$DATABASE_URL" -f ../../sql/07b_app.sql          # taille mesurée à la p
 psql "$DATABASE_URL" -f ../../sql/27_fenetre_whatsapp.sql   # fenêtre de 24 h (whatsapp_contacts, invited_at)
 psql "$DATABASE_URL" -f ../../sql/28_retours_familles.sql   # boutons de retour (feedback, family_requests)
 psql "$DATABASE_URL" -f ../../sql/29_relance_appel.sql      # relance par appel (autorisations, call_status)
+psql "$DATABASE_URL" -f ../../sql/30_premier_acces_double_auth.sql  # premier accès, double authentification
+psql "$DATABASE_URL" -f ../../sql/31_acces_hors_centre.sql  # enfant reçu dans un autre centre
+psql "$DATABASE_URL" -f ../../sql/32_espace_famille.sql     # liens de l'espace famille
+psql "$DATABASE_URL" -f ../../sql/33_annonces_enregistrees.sql  # annonces enregistrées au micro, ciblage par âge
 ```
+
+`30` à `33` (6 décembre) passent avant le déploiement de cette version : les comptes, l'espace famille et les annonces lisent leurs nouvelles tables.
 
 `27` à `29` doivent être passés **avant** de déployer cette version du backend : l'envoi lit `whatsapp_contacts` et écrit `buttons_wa_id`, la relance lit les autorisations d'appel.
 
@@ -42,6 +48,15 @@ Déploiement sur Render et branchement de WhatsApp : `apps/docs/`.
 | `live` | Envoi réel. Il faut `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` et `WHATSAPP_VERIFY_TOKEN`. |
 
 **`DESTINATAIRES_AUTORISES`** : avec le vrai WhatsApp (`WHATSAPP_MODE=live`), seuls ces numéros reçoivent des messages. Les 300 enfants du seed ont de faux numéros : en démo, mettre ici uniquement les téléphones de l'équipe. En simulation, la liste est ignorée : tous les messages sont « envoyés » et s'affichent dans le téléphone simulé de l'application.
+
+## E-mails (SMTP de Gmail)
+
+À la création d'un compte et à chaque nouveau mot de passe provisoire, le backend envoie l'invitation par e-mail : adresse de connexion, mot de passe provisoire (valable `MOT_DE_PASSE_PROVISOIRE_H` heures, 72 par défaut), à changer dès la première connexion.
+
+1. Sur le compte Google qui envoie : activer la validation en deux étapes, puis créer un **mot de passe d'application** (Compte Google > Sécurité > Mots de passe des applications).
+2. Sur Render : `SMTP_UTILISATEUR` (l'adresse Gmail), `SMTP_MOT_DE_PASSE` (le mot de passe d'application, 16 lettres), `SMTP_EXPEDITEUR` (facultatif, par exemple `ɖevi ƒe agbalẽ <adresse@gmail.com>`), `APP_URL` (adresse publique de l'application).
+
+Sans SMTP configuré, rien ne bloque : la réponse de `/admin/comptes` porte `invitation: "non_configuree"` et l'application affiche le message à transmettre soi-même. Gmail limite à environ 500 envois par jour.
 
 ## Retours des familles
 
@@ -118,11 +133,20 @@ Garde-fous :
 | `POST /app/alertes/{id}` `{"action": "prise_en_charge" \| "resolue"}` | L'agent (ou l'éducatrice) traite une alerte de la table `alerts` qui lui est destinée |
 | `POST /app/enfants/{id}/specialiste` `{"age_mois", "vu_le", "note"}` | Agent : passage chez le spécialiste après un dépistage « à orienter » ; ferme l'alerte `referral` |
 | `POST /app/demandes/{id}/traitee` | Agent du centre : question ou demande d'aide d'une famille traitée (journal « demande ») |
+| `POST /app/hors-centre` `{"code", "motif"}` | Agent : enfant d'un autre centre reçu en visite (code de la carte, 8 caractères au moins ; motif `vaccination`, `pesee`, `consultation`, `autre`) ; ouvre le carnet 12 heures, noté au journal |
+| `POST /app/enfants/{id}/transfert` | Agent, avec un accès hors centre ouvert : le suivi de l'enfant passe dans son centre (journal « transfert ») |
+| `POST /app/enfants/{id}/reimpression` | Agent ou éducatrice : carte imprimée (journal « reimpression ») |
+| `POST /app/enfants/{id}/recapitulatif` | Agent : récapitulatif à 6 ans imprimé (journal « recapitulatif ») |
+| `POST /app/enfants/{id}/lien-famille` | Agent : lien de l'espace famille (30 jours, remplace le précédent), envoyé sur WhatsApp si la fenêtre de 24 h est ouverte ; sinon `raison` et le texte à envoyer depuis le téléphone de l'agent |
+| `GET /famille/{jeton}` | Espace famille, lu par la page publique de l'application : prénom, vaccins faits, mesures. 404 pour un lien expiré ou remplacé. La famille qui écrit « carnet » au numéro du projet reçoit un lien par enfant |
+| `POST /connexion/mot-de-passe-change` `{"utilisateur"}` | Mot de passe provisoire remplacé : appelé par `/api/mot-de-passe` de l'application (journal « mot_de_passe ») |
 | `POST /app/enfants/{id}/consultation` | Le dossier a été ouvert : noté dans le journal des actions (une fois toutes les 10 minutes) |
 | `POST /app/messages/{id}/ecoute` | Vocal écouté dans le téléphone simulé (simulation seulement) |
-| `GET /app/annonces/cible?zone_id=` | Pilotage : familles qu'atteindrait l'annonce (calcul du serveur), seuils et annonces de la semaine |
+| `GET /app/annonces/cible?zone_id=&age_min_mois=&age_max_mois=` | Pilotage : familles qu'atteindrait l'annonce (calcul du serveur), seuils et annonces de la semaine |
 | `GET /app/annonces` | Pilotage : journal des annonces (qui a enregistré, qui a validé, quand, combien de familles, écoutes) |
-| `POST /app/annonces` `{"modele", "zone_id"}` | Pilotage : brouillon d'annonce (20 familles au moins, message « Annonce » sans prénom ni centre) |
+| `POST /app/annonces` `{"modele", "zone_id", "age_min_mois", "age_max_mois"}` | Pilotage : brouillon d'annonce (20 familles au moins, message « Annonce » sans prénom ni centre) |
+| `POST /app/annonces/enregistrement` `{"audio", "zone_id", "age_min_mois", "age_max_mois"}` | Pilotage : brouillon d'annonce enregistrée au micro (base64, WebM/Opus ou MP4/AAC, 2 minutes au plus), convertie en OGG/Opus mono 48 kHz |
+| `GET /app/annonces/{id}/audio` | Pilotage : le vocal d'une annonce enregistrée, pour l'écouter avant de valider |
 | `POST /app/annonces/{id}/valider` | Pilotage : une autre personne valide, l'annonce part (une fois par famille ; 2 par semaine au plus) |
 | `POST /app/annonces/{id}/annuler` | Pilotage : brouillon annulé |
 | `POST /connexion/verifier` `{"email", "ip"}` | Connexion bloquée ? (5 échecs par e-mail en 15 min, 20 par IP) ; appelé par `/api/connexion` de l'application |
@@ -138,7 +162,7 @@ Garde-fous :
 | `GET /admin/structures` | Zones, hôpitaux, centres de santé et garderies, avec leur nombre de comptes et d'enfants |
 | `POST /admin/structures` | Nouvelle structure : `type` (`hopital`, `centre`, `garderie`), `nom`, `zone_id`, `centre_id` (garderie) |
 | `GET /admin/comptes` | Tous les comptes (pilotage global) |
-| `POST /admin/comptes` | Nouveau compte : `nom`, `email`, `role` (`agent`, `educatrice` avec `structure_id` ; `pilotage` sans structure) ; renvoie le mot de passe provisoire, une seule fois |
+| `POST /admin/comptes` | Nouveau compte : `nom`, `email`, `role` (`agent`, `educatrice` avec `structure_id` ; `pilotage` sans structure) ; renvoie le mot de passe provisoire, une seule fois, et l'état de l'invitation par e-mail (`envoyee`, `non_configuree`, `echec`) |
 | `PATCH /admin/comptes/{id}` | `{"actif": false}` désactive le compte (plus de connexion, plus de lecture), `true` le réactive |
 | `POST /admin/comptes/{id}/mot-de-passe` | Nouveau mot de passe provisoire |
 

@@ -13,7 +13,9 @@ Règles :
   et tous les comptes, sans découpage par district ;
 - il crée des comptes d'agent (rattachés à un hôpital ou un centre de santé),
   d'éducatrice (rattachés à une garderie) et d'autres comptes de pilotage ;
-- un mot de passe provisoire est généré ici et renvoyé une seule fois ;
+- un mot de passe provisoire est généré ici, envoyé par e-mail (courriel.py) et renvoyé une
+  seule fois ; valable MOT_DE_PASSE_PROVISOIRE_H heures, il doit être changé à la première
+  connexion (sql/30_premier_acces_double_auth.sql) ;
 - un compte désactivé ne peut plus se connecter (Supabase Auth) et ne lit plus rien
   dans la base (profiles.active, voir sql/07_comptes_structures.sql) ;
 - un compte supprimé disparaît de Supabase Auth et de profiles ; les enfants inscrits,
@@ -21,7 +23,9 @@ Règles :
 - les districts restent une étiquette géographique des zones, jamais un filtre d'accès.
 """
 
+import logging
 import secrets
+import smtplib
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -29,7 +33,10 @@ import httpx
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from .courriel import Acces, CourrielNonConfigure, envoyer_acces
 from .securite import admin, roles_permis
+
+log = logging.getLogger("devi.comptes")
 
 # Pilotage global seulement : le relais le vérifie, le backend le revérifie.
 router = APIRouter(prefix="/admin", dependencies=[Depends(admin), Depends(roles_permis("pilotage"))])
@@ -317,6 +324,8 @@ class NouveauCompte(BaseModel):
     def rattachement(self):
         if self.role in ("agent", "educatrice") and self.structure_id is None:
             raise ValueError("un agent ou une éducatrice se rattache à une structure")
+        if self.role == "pilotage" and self.structure_id is not None:
+            raise ValueError("le pilotage est global : aucune structure")
         return self
 
     @field_validator("email", mode="before")
@@ -332,6 +341,34 @@ class NouveauCompte(BaseModel):
 
 class EtatCompte(BaseModel):
     actif: bool
+
+
+FONCTIONS = {"agent": "Agent de santé", "educatrice": "Éducatrice", "pilotage": "Pilotage national (UNICEF)"}
+
+# Mot de passe provisoire : à changer à la première connexion, et valable un temps limité.
+SQL_PROVISOIRE = """
+update profiles set must_change_password = true,
+       temp_password_expires_at = now() + make_interval(hours => %(heures)s)
+ where id = %(id)s
+"""
+
+
+async def _inviter(request: Request, acces: Acces, nouveau_compte: bool, uid) -> str:
+    """Envoie l'e-mail d'accès. Renvoie « envoyee », « non_configuree » ou « echec ».
+
+    Un échec n'annule pas le compte : le mot de passe provisoire reste affiché une fois au
+    pilotage, qui peut le transmettre en main propre.
+    """
+    try:
+        await envoyer_acces(request.app.state.settings, acces, nouveau_compte)
+    except CourrielNonConfigure:
+        return "non_configuree"
+    except (smtplib.SMTPException, OSError) as e:
+        log.warning("e-mail d'accès non envoyé à %s : %s", acces.email, e)
+        return "echec"
+    async with request.app.state.pool.connection() as conn:
+        await conn.execute("update profiles set invitation_sent_at = now() where id = %s", (uid,))
+    return "envoyee"
 
 
 SQL_COMPTES = """
@@ -448,11 +485,21 @@ async def creer_compte(request: Request, corps: NouveauCompte, utilisateur: Util
                     createur,
                 ),
             )
+            await conn.execute(SQL_PROVISOIRE, {"id": uid, "heures": request.app.state.settings.mot_de_passe_provisoire_h})
     except Exception:
         await auth.supprimer(uid)
         raise
 
-    return {"id": uid, "email": corps.email, "nom": corps.nom, "structure": s["name"], "mot_de_passe": mot_de_passe}
+    acces = Acces(corps.nom, corps.email, FONCTIONS[corps.role], s["name"], mot_de_passe)
+    invitation = await _inviter(request, acces, True, uid)
+    return {
+        "id": uid,
+        "email": corps.email,
+        "nom": corps.nom,
+        "structure": s["name"],
+        "mot_de_passe": mot_de_passe,
+        "invitation": invitation,
+    }
 
 
 @router.patch("/comptes/{uid}")
@@ -502,6 +549,20 @@ async def reinitialiser(request: Request, uid: UUID, utilisateur: Utilisateur = 
     auth = auth_admin(request)
     async with request.app.state.pool.connection() as conn:
         await _compte_gere(conn, uid, await acteur(conn, utilisateur))
+        p = await (
+            await conn.execute(
+                """select p.full_name, p.email, p.role, coalesce(d.name, h.name, 'Pilotage national (UNICEF)') as structure
+                     from profiles p left join daycares d on d.id = p.daycare_id
+                     left join health_centers h on h.id = p.center_id where p.id = %s""",
+                (uid,),
+            )
+        ).fetchone()
     mot_de_passe = mot_de_passe_provisoire()
     await auth.changer_mot_de_passe(str(uid), mot_de_passe)
-    return {"id": str(uid), "mot_de_passe": mot_de_passe}
+    async with request.app.state.pool.connection() as conn:
+        await conn.execute(SQL_PROVISOIRE, {"id": uid, "heures": request.app.state.settings.mot_de_passe_provisoire_h})
+    invitation = "non_configuree"
+    if p["email"]:
+        acces = Acces(p["full_name"] or p["email"], p["email"], FONCTIONS.get(p["role"], p["role"]), p["structure"], mot_de_passe)
+        invitation = await _inviter(request, acces, False, uid)
+    return {"id": str(uid), "mot_de_passe": mot_de_passe, "invitation": invitation}

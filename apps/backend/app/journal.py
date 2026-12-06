@@ -42,7 +42,8 @@ async def journaliser(
     """Ajoute une ligne au journal, dans la transaction en cours.
 
     Tant que sql/16_journal_actions.sql n'a pas été exécuté, la table manque : l'action passe
-    quand même (point de sauvegarde annulé), sans ligne de journal.
+    quand même (point de sauvegarde annulé), sans ligne de journal. De même pour une action
+    que la contrainte de la table ne connaît pas encore.
     """
     try:
         async with conn.transaction():
@@ -57,6 +58,9 @@ async def journaliser(
             )
     except errors.UndefinedTable:
         log.warning("journal_actions absente : exécuter sql/16_journal_actions.sql")
+    except errors.CheckViolation:
+        # Action ajoutée après le script 16 (demande, transfert...) : sql/30 l'autorise.
+        log.warning("action %r refusée par journal_actions : exécuter sql/30_premier_acces_double_auth.sql", action)
 
 
 async def journaliser_consultation(conn, utilisateur: UUID | None, enfant_id: UUID) -> bool:

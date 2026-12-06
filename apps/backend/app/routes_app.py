@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
+from psycopg import errors
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
@@ -164,7 +165,8 @@ async def _garderie_de(conn, utilisateur: UUID | None) -> dict | None:
 async def enfant_accessible(conn, utilisateur: UUID | None, enfant_id: UUID, roles: tuple[str, ...]) -> dict:
     """Vérifie que l'utilisateur peut agir sur cet enfant, et renvoie l'enfant.
 
-    Éducatrice : enfants de sa garderie. Agent : enfants de son centre. Sans en-tête
+    Éducatrice : enfants de sa garderie. Agent : enfants de son centre, ou carnet qu'il a ouvert
+    en scannant la carte d'un enfant d'un autre centre (sql/31). Sans en-tête
     utilisateur, l'appel vient d'un serveur de confiance (jeton du backend) et passe.
     """
     enfant = await (
@@ -187,9 +189,26 @@ async def enfant_accessible(conn, utilisateur: UUID | None, enfant_id: UUID, rol
         raise HTTPException(403, "action non permise pour ce compte")
     if p["role"] == "educatrice" and (p["daycare_id"] is None or enfant["daycare_id"] != p["daycare_id"]):
         raise HTTPException(403, "cet enfant n'est pas inscrit dans votre garderie")
-    if p["role"] == "agent" and (p["center_id"] is None or enfant["center_id"] != p["center_id"]):
+    # Hors de son centre : seulement avec un accès ouvert (enfant reçu en visite, sql/31).
+    hors_centre = p["center_id"] is None or enfant["center_id"] != p["center_id"]
+    if p["role"] == "agent" and hors_centre and not await _acces_hors_centre(conn, utilisateur, enfant_id):
         raise HTTPException(403, "cet enfant n'est pas suivi dans votre centre")
     return enfant
+
+
+async def _acces_hors_centre(conn, utilisateur: UUID, enfant_id: UUID) -> bool:
+    """Carnet ouvert à cet agent par le scan de la carte (hors_centre.py, sql/31)."""
+    try:
+        async with conn.transaction():
+            ligne = await (
+                await conn.execute(
+                    "select 1 from acces_hors_centre where child_id = %s and profile_id = %s and expire_le > now()",
+                    (enfant_id, utilisateur),
+                )
+            ).fetchone()
+    except errors.UndefinedTable:
+        return False
+    return ligne is not None
 
 
 async def _role(conn, utilisateur: UUID | None) -> str | None:
@@ -585,6 +604,28 @@ async def demande_traitee(request: Request, demande_id: UUID, utilisateur: Utili
         ).fetchone()
         await journaliser(conn, utilisateur, "demande", d["child_id"], {"type": d["kind"]})
     return {"ok": True, "traitee_le": ligne["handled_at"]}
+
+
+@router.post("/enfants/{enfant_id}/reimpression")
+async def reimpression(request: Request, enfant_id: UUID, utilisateur: Utilisateur = None):
+    """Carte imprimée de nouveau (carte perdue ou abîmée) : notée au journal.
+
+    L'ancienne carte reste valable : le QR ne porte que l'identifiant de l'enfant, qui ne donne
+    accès à rien sans un compte d'agent ou d'éducatrice.
+    """
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent", "educatrice"))
+        await journaliser(conn, utilisateur, "reimpression", enfant_id)
+    return {"ok": True}
+
+
+@router.post("/enfants/{enfant_id}/recapitulatif")
+async def recapitulatif(request: Request, enfant_id: UUID, utilisateur: Utilisateur = None):
+    """Récapitulatif à 6 ans imprimé pour l'entrée à l'école : noté au journal (agent seulement)."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        await enfant_accessible(conn, utilisateur, enfant_id, ("agent",))
+        await journaliser(conn, utilisateur, "recapitulatif", enfant_id)
+    return {"ok": True}
 
 
 @router.post("/enfants/{enfant_id}/consultation")

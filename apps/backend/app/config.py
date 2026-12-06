@@ -39,6 +39,18 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_service_role_key: str = ""
 
+    # E-mails (invitation, nouveau mot de passe) : SMTP de Gmail avec un mot de passe d'application.
+    smtp_hote: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_utilisateur: str = ""
+    smtp_mot_de_passe: str = ""
+    smtp_expediteur: str = ""  # vide : smtp_utilisateur
+    # Adresse publique de l'application (liens des e-mails et de l'espace famille).
+    app_url: str = "http://localhost:3000"
+    mot_de_passe_provisoire_h: int = 72
+    # Lien de l'espace famille envoyé sur WhatsApp : durée de validité.
+    lien_famille_jours: int = 30
+
     voix_racine: Path = RACINE_DEPOT
     envoi_intervalle_s: int = 30
     regles_intervalle_s: int = 0
@@ -67,6 +79,10 @@ class Settings(BaseSettings):
     @property
     def serveurs_stun(self) -> list[str]:
         return [u.strip() for u in self.appel_stun.split(",") if u.strip()]
+
+    @property
+    def courriel_configure(self) -> bool:
+        return bool(self.smtp_utilisateur and self.smtp_mot_de_passe)
 
     @property
     def liste_autorises(self) -> list[str] | None:

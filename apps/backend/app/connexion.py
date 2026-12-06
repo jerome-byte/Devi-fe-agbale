@@ -9,13 +9,18 @@ Règle : 5 échecs pour un même e-mail en 15 minutes (depuis la dernière conne
 ou 20 échecs depuis une même adresse IP : connexion refusée pendant 15 minutes.
 Table : sql/15_securite_connexion.sql. Seul le serveur de l'application appelle ces routes
 (jeton du backend) ; le mot de passe ne passe jamais par ici.
+
+Premier accès (sql/30_premier_acces_double_auth.sql) : un mot de passe provisoire expiré est
+refusé, et le serveur de l'application signale ici le mot de passe choisi par la personne.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
+from .journal import journaliser
 from .securite import admin
 
 router = APIRouter(prefix="/connexion", dependencies=[Depends(admin)])
@@ -37,6 +42,17 @@ class Essai(BaseModel):
 
 class Resultat(Essai):
     reussi: bool
+
+
+class MotDePasseChange(BaseModel):
+    utilisateur: UUID
+
+
+# Mot de passe provisoire dépassé : le pilotage doit en générer un nouveau.
+SQL_PROVISOIRE_EXPIRE = """
+select 1 from profiles
+ where lower(email) = %s and must_change_password and temp_password_expires_at < now()
+"""
 
 
 # Échecs depuis la dernière réussite, dans la fenêtre ; puis échecs de l'adresse IP.
@@ -75,7 +91,7 @@ def etat_blocage(ligne: dict, maintenant: datetime) -> dict:
 
 async def _etat(conn, email: str, ip: str | None) -> dict:
     ligne = await (await conn.execute(SQL_ETAT, {"email": email, "ip": ip, "fenetre": FENETRE})).fetchone()
-    return etat_blocage(ligne, datetime.now(timezone.utc))
+    return etat_blocage(ligne, datetime.now(UTC))
 
 
 @router.post("/verifier")
@@ -93,4 +109,24 @@ async def resultat(request: Request, corps: Resultat):
         )
         # Ménage : on ne garde pas les essais au-delà de 30 jours.
         await conn.execute("delete from connexions_essais where at < now() - interval '30 days'")
-        return await _etat(conn, corps.email, corps.ip)
+        etat = await _etat(conn, corps.email, corps.ip)
+        expire = corps.reussi and bool(await (await conn.execute(SQL_PROVISOIRE_EXPIRE, (corps.email,))).fetchone())
+        return {**etat, "provisoire_expire": expire}
+
+
+@router.post("/mot-de-passe-change")
+async def mot_de_passe_change(request: Request, corps: MotDePasseChange):
+    """Appelé par le serveur de l'application une fois le nouveau mot de passe accepté par Supabase Auth."""
+    async with request.app.state.pool.connection() as conn, conn.transaction():
+        ligne = await (
+            await conn.execute(
+                """update profiles set must_change_password = false, temp_password_expires_at = null,
+                          password_changed_at = now()
+                    where id = %s returning id""",
+                (corps.utilisateur,),
+            )
+        ).fetchone()
+        if ligne is None:
+            raise HTTPException(404, "compte introuvable")
+        await journaliser(conn, corps.utilisateur, "mot_de_passe")
+    return {"ok": True}

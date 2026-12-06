@@ -41,6 +41,7 @@ create table messages (
   response_key   int check (response_key in (1,2,3)),
   responded_at   timestamptz,
   is_simulated   boolean not null default false,
+  annonce_id     uuid,  -- sql/19_annonces.sql (annonces de masse)
   unique (appointment_id, template_code, channel)
 );
 
