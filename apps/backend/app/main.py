@@ -4,7 +4,8 @@ Circuit (voix/README_voix.md) :
 1. la base (run_rules, Cherif) écrit une ligne `messages` en statut « scheduled » ;
 2. ce backend l'envoie sur WhatsApp et la passe à « sent » ;
 3. le webhook reçoit la réponse « 1 » / « 2 » et met en file reponse_vient / reponse_empechement ;
-4. la base alerte l'agent et le tableau de bord affiche le journal.
+4. la base alerte l'agent et le tableau de bord affiche le journal ;
+5. un vocal resté sans écoute est relancé par un appel WhatsApp (relance.py).
 """
 
 import asyncio
@@ -27,8 +28,18 @@ from .config import Settings, chiffres, get_settings
 from .envoi import envoyer_lot
 from .routes_app import router as router_app
 from .securite import admin
-from .reponses import Reponse, lire_evenements, signature_valide, traiter_accuse, traiter_reponse
-from .whatsapp import ClientMeta, ClientSimulation
+from .reponses import (
+    Reponse,
+    Retour,
+    enregistrer_entrants,
+    lire_evenements,
+    signature_valide,
+    traiter_accuse,
+    traiter_reponse,
+    traiter_retour,
+)
+from .relance import Appels, enregistrer_permission, relancer_lot, traiter_evenement_appel
+from .whatsapp import ClientMeta, ClientSimulation, ErreurWhatsApp
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s : %(message)s")
 log = logging.getLogger("devi")
@@ -67,6 +78,8 @@ async def lifespan(app: FastAPI):
     app.state.pool = pool
     app.state.catalogue = Catalogue(settings.voix_racine)
     app.state.client = client
+    # Appels WhatsApp : mode live seulement (la simulation n'a pas de téléphonie).
+    app.state.appels = None if settings.simulation else Appels(client, settings.serveurs_stun)
     log.info("mode %s, destinataires autorisés : %s", settings.whatsapp_mode, settings.liste_autorises or "tous")
 
     taches = []
@@ -74,11 +87,15 @@ async def lifespan(app: FastAPI):
         taches.append(asyncio.create_task(_boucle("envoi", settings.envoi_intervalle_s, lambda: envoyer(app))))
     if settings.regles_intervalle_s > 0:
         taches.append(asyncio.create_task(_boucle("règles", settings.regles_intervalle_s, lambda: run_rules(app))))
+    if settings.relance_appel_delai_h > 0:
+        taches.append(asyncio.create_task(_boucle("relance", settings.relance_intervalle_s, lambda: relancer(app))))
 
     yield
 
     for t in taches:
         t.cancel()
+    if app.state.appels:
+        await app.state.appels.fermer()
     if isinstance(client, ClientMeta):
         await client.fermer()
     await pool.close()
@@ -91,6 +108,11 @@ app.include_router(router_app)
 async def envoyer(app: FastAPI):
     s = app.state
     return await envoyer_lot(s.pool, s.catalogue, s.client, s.settings)
+
+
+async def relancer(app: FastAPI, delai_h: int | None = None):
+    s = app.state
+    return await relancer_lot(s.pool, s.catalogue, s.appels, s.settings, delai_h)
 
 
 async def run_rules(app: FastAPI, jour: date | None = None) -> list[dict]:
@@ -140,18 +162,32 @@ async def webhook(request: Request, taches: BackgroundTasks):
         raise HTTPException(503, "WHATSAPP_APP_SECRET non configuré")
 
     try:
-        reponses, accuses = lire_evenements(json.loads(corps))
+        ev = lire_evenements(json.loads(corps))
     except ValueError:
         raise HTTPException(400, "JSON invalide")
 
     pool = request.app.state.pool
-    traitees = [r for r in [await traiter_reponse(pool, rep) for rep in reponses] if r]
-    for accuse in accuses:
+    await enregistrer_entrants(pool, ev.entrants)
+    traitees = [r for r in [await traiter_reponse(pool, rep) for rep in ev.reponses] if r]
+    retours = [r for r in [await traiter_retour(pool, ret) for ret in ev.retours] if r]
+    for accuse in ev.accuses:
         await traiter_accuse(pool, accuse)
-    if traitees:
-        # Envoyer tout de suite reponse_vient / reponse_empechement, sans attendre la boucle.
+    for permission in ev.permissions:
+        await enregistrer_permission(pool, permission)
+    if request.app.state.appels:
+        for evenement in ev.appels:
+            await traiter_evenement_appel(pool, request.app.state.appels, evenement)
+    if traitees or ev.entrants:
+        # Envoyer tout de suite reponse_vient / reponse_empechement, et les vocaux
+        # qui attendaient la réouverture de la fenêtre, sans attendre la boucle.
         taches.add_task(envoyer, request.app)
-    return {"reponses": len(traitees), "accuses": len(accuses)}
+    return {
+        "reponses": len(traitees),
+        "retours": len(retours),
+        "accuses": len(ev.accuses),
+        "entrants": len(ev.entrants),
+        "appels": len(ev.appels),
+    }
 
 
 # ---------- Administration (démo, tableau de bord) ----------------------------
@@ -181,7 +217,9 @@ async def admin_messages(
         cur = await conn.execute(
             """
             select m.id, m.template_code, m.channel, m.status, m.scheduled_for, m.sent_at,
-                   m.response_key, m.responded_at, m.error, m.attempts, m.audio_url, m.is_simulated,
+                   m.response_key, m.responded_at, m.feedback, m.feedback_at, m.error, m.attempts,
+                   m.audio_url, m.is_simulated, m.invited_at,
+                   m.call_status, m.called_at, m.call_duration_s, m.call_error,
                    c.first_name, g.phone
             from messages m
             join children c on c.id = m.child_id
@@ -193,6 +231,26 @@ async def admin_messages(
             {"statut": statut, "limite": min(limite, 500)},
         )
         return await cur.fetchall()
+
+
+@app.post("/admin/appels/activer", dependencies=[Depends(admin)])
+async def admin_activer_appels(request: Request):
+    """Active les appels WhatsApp sur le numéro du projet (une seule fois)."""
+    if request.app.state.appels is None:
+        raise HTTPException(409, "disponible seulement en mode live")
+    try:
+        await request.app.state.client.activer_appels()
+    except ErreurWhatsApp as e:
+        raise HTTPException(502, str(e))
+    return {"ok": True}
+
+
+@app.post("/admin/relance", dependencies=[Depends(admin)])
+async def admin_relance(request: Request, delai_h: int | None = Query(default=None, ge=0)):
+    """Relance maintenant par appel. Avec `delai_h` (démo : 0), ignore le délai et les heures d'appel."""
+    if request.app.state.appels is None:
+        raise HTTPException(409, "disponible seulement en mode live")
+    return asdict(await relancer(request.app, delai_h))
 
 
 Evenement = Literal["J-2", "J-1", "J0", "MISSED_3", "MISSED_7"]
@@ -215,7 +273,7 @@ async def admin_demo(request: Request, child_id: UUID, evenement: Evenement):
     return {"regles": regles, "envoi": asdict(await envoyer(request.app))}
 
 
-# ---------- Simulation : la famille touche « 1 » ou « 2 » sans passer par Meta --
+# ---------- Simulation : la famille touche un bouton sans passer par Meta -------
 
 
 class ReponseSimulee(BaseModel):
@@ -227,8 +285,27 @@ class ReponseSimulee(BaseModel):
 async def simuler_reponse(request: Request, corps: ReponseSimulee):
     if not request.app.state.settings.simulation:
         raise HTTPException(409, "disponible seulement en mode simulation")
-    resultat = await traiter_reponse(request.app.state.pool, Reponse(chiffres(corps.telephone), corps.cle))
+    telephone = chiffres(corps.telephone)
+    await enregistrer_entrants(request.app.state.pool, {telephone: 0})
+    resultat = await traiter_reponse(request.app.state.pool, Reponse(telephone, corps.cle))
     if resultat is None:
         raise HTTPException(404, "aucune relance MISSED_3 envoyée à ce numéro")
     rapport = await envoyer(request.app)
     return {**resultat, "envoi": asdict(rapport)}
+
+
+class RetourSimule(BaseModel):
+    telephone: str
+    retour: Literal["compris", "question", "aide"]
+
+
+@app.post("/simulation/retour", dependencies=[Depends(admin)])
+async def simuler_retour(request: Request, corps: RetourSimule):
+    if not request.app.state.settings.simulation:
+        raise HTTPException(409, "disponible seulement en mode simulation")
+    telephone = chiffres(corps.telephone)
+    await enregistrer_entrants(request.app.state.pool, {telephone: 0})
+    resultat = await traiter_retour(request.app.state.pool, Retour(telephone, corps.retour))
+    if resultat is None:
+        raise HTTPException(404, "aucun vocal à boutons envoyé à ce numéro")
+    return resultat

@@ -14,7 +14,16 @@ from psycopg_pool import AsyncConnectionPool
 from app.catalogue import Catalogue
 from app.config import RACINE_DEPOT, Settings
 from app.envoi import envoyer_lot
-from app.reponses import Accuse, Reponse, traiter_accuse, traiter_reponse
+from app.reponses import (
+    Accuse,
+    Reponse,
+    Retour,
+    enregistrer_entrants,
+    traiter_accuse,
+    traiter_reponse,
+    traiter_retour,
+)
+from app.whatsapp import FENETRE_FERMEE, ErreurWhatsApp
 
 URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not URL, reason="TEST_DATABASE_URL non défini")
@@ -34,8 +43,19 @@ class FauxClient:
         return f"wamid.audio{len(self.envois)}"
 
     async def envoyer_boutons(self, telephone, texte, boutons):
-        self.envois.append((telephone, "boutons:" + "/".join(boutons)))
+        self.envois.append((telephone, "boutons:" + "/".join(i for i, _ in boutons)))
         return f"wamid.boutons{len(self.envois)}"
+
+    async def envoyer_modele(self, telephone, nom, langue):
+        self.envois.append((telephone, f"modèle:{nom}"))
+        return f"wamid.modele{len(self.envois)}"
+
+
+class ClientFenetreFermee(FauxClient):
+    """Meta refuse les vocaux : la base croit la fenêtre ouverte, mais elle ne l'est plus."""
+
+    async def envoyer_audio(self, telephone, chemin):
+        raise ErreurWhatsApp("Meta 400 : fenêtre de 24 h fermée", definitive=True, code=FENETRE_FERMEE)
 
 
 @pytest.fixture
@@ -45,6 +65,8 @@ async def pool():
     async with pool.connection() as conn:
         await conn.execute((ICI / "schema_test.sql").read_text())
         await conn.execute((ICI.parent / "sql" / "05_whatsapp.sql").read_text())
+        await conn.execute((ICI.parent / "sql" / "08_fenetre_whatsapp.sql").read_text())
+        await conn.execute((ICI.parent / "sql" / "09_retours_familles.sql").read_text())
         await conn.execute(
             """
             insert into health_centers values (1, 'Centre de santé de Bè-Kpota'), (2, 'Centre de santé de Hanoukopé');
@@ -72,6 +94,8 @@ async def pool():
             """
         )
     yield pool
+    async with pool.connection() as conn:
+        await conn.execute("drop table if exists whatsapp_contacts")
     await pool.close()
 
 
@@ -94,6 +118,7 @@ async def test_circuit_complet(pool):
     assert (rapport.envoyes, rapport.echecs, rapport.reportes) == (2, 1, 0)
     assert client.envois == [
         (AMA, "rappel_veille__Ama__be_kpota.ogg"),
+        (AMA, "boutons:compris/question/aide"),
         (AMA, "manque_3j.ogg"),
         (AMA, "boutons:1/2"),
     ]
@@ -111,12 +136,13 @@ async def test_circuit_complet(pool):
     assert (await envoyer_lot(pool, catalogue, client, settings)).envoyes == 0
 
     # 2. La maman d'Ama touche « 2 » en réponse au message à boutons
-    resultat = await traiter_reponse(pool, Reponse(AMA, 2, "wamid.boutons3"))
+    resultat = await traiter_reponse(pool, Reponse(AMA, 2, "wamid.boutons4"))
     assert resultat["renvoi"] == "reponse_empechement"
     # WhatsApp renvoie parfois le même événement : pas de doublon
-    await traiter_reponse(pool, Reponse(AMA, 2, "wamid.boutons3"))
+    await traiter_reponse(pool, Reponse(AMA, 2, "wamid.boutons4"))
     rapport = await envoyer_lot(pool, catalogue, client, settings)
     assert rapport.envoyes == 1
+    # Message de fin d'échange : pas de boutons après.
     assert client.envois[-1] == (AMA, "reponse_empechement.ogg")
     s = await _statuts(pool)
     assert s[("Ama", "MISSED_3")]["response_key"] == 2
@@ -125,7 +151,115 @@ async def test_circuit_complet(pool):
     # Réponse d'un numéro sans relance : ignorée
     assert await traiter_reponse(pool, Reponse(ENYONAM, 1)) is None
 
-    # 3. Accusés : « lu » puis un « distribué » en retard ne fait pas reculer le statut
-    await traiter_accuse(pool, Accuse("wamid.boutons3", "listened"))
-    await traiter_accuse(pool, Accuse("wamid.boutons3", "delivered"))
+    # 3. Accusés du vocal : « lu » puis un « distribué » en retard ne fait pas reculer le statut
+    await traiter_accuse(pool, Accuse("wamid.audio3", "listened"))
+    await traiter_accuse(pool, Accuse("wamid.audio3", "delivered"))
     assert (await _statuts(pool))[("Ama", "MISSED_3")]["status"] == "listened"
+
+
+async def test_fenetre_fermee_invitation_puis_vocal(pool):
+    settings = Settings(
+        database_url=URL, destinataires_autorises=AMA, whatsapp_modele_invitation="vocal_en_attente"
+    )
+    client = FauxClient()
+    catalogue = Catalogue(RACINE_DEPOT)
+
+    # Ama n'a jamais écrit : un seul modèle pour ses deux messages, aucun vocal.
+    rapport = await envoyer_lot(pool, catalogue, client, settings)
+    assert (rapport.envoyes, rapport.invites) == (0, 2)
+    assert client.envois == [(AMA, "modèle:vocal_en_attente")]
+    s = await _statuts(pool)
+    assert s[("Ama", "J-1")]["status"] == "scheduled"
+    assert s[("Ama", "MISSED_3")]["status"] == "scheduled"
+
+    # Tant que la famille n'a pas répondu, rien ne repart.
+    assert (await envoyer_lot(pool, catalogue, client, settings)).invites == 0
+    assert len(client.envois) == 1
+
+    # La maman touche « Écouter » : les vocaux partent, dans l'ordre prévu.
+    await enregistrer_entrants(pool, {AMA: 0})
+    rapport = await envoyer_lot(pool, catalogue, client, settings)
+    assert rapport.envoyes == 2
+    assert client.envois[1:] == [
+        (AMA, "rappel_veille__Ama__be_kpota.ogg"),
+        (AMA, "boutons:compris/question/aide"),
+        (AMA, "manque_3j.ogg"),
+        (AMA, "boutons:1/2"),
+    ]
+
+    # Fenêtre ouverte : le message suivant part directement, sans modèle.
+    async with pool.connection() as conn:
+        await conn.execute("update messages set scheduled_for = now() where template_code = 'J0'")
+    rapport = await envoyer_lot(pool, catalogue, client, settings)
+    assert (rapport.envoyes, rapport.invites) == (1, 0)
+
+
+async def test_fenetre_fermee_malgre_la_base(pool):
+    """Meta répond 131047 alors que la base croyait la fenêtre ouverte : on invite au lieu d'échouer."""
+    settings = Settings(
+        database_url=URL, destinataires_autorises=AMA, whatsapp_modele_invitation="vocal_en_attente"
+    )
+    await enregistrer_entrants(pool, {AMA: 0})
+    client = ClientFenetreFermee()
+
+    rapport = await envoyer_lot(pool, Catalogue(RACINE_DEPOT), client, settings)
+    assert (rapport.envoyes, rapport.invites, rapport.echecs) == (0, 2, 0)
+    assert client.envois == [(AMA, "modèle:vocal_en_attente")]
+
+
+async def test_invitation_non_remise(pool):
+    settings = Settings(
+        database_url=URL, destinataires_autorises=AMA, whatsapp_modele_invitation="vocal_en_attente"
+    )
+    client = FauxClient()
+    await envoyer_lot(pool, Catalogue(RACINE_DEPOT), client, settings)
+
+    await traiter_accuse(pool, Accuse("wamid.modele1", "failed", "Numéro inexistant"))
+    s = await _statuts(pool)
+    assert s[("Ama", "J-1")]["status"] == "failed"
+    assert "Numéro inexistant" in s[("Ama", "J-1")]["error"]
+    assert s[("Ama", "J0")]["status"] == "scheduled"  # pas encore invité
+
+
+async def test_sans_modele_le_vocal_part_directement(pool):
+    """Sans WHATSAPP_MODELE_INVITATION (numéro de test), comportement inchangé."""
+    settings = Settings(database_url=URL, destinataires_autorises=AMA)
+    rapport = await envoyer_lot(pool, Catalogue(RACINE_DEPOT), FauxClient(), settings)
+    assert (rapport.envoyes, rapport.invites) == (2, 0)
+
+
+async def _demandes(pool):
+    async with pool.connection() as conn:
+        cur = await conn.execute("select kind, child_id::text, handled_at from family_requests order by created_at")
+        return await cur.fetchall()
+
+
+async def test_retours_des_familles(pool):
+    settings = Settings(database_url=URL, destinataires_autorises=AMA)
+    client = FauxClient()
+    await envoyer_lot(pool, Catalogue(RACINE_DEPOT), client, settings)
+    # wamid.boutons2 : boutons de retour du rappel J-1 ; wamid.boutons4 : boutons 1 / 2 de MISSED_3
+
+    # « J'ai compris » : enregistré, aucune demande pour l'agent.
+    resultat = await traiter_retour(pool, Retour(AMA, "compris", "wamid.boutons2"))
+    assert resultat["demande_id"] is None
+    assert (await _statuts(pool))[("Ama", "J-1")]["status"] == "sent"
+    assert await _demandes(pool) == []
+
+    # « J'ai besoin d'aide » : une demande pour l'agent du centre d'Ama, une seule même si répété.
+    resultat = await traiter_retour(pool, Retour(AMA, "aide", "wamid.boutons2"))
+    assert resultat["demande_id"] is not None
+    await traiter_retour(pool, Retour(AMA, "aide", "wamid.boutons2"))
+    demandes = await _demandes(pool)
+    assert [(d["kind"], d["child_id"]) for d in demandes] == [("aide", "00000000-0000-0000-0000-00000000000a")]
+
+    async with pool.connection() as conn:
+        cur = await conn.execute("select feedback from messages where buttons_wa_id = 'wamid.boutons2'")
+        assert (await cur.fetchone())["feedback"] == "aide"
+
+    # Sans contexte (simulation), le retour va au dernier vocal à boutons de retour, jamais à MISSED_3.
+    await traiter_retour(pool, Retour(AMA, "question"))
+    assert [d["kind"] for d in await _demandes(pool)] == ["aide", "question"]
+
+    # Numéro sans vocal à boutons : ignoré.
+    assert await traiter_retour(pool, Retour(ENYONAM, "aide")) is None

@@ -58,6 +58,10 @@ class Acte(BaseModel):
     valeur: bool
 
 
+class Traitement(BaseModel):
+    par: str = Field(min_length=1, max_length=120)  # nom de l'agent, affiché dans l'historique
+
+
 SQL_DOSE_FAITE = """
 update appointments a set status = 'done', done_at = %(date)s
 from vaccine_schedule s
@@ -152,6 +156,23 @@ async def acte(request: Request, enfant_id: UUID, corps: Acte):
             (corps.valeur, corps.valeur, enfant_id),
         )
     return {"ok": True}
+
+
+@router.post("/demandes/{demande_id}/traitee")
+async def demande_traitee(request: Request, demande_id: UUID, corps: Traitement):
+    """Question ou demande d'aide d'une famille, traitée par l'agent du centre."""
+    async with request.app.state.pool.connection() as conn:
+        ligne = await (
+            await conn.execute(
+                """update family_requests set handled_at = coalesce(handled_at, now()),
+                          handled_by = coalesce(handled_by, %s)
+                   where id = %s returning handled_at""",
+                (corps.par, demande_id),
+            )
+        ).fetchone()
+    if ligne is None:
+        raise HTTPException(404, "demande introuvable")
+    return {"ok": True, "traitee_le": ligne["handled_at"]}
 
 
 @router.post("/messages/{message_id}/ecoute")

@@ -2,17 +2,23 @@
 
 - Réponse de la famille « 1 » / « 2 » à `manque_3j` : enregistrée sur la ligne MISSED_3,
   puis `reponse_vient` ou `reponse_empechement` est mis en file d'envoi.
+- Retour sur un vocal d'information (« J'ai compris », « J'ai une question »,
+  « J'ai besoin d'aide ») : enregistré sur le message ; une question ou une demande
+  d'aide crée une demande pour l'agent du centre de l'enfant (`family_requests`).
 - Accusés (distribué, lu, échec) : mettent à jour le statut de la ligne.
+- Tout message reçu, quel qu'il soit, ouvre la fenêtre de 24 h de ce numéro.
+- Réponse à la demande d'autorisation d'appel, et événements des appels
+  (connexion, sonnerie, décroché, fin) : traités par `relance.py`.
 """
 
 import hashlib
 import hmac
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from psycopg_pool import AsyncConnectionPool
 
-from .catalogue import REPONSES
+from .catalogue import REPONSES, RETOURS
 from .config import chiffres
 
 log = logging.getLogger("devi.reponses")
@@ -26,11 +32,51 @@ class Reponse:
 
 
 @dataclass(frozen=True)
+class Retour:
+    telephone: str
+    retour: str  # compris | question | aide
+    contexte: str | None = None  # id WhatsApp du message à boutons
+
+
+@dataclass(frozen=True)
+class PermissionAppel:
+    telephone: str
+    acceptee: bool
+    permanente: bool = False
+    expiration: int | None = None  # secondes, autorisation temporaire seulement
+
+
+@dataclass(frozen=True)
+class EvenementAppel:
+    call_id: str
+    evenement: str  # connect | ringing | accepted | rejected | terminate
+    sdp: str | None = None  # réponse SDP (connect)
+    echec: bool = False  # terminate : FAILED
+    duree: int | None = None  # terminate : secondes, seulement si la famille a décroché
+    erreur: str | None = None
+
+
+@dataclass(frozen=True)
 class Accuse:
     wa_message_id: str
     statut: str  # statut de notre table messages
     erreur: str | None = None
 
+
+@dataclass
+class Evenements:
+    reponses: list[Reponse] = field(default_factory=list)
+    retours: list[Retour] = field(default_factory=list)
+    accuses: list[Accuse] = field(default_factory=list)
+    permissions: list[PermissionAppel] = field(default_factory=list)
+    appels: list[EvenementAppel] = field(default_factory=list)
+    # Numéro -> horodatage (secondes) de son dernier message dans ce lot
+    entrants: dict[str, int] = field(default_factory=dict)
+
+
+IDS_RETOUR = {i for i, _ in RETOURS}
+# Demandes transmises à l'agent du centre ; « compris » est seulement enregistré.
+DEMANDES = {"question", "aide"}
 
 # Statuts WhatsApp -> statuts de la table messages (Cherif)
 STATUTS = {"sent": "sent", "delivered": "delivered", "read": "listened", "played": "listened", "failed": "failed"}
@@ -43,8 +89,8 @@ def signature_valide(secret: str, corps: bytes, entete: str | None) -> bool:
     return hmac.compare_digest(attendu, entete.removeprefix("sha256="))
 
 
-def _cle(message: dict) -> int | None:
-    """Bouton touché (« 1 » / « 2 »), ou chiffre tapé en texte."""
+def _valeur(message: dict) -> str:
+    """Identifiant du bouton touché, ou texte tapé."""
     match message.get("type"):
         case "interactive":
             valeur = message.get("interactive", {}).get("button_reply", {}).get("id")
@@ -54,32 +100,77 @@ def _cle(message: dict) -> int | None:
             valeur = message.get("text", {}).get("body")
         case _:
             valeur = None
-    valeur = (valeur or "").strip()
-    return int(valeur) if valeur in ("1", "2") else None
+    return (valeur or "").strip()
 
 
-def lire_evenements(payload: dict) -> tuple[list[Reponse], list[Accuse]]:
-    reponses: list[Reponse] = []
-    accuses: list[Accuse] = []
+def _erreurs(objet: dict) -> str | None:
+    erreurs = objet.get("errors") or []
+    return "; ".join(e.get("title") or e.get("message", "") for e in erreurs) or None
+
+
+def _permission(telephone: str, reponse: dict) -> PermissionAppel:
+    expiration = reponse.get("expiration_timestamp")
+    return PermissionAppel(
+        telephone,
+        acceptee=reponse.get("response") == "accept",
+        permanente=bool(reponse.get("is_permanent")),
+        expiration=int(expiration) if expiration else None,
+    )
+
+
+def _appel(appel: dict) -> EvenementAppel | None:
+    match appel.get("event"):
+        case "connect":
+            return EvenementAppel(appel["id"], "connect", sdp=appel.get("session", {}).get("sdp"))
+        case "terminate":
+            return EvenementAppel(
+                appel["id"],
+                "terminate",
+                echec=str(appel.get("status", "")).upper() == "FAILED",
+                duree=int(appel["duration"]) if appel.get("duration") is not None else None,
+                erreur=_erreurs(appel),
+            )
+    return None
+
+
+def lire_evenements(payload: dict) -> Evenements:
+    ev = Evenements()
     for entree in payload.get("entry", []):
         for changement in entree.get("changes", []):
             valeur = changement.get("value", {})
             for message in valeur.get("messages", []):
-                cle = _cle(message)
-                if cle is None:
-                    log.info("message entrant ignoré (type %s)", message.get("type"))
+                telephone = chiffres(message.get("from", ""))
+                if telephone:
+                    horodatage = int(message.get("timestamp") or 0)
+                    ev.entrants[telephone] = max(ev.entrants.get(telephone, 0), horodatage)
+                interactif = message.get("interactive", {})
+                if interactif.get("type") == "call_permission_reply":
+                    ev.permissions.append(_permission(telephone, interactif.get("call_permission_reply", {})))
                     continue
-                reponses.append(
-                    Reponse(chiffres(message.get("from", "")), cle, message.get("context", {}).get("id"))
-                )
+                bouton = _valeur(message)
+                contexte = message.get("context", {}).get("id")
+                if bouton in ("1", "2"):
+                    # Bouton du vocal « vaccin manqué », ou chiffre tapé.
+                    ev.reponses.append(Reponse(telephone, int(bouton), contexte))
+                elif message.get("type") == "interactive" and bouton in IDS_RETOUR:
+                    # Bouton seulement : un mot tapé (« aide »...) n'est pas un retour fiable.
+                    ev.retours.append(Retour(telephone, bouton, contexte))
+                else:
+                    log.info("message entrant sans réponse reconnue (type %s)", message.get("type"))
+            for appel in valeur.get("calls", []):
+                evenement = _appel(appel)
+                if evenement:
+                    ev.appels.append(evenement)
             for statut in valeur.get("statuses", []):
+                if statut.get("type") == "call":
+                    # RINGING, ACCEPTED, REJECTED
+                    ev.appels.append(EvenementAppel(statut["id"], str(statut.get("status", "")).lower()))
+                    continue
                 notre_statut = STATUTS.get(statut.get("status", ""))
                 if notre_statut is None:
                     continue
-                erreurs = statut.get("errors") or []
-                erreur = "; ".join(e.get("title") or e.get("message", "") for e in erreurs) or None
-                accuses.append(Accuse(statut["id"], notre_statut, erreur))
-    return reponses, accuses
+                ev.accuses.append(Accuse(statut["id"], notre_statut, _erreurs(statut)))
+    return ev
 
 
 # Dernière relance MISSED_3 envoyée à ce numéro ; celle citée par la réponse passe en premier.
@@ -92,7 +183,7 @@ with cible as (
     and m.status in ('sent', 'delivered', 'listened')
     and regexp_replace(g.phone, '\D', '', 'g') = %(tel)s
     and m.sent_at >= now() - interval '30 days'
-  order by (m.wa_message_id is not distinct from %(contexte)s::text) desc, m.sent_at desc
+  order by (%(contexte)s::text in (m.buttons_wa_id, m.wa_message_id)) is true desc, m.sent_at desc
   limit 1
   for update of m
 )
@@ -101,6 +192,42 @@ set response_key = %(cle)s, responded_at = now()
 from cible
 where m.id = cible.id
 returning m.id, m.child_id, m.guardian_id, m.appointment_id, m.language
+"""
+
+# Dernier vocal à boutons de retour envoyé à ce numéro ; celui cité par la réponse passe en premier.
+# Un nouveau retour sur le même message remplace le précédent.
+SQL_RETOUR = r"""
+with cible as (
+  select m.id
+  from messages m
+  join lateral (
+    select g.phone from guardians g
+    where (m.guardian_id is not null and g.id = m.guardian_id)
+       or (m.guardian_id is null and g.child_id = m.child_id and g.is_primary)
+    limit 1
+  ) g on true
+  where m.buttons_wa_id is not null
+    and m.template_code <> 'MISSED_3'
+    and m.status in ('sent', 'delivered', 'listened')
+    and regexp_replace(g.phone, '\D', '', 'g') = %(tel)s
+    and m.sent_at >= now() - interval '30 days'
+  order by (m.buttons_wa_id = %(contexte)s::text) is true desc, m.sent_at desc
+  limit 1
+  for update of m
+)
+update messages m
+set feedback = %(retour)s, feedback_at = now()
+from cible
+where m.id = cible.id
+returning m.id, m.child_id, m.guardian_id
+"""
+
+# Le même bouton touché deux fois (ou renvoyé par WhatsApp) ne crée qu'une demande.
+SQL_DEMANDE = """
+insert into family_requests (child_id, guardian_id, message_id, kind)
+values (%(child_id)s, %(guardian_id)s, %(id)s, %(retour)s)
+on conflict (message_id, kind) do nothing
+returning id
 """
 
 # Une seule réponse « vient » / « empêchement » par rendez-vous (contrainte unique de la table).
@@ -124,6 +251,30 @@ where wa_message_id = %(wa_id)s
 """
 
 
+# Horodatage de Meta, borné à maintenant ; 0 (absent) vaut maintenant.
+SQL_ENTRANT = """
+insert into whatsapp_contacts (phone, last_inbound_at)
+values (%(tel)s, case when %(ts)s > 0 then least(to_timestamp(%(ts)s), now()) else now() end)
+on conflict (phone) do update
+set last_inbound_at = greatest(whatsapp_contacts.last_inbound_at, excluded.last_inbound_at)
+"""
+
+# L'invitation n'a pas pu être remise : les vocaux qui l'attendaient ne partiront pas.
+SQL_INVITATION_ECHEC = """
+update messages
+set status = 'failed', error = %(erreur)s
+where invitation_wa_id = %(wa_id)s and status = 'scheduled'
+"""
+
+
+async def enregistrer_entrants(pool: AsyncConnectionPool, entrants: dict[str, int]) -> None:
+    if not entrants:
+        return
+    async with pool.connection() as conn:
+        async with conn.cursor() as cur:
+            await cur.executemany(SQL_ENTRANT, [{"tel": t, "ts": ts} for t, ts in entrants.items()])
+
+
 async def traiter_reponse(pool: AsyncConnectionPool, reponse: Reponse) -> dict | None:
     async with pool.connection() as conn, conn.transaction():
         ligne = await (
@@ -140,8 +291,33 @@ async def traiter_reponse(pool: AsyncConnectionPool, reponse: Reponse) -> dict |
     return {"message_id": str(ligne["id"]), "child_id": str(ligne["child_id"]), "reponse": reponse.cle, "renvoi": code}
 
 
+async def traiter_retour(pool: AsyncConnectionPool, retour: Retour) -> dict | None:
+    async with pool.connection() as conn, conn.transaction():
+        ligne = await (
+            await conn.execute(
+                SQL_RETOUR, {"tel": retour.telephone, "retour": retour.retour, "contexte": retour.contexte}
+            )
+        ).fetchone()
+        if ligne is None:
+            log.info("retour %s de %s : aucun vocal à boutons envoyé", retour.retour, retour.telephone)
+            return None
+        demande = None
+        if retour.retour in DEMANDES:
+            demande = await (await conn.execute(SQL_DEMANDE, {**ligne, "retour": retour.retour})).fetchone()
+    log.info("retour %s enregistré pour le message %s", retour.retour, ligne["id"])
+    return {
+        "message_id": str(ligne["id"]),
+        "child_id": str(ligne["child_id"]),
+        "retour": retour.retour,
+        "demande_id": str(demande["id"]) if demande else None,
+    }
+
+
 async def traiter_accuse(pool: AsyncConnectionPool, accuse: Accuse) -> None:
     async with pool.connection() as conn:
         await conn.execute(
             SQL_ACCUSE, {"wa_id": accuse.wa_message_id, "statut": accuse.statut, "erreur": accuse.erreur}
         )
+        if accuse.statut == "failed":
+            erreur = f"invitation non remise : {accuse.erreur or 'refusée par WhatsApp'}"
+            await conn.execute(SQL_INVITATION_ECHEC, {"wa_id": accuse.wa_message_id, "erreur": erreur})

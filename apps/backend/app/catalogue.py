@@ -25,6 +25,12 @@ CODES_BASE = {
 # Réponse de la famille -> message renvoyé
 REPONSES = {1: "reponse_vient", 2: "reponse_empechement"}
 
+# Boutons de retour après un vocal d'information : (identifiant, libellé affiché, 20 caractères au plus).
+RETOURS = [("compris", "J'ai compris"), ("question", "J'ai une question"), ("aide", "J'ai besoin d'aide")]
+
+# Messages qui terminent un échange : pas de boutons de retour.
+SANS_RETOUR = {"reponse_vient", "reponse_empechement"}
+
 
 class AudioIntrouvable(Exception):
     """Aucun audio enregistré pour ce message, ce prénom ou ce centre."""
@@ -42,8 +48,8 @@ class Audio:
     message_id: str
     chemin: Path  # chemin absolu du .ogg
     relatif: str  # chemin depuis la racine du dépôt, tel que dans le catalogue
-    texte: str  # texte éwé (corps du message à boutons)
-    boutons: list[str] = field(default_factory=list)
+    texte: str  # texte éwé, variables remplies (corps du message à boutons)
+    boutons: list[tuple[str, str]] = field(default_factory=list)  # (identifiant, libellé)
 
 
 class Catalogue:
@@ -97,6 +103,20 @@ class Catalogue:
             message_id=message_id,
             chemin=chemin,
             relatif=relatif,
-            texte=message["modele_ewe"],
-            boutons=[b["bouton"] for b in message["boutons"]],
+            texte=self._remplir(message["modele_ewe"], prenom, nom_centre),
+            boutons=self._boutons(message),
         )
+
+    def _remplir(self, modele: str, prenom: str | None, nom_centre: str | None) -> str:
+        cle = self.centre_cle(nom_centre)
+        centre = self.centres.get(cle, nom_centre or "") if cle else (nom_centre or "")
+        return modele.replace("{prenom}", prenom or "").replace("{centre}", centre)
+
+    @staticmethod
+    def _boutons(message: dict) -> list[tuple[str, str]]:
+        """Boutons propres au message (« 1 » / « 2 »), sinon boutons de retour pour un vocal destiné aux familles."""
+        if message["boutons"]:
+            return [(b["bouton"], b["bouton"]) for b in message["boutons"]]
+        if message["id"] in SANS_RETOUR or not message.get("destinataire", "").startswith("Famille"):
+            return []
+        return list(RETOURS)

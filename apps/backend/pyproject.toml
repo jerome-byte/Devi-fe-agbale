@@ -10,6 +10,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "psycopg-pool>=3.2",
     "pydantic-settings>=2.6",
+    "aiortc>=1.9",
 ]
 
 [dependency-groups]

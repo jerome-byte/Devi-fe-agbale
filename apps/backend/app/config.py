@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     whatsapp_app_secret: str = ""
     whatsapp_verify_token: str = ""
     whatsapp_api_version: str = "v21.0"
+    # Modèle texte approuvé par Meta, envoyé quand la fenêtre de 24 h est fermée.
+    # Vide : pas de gestion de la fenêtre, le vocal part directement (numéro de test, démo).
+    whatsapp_modele_invitation: str = ""
+    whatsapp_modele_langue: str = "fr"
 
     destinataires_autorises: str = ""
     admin_token: str = ""
@@ -37,9 +41,27 @@ class Settings(BaseSettings):
     retard_max_h: int = 24
     tentatives_max: int = 3
 
+    # Relance par appel WhatsApp d'un vocal non écouté. 0 : désactivée.
+    relance_appel_delai_h: int = 0
+    relance_intervalle_s: int = 300
+    # Heures d'appel, heure de Lomé (UTC) : de 8 h à 19 h.
+    appel_heure_debut: int = 8
+    appel_heure_fin: int = 19
+    appels_simultanes_max: int = 3
+    # Serveurs STUN séparés par des virgules : le backend découvre son adresse publique.
+    appel_stun: str = "stun:stun.l.google.com:19302"
+    appel_permission_texte: str = (
+        "Votre centre de santé pourra vous appeler sur WhatsApp "
+        "pour vous lire un message important que vous n'avez pas encore écouté."
+    )
+
     @property
     def simulation(self) -> bool:
         return self.whatsapp_mode == "simulation"
+
+    @property
+    def serveurs_stun(self) -> list[str]:
+        return [u.strip() for u in self.appel_stun.split(",") if u.strip()]
 
     @property
     def liste_autorises(self) -> list[str] | None:
@@ -56,6 +78,8 @@ class Settings(BaseSettings):
             ]
             if manquants:
                 raise RuntimeError(f"Mode live : variables manquantes {', '.join(m.upper() for m in manquants)}")
+        if self.relance_appel_delai_h > 0 and self.simulation:
+            raise RuntimeError("RELANCE_APPEL_DELAI_H exige WHATSAPP_MODE=live : la simulation ne passe pas d'appel")
 
 
 @lru_cache

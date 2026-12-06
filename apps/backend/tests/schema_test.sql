@@ -1,6 +1,6 @@
 -- Extrait des tables de sql/01_schema.sql (Cherif) utilisées par le backend.
 -- Sert uniquement aux tests d'intégration : la vraie source reste le schéma de Cherif.
-drop table if exists messages, appointments, guardians, children, health_centers cascade;
+drop table if exists family_requests, alerts, messages, appointments, guardians, children, health_centers cascade;
 
 create table health_centers (id int primary key, name text not null);
 
@@ -19,9 +19,16 @@ create table guardians (
   is_primary boolean not null default true
 );
 
-create table appointments (
+create table alerts (
   id       uuid primary key default gen_random_uuid(),
   child_id uuid not null references children(id) on delete cascade
+);
+
+create table appointments (
+  id       uuid primary key default gen_random_uuid(),
+  child_id uuid not null references children(id) on delete cascade,
+  status   text not null default 'planned',
+  done_at  date
 );
 
 create table messages (

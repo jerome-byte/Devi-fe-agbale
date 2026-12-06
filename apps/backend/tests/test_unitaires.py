@@ -5,10 +5,10 @@ import json
 import httpx
 import pytest
 
-from app.catalogue import AudioIntrouvable, Catalogue
+from app.catalogue import RETOURS, AudioIntrouvable, Catalogue
 from app.config import RACINE_DEPOT
-from app.reponses import Accuse, Reponse, lire_evenements, signature_valide
-from app.whatsapp import ClientMeta, ErreurWhatsApp
+from app.reponses import Accuse, Reponse, Retour, lire_evenements, signature_valide
+from app.whatsapp import FENETRE_FERMEE, ClientMeta, ErreurWhatsApp
 
 catalogue = Catalogue(RACINE_DEPOT)
 
@@ -34,9 +34,22 @@ def test_resolution_audio(code, prenom, centre, attendu):
     assert audio.chemin.is_file()
 
 
-def test_manque_3j_a_les_boutons_1_et_2():
-    assert catalogue.resoudre("MISSED_3", None, None).boutons == ["1", "2"]
-    assert catalogue.resoudre("J-2", None, None).boutons == []
+def test_boutons():
+    # « Vaccin manqué » garde ses boutons 1 / 2 ; les vocaux d'information ont les boutons de retour.
+    assert catalogue.resoudre("MISSED_3", None, None).boutons == [("1", "1"), ("2", "2")]
+    assert catalogue.resoudre("J-2", None, None).boutons == RETOURS
+    assert catalogue.resoudre("annonce_vaccination", None, None).boutons == RETOURS
+    # Les messages qui terminent un échange n'en ont pas.
+    assert catalogue.resoudre("reponse_vient", None, None).boutons == []
+    assert catalogue.resoudre("reponse_empechement", None, None).boutons == []
+    # WhatsApp limite le libellé d'un bouton à 20 caractères.
+    assert all(len(libelle) <= 20 for _, libelle in RETOURS)
+
+
+def test_texte_des_boutons_rempli():
+    texte = catalogue.resoudre("J-1", "Ama", "Centre de santé de Bè-Kpota").texte
+    assert "Ama" in texte
+    assert "{" not in texte
 
 
 @pytest.mark.parametrize(
@@ -60,14 +73,18 @@ def _payload(messages=(), statuses=()):
 
 
 def test_lecture_bouton_texte_et_accuses():
-    reponses, accuses = lire_evenements(
+    ev = lire_evenements(
         _payload(
             messages=[
-                {"from": "22890000001", "type": "interactive", "context": {"id": "wamid.A"},
+                {"from": "22890000001", "type": "interactive", "context": {"id": "wamid.A"}, "timestamp": "1700000000",
                  "interactive": {"type": "button_reply", "button_reply": {"id": "2", "title": "2"}}},
-                {"from": "22890000002", "type": "text", "text": {"body": " 1 "}},
-                {"from": "22890000003", "type": "text", "text": {"body": "bonjour"}},
-                {"from": "22890000004", "type": "audio", "audio": {"id": "x"}},
+                {"from": "22890000002", "type": "text", "text": {"body": " 1 "}, "timestamp": "1700000100"},
+                {"from": "22890000003", "type": "text", "text": {"body": "bonjour"}, "timestamp": "1700000200"},
+                {"from": "22890000004", "type": "button", "button": {"payload": "Écouter", "text": "Écouter"}},
+                {"from": "22890000003", "type": "audio", "audio": {"id": "x"}, "timestamp": "1700000150"},
+                {"from": "22890000005", "type": "interactive", "context": {"id": "wamid.E"},
+                 "interactive": {"type": "button_reply", "button_reply": {"id": "aide", "title": "J'ai besoin d'aide"}}},
+                {"from": "22890000006", "type": "text", "text": {"body": "aide"}},
             ],
             statuses=[
                 {"id": "wamid.B", "status": "read"},
@@ -76,8 +93,19 @@ def test_lecture_bouton_texte_et_accuses():
             ],
         )
     )
-    assert reponses == [Reponse("22890000001", 2, "wamid.A"), Reponse("22890000002", 1, None)]
-    assert accuses == [Accuse("wamid.B", "listened"), Accuse("wamid.C", "failed", "Numéro invalide")]
+    assert ev.reponses == [Reponse("22890000001", 2, "wamid.A"), Reponse("22890000002", 1, None)]
+    # Un retour n'est reconnu que sur un bouton, pas sur un mot tapé.
+    assert ev.retours == [Retour("22890000005", "aide", "wamid.E")]
+    assert ev.accuses == [Accuse("wamid.B", "listened"), Accuse("wamid.C", "failed", "Numéro invalide")]
+    # Tout message reçu ouvre la fenêtre, y compris « bonjour » et le bouton du modèle d'invitation.
+    assert ev.entrants == {
+        "22890000001": 1700000000,
+        "22890000002": 1700000100,
+        "22890000003": 1700000200,
+        "22890000004": 0,
+        "22890000005": 0,
+        "22890000006": 0,
+    }
 
 
 def test_signature():
@@ -123,5 +151,47 @@ async def test_client_meta_erreurs(code, definitive):
             lambda r: httpx.Response(code, json={"error": {"message": "refusé"}}))),
     )
     with pytest.raises(ErreurWhatsApp) as e:
-        await client.envoyer_boutons("228", "t", ["1"])
+        await client.envoyer_boutons("228", "t", [("1", "1")])
     assert e.value.definitive is definitive
+
+
+async def test_client_meta_modele():
+    appels = []
+
+    def repondre(requete: httpx.Request) -> httpx.Response:
+        appels.append(json.loads(requete.content))
+        return httpx.Response(200, json={"messages": [{"id": "wamid.T"}]})
+
+    client = ClientMeta("J", "1", "v21.0", httpx.AsyncClient(transport=httpx.MockTransport(repondre)))
+    assert await client.envoyer_modele("22890000001", "vocal_en_attente", "fr") == "wamid.T"
+    assert appels[0]["type"] == "template"
+    assert appels[0]["template"] == {"name": "vocal_en_attente", "language": {"code": "fr"}}
+
+
+async def test_client_meta_fenetre_fermee():
+    client = ClientMeta(
+        "J", "1", "v21.0",
+        httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda r: httpx.Response(400, json={"error": {"code": FENETRE_FERMEE, "message": "Re-engagement"}}))),
+    )
+    with pytest.raises(ErreurWhatsApp) as e:
+        await client.envoyer_boutons("228", "t", [("1", "1")])
+    assert e.value.code == FENETRE_FERMEE
+    assert "24 h" in str(e.value)
+
+
+async def test_client_meta_boutons_de_retour():
+    corps = []
+
+    def repondre(requete: httpx.Request) -> httpx.Response:
+        corps.append(json.loads(requete.content))
+        return httpx.Response(200, json={"messages": [{"id": "wamid.R"}]})
+
+    client = ClientMeta("J", "1", "v21.0", httpx.AsyncClient(transport=httpx.MockTransport(repondre)))
+    await client.envoyer_boutons("22890000001", "texte", RETOURS)
+    boutons = corps[0]["interactive"]["action"]["buttons"]
+    assert [b["reply"] for b in boutons] == [
+        {"id": "compris", "title": "J'ai compris"},
+        {"id": "question", "title": "J'ai une question"},
+        {"id": "aide", "title": "J'ai besoin d'aide"},
+    ]
