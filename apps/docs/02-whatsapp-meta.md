@@ -149,11 +149,76 @@ curl -X POST -H "Authorization: Bearer <ADMIN_TOKEN>" https://devi-backend.onren
 | `signature invalide` dans les Logs | `WHATSAPP_APP_SECRET` ne correspond pas à l'app |
 | Message en `failed` sans erreur Meta | Audio introuvable pour ce prénom ou ce centre : voir la colonne `error` |
 
-## Après le hackathon
+## Modèle d'invitation (fenêtre de 24 heures)
 
-Le numéro de test ne convient pas à un vrai service. Pour aller plus loin :
+Hors de la fenêtre de 24 heures, WhatsApp n'accepte que des modèles approuvés, et un modèle ne peut pas contenir d'audio. Le backend envoie donc un modèle texte court ; quand la maman touche son bouton, la fenêtre s'ouvre et le vocal part (détail dans `apps/backend/README.md`).
 
-- ajouter un vrai numéro dans **WhatsApp > API Setup > Add phone number** (un numéro qui n'est pas déjà utilisé sur l'application WhatsApp) ;
-- faire vérifier l'entreprise dans les paramètres du portefeuille (documents officiels) ;
-- créer des modèles de message (Message templates) et les faire valider par Meta. Ils servent à recontacter une famille hors de la fenêtre de 24 heures. Un modèle ne peut pas contenir d'audio : il faudra un modèle texte court qui invite la maman à répondre, puis envoyer le vocal une fois la fenêtre ouverte ;
-- les conversations hors fenêtre de 24 heures sont payantes : voir la grille tarifaire de Meta pour le Togo.
+L'approbation prend de quelques minutes à plusieurs jours : la demander dès que le compte est créé.
+
+1. **WhatsApp Manager > Message templates > Create template**.
+2. Catégorie : **Utility**. Nom : `vocal_en_attente`. Langue : **French**.
+3. Corps du message, sans variable :
+   > Bonjour, votre centre de santé vous a laissé un message vocal au sujet de votre enfant. Touchez « Écouter » pour le recevoir.
+4. Bouton : **Quick reply**, texte `Écouter`.
+5. **Submit**. Le statut passe à **Active** une fois approuvé.
+6. Sur Render : `WHATSAPP_MODELE_INVITATION=vocal_en_attente` et `WHATSAPP_MODELE_LANGUE=fr`.
+
+Si Meta range le modèle en catégorie **Marketing**, le reformuler pour qu'il ne décrive que le service rendu, sans incitation, puis le soumettre à nouveau.
+
+Chaque modèle envoyé est facturé par Meta (tarif « utility » pour le Togo). Le backend n'en envoie qu'un par numéro tant que la famille n'a pas répondu.
+
+## Passer au vrai numéro
+
+Le numéro de test ne convient pas à un vrai service : il est américain et limité à 5 destinataires.
+
+1. Faire vérifier l'entreprise dans les paramètres du portefeuille (**Security Center > Business verification**, documents officiels). Sans vérification, l'envoi reste plafonné.
+2. **WhatsApp > API Setup > Add phone number** : un numéro togolais qui n'est pas déjà utilisé dans l'application WhatsApp. Renseigner le nom affiché (display name), qui doit correspondre au projet ; Meta le valide séparément.
+3. Valider le numéro par SMS ou appel, puis noter son **Phone number ID**.
+4. Donner au système utilisateur `devi-backend` l'accès au compte WhatsApp qui porte ce numéro (étape 5), si ce n'est pas le même que celui du numéro de test.
+5. Créer le modèle d'invitation sur ce compte (section précédente) : les modèles sont rattachés au compte WhatsApp, pas au numéro de test.
+6. Sur Render :
+   - `WHATSAPP_PHONE_NUMBER_ID` : le nouvel identifiant ;
+   - `WHATSAPP_MODELE_INVITATION` : `vocal_en_attente` ;
+   - `DESTINATAIRES_AUTORISES` : **garder les seuls numéros de l'équipe** pendant les essais.
+7. Passer `apps/backend/sql/08_fenetre_whatsapp.sql` dans la base si ce n'est pas fait.
+8. Essai complet, sans écrire au numéro au préalable (fenêtre fermée) :
+   1. inscrire un enfant avec un téléphone de l'équipe : le modèle d'invitation arrive, pas le vocal ;
+   2. toucher **Écouter** : le vocal de bienvenue arrive dans les secondes qui suivent ;
+   3. **Manqué +3 j** : le vocal arrive directement (fenêtre ouverte), suivi des boutons « 1 » et « 2 » ;
+   4. toucher « 1 », puis refaire l'essai et toucher « 2 » : `reponse_vient`, puis `reponse_empechement` arrivent ;
+   5. `GET /admin/messages` : `invited_at` renseigné sur le message de bienvenue, `response_key` sur les relances.
+9. Vider `DESTINATAIRES_AUTORISES` seulement après cet essai, pour ouvrir l'envoi à toutes les familles.
+
+## Relance par appel WhatsApp
+
+Un vocal resté sans écoute est relancé par un appel WhatsApp (fonctionnement : `apps/backend/README.md`). L'appel passe par WhatsApp : il ne joint pas une mère sans WhatsApp.
+
+Conditions de Meta :
+- le **vrai numéro togolais** (section précédente) : un numéro américain, comme le numéro de test, ne peut pas appeler ;
+- une limite d'envoi d'au moins **2 000 destinataires par jour** : elle s'obtient après la vérification de l'entreprise et un historique d'envoi de bonne qualité (**WhatsApp Manager > Overview** affiche la limite actuelle) ;
+- l'autorisation de chaque famille, que le backend demande tout seul quand elle écrit au numéro.
+
+Mise en service :
+1. **WhatsApp > Configuration**, section **Webhook**, **Webhook fields > Manage** : cocher **calls** en plus de **messages**.
+2. Sur Render : `RELANCE_APPEL_DELAI_H=6` (par exemple), garder `DESTINATAIRES_AUTORISES` limité à l'équipe. Le service doit tourner en continu (offre `Starter`) : sur l'offre `Free`, il s'endort et les appels en cours sont coupés.
+3. Activer les appels sur le numéro :
+
+```bash
+curl -X POST -H "Authorization: Bearer <ADMIN_TOKEN>" https://devi-backend.onrender.com/admin/appels/activer
+```
+
+   L'erreur 138015 veut dire que la limite d'envoi est encore sous 2 000.
+
+Essai complet, avec un téléphone de l'équipe :
+1. Écrire « Bonjour » au numéro du projet : la demande d'autorisation d'appel arrive dans les 5 minutes. L'accepter.
+2. Inscrire un enfant fictif avec ce numéro : le vocal de bienvenue arrive. **Ne pas l'écouter.**
+3. Lancer la relance sans attendre le délai :
+
+```bash
+curl -X POST -H "Authorization: Bearer <ADMIN_TOKEN>" "https://devi-backend.onrender.com/admin/relance?delai_h=0"
+```
+
+4. Le téléphone sonne (appel WhatsApp). Décrocher : le vocal de bienvenue est lu deux fois, puis l'appel se termine.
+5. `GET /admin/messages?limite=5` : le message de bienvenue a `call_status: completed` et `status: listened`.
+
+Si l'appel sonne mais reste muet après le décroché, voir les Logs Render : l'événement `ACCEPTED` doit apparaître, et le serveur doit pouvoir sortir en UDP.
