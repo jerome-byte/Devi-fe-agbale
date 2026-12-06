@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     whatsapp_phone_number_id: str = ""
     whatsapp_app_secret: str = ""
     whatsapp_verify_token: str = ""
-    whatsapp_api_version: str = "v21.0"
+    whatsapp_api_version: str = "v25.0"
     # Modèle texte approuvé par Meta, envoyé quand la fenêtre de 24 h est fermée.
     # Vide : pas de gestion de la fenêtre, le vocal part directement (numéro de test, démo).
     whatsapp_modele_invitation: str = ""

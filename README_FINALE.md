@@ -33,7 +33,7 @@ git pull origin master
 ## 3. À faire en premier (cette semaine)
 
 1. **Cherif** : corriger la faille des cinq fonctions SQL (voir sa partie). Le jury utilise les comptes de démo. Fait le 3 décembre, fusionné dans master le 4 décembre.
-2. **Blaise** : vérifier comment part l'envoi WhatsApp et demander tout de suite l'approbation du modèle de message à Meta. Le délai ne dépend pas de nous.
+2. **Blaise** : vérifier comment part l'envoi WhatsApp et demander tout de suite l'approbation du modèle de message à Meta. Le délai ne dépend pas de nous. Envoi vérifié et fenêtre de 24 h gérée le 5 décembre ; approbation du modèle à demander.
 3. **Blaise** : brancher le vrai numéro WhatsApp de Meta.
 4. **Gerson** : validations de la garderie reçues le 4 décembre et intégrées (`docs/Validation_Gerson_garderie.docx`).
 
@@ -72,12 +72,18 @@ git pull origin master
 
 ## 5. Blaise : applications, WhatsApp, appels vocaux
 
-- [ ] **Vérifier l'envoi WhatsApp en premier.** WhatsApp n'envoie un vocal qu'à une mère qui a écrit dans les dernières 24 heures, et un modèle de message approuvé ne peut pas contenir d'audio. Prévoir un modèle texte approuvé (« Votre centre de santé vous a laissé un message, touchez pour l'écouter ») : quand la mère répond, le vocal part. Demander l'approbation tôt.
+- [x] **Vérifier l'envoi WhatsApp en premier.** WhatsApp n'envoie un vocal qu'à une mère qui a écrit dans les dernières 24 heures, et un modèle de message approuvé ne peut pas contenir d'audio. Prévoir un modèle texte approuvé (« Votre centre de santé vous a laissé un message, touchez pour l'écouter ») : quand la mère répond, le vocal part. Demander l'approbation tôt.
+  - Fait le 5 décembre : le webhook note chaque message reçu (`sql/27_fenetre_whatsapp.sql`) ; fenêtre fermée, le backend envoie le modèle `WHATSAPP_MODELE_INVITATION` et le vocal part dès que la mère répond ; erreur 131047 de Meta rattrapée par le modèle. Détail dans `apps/backend/README.md` et `apps/docs/02-whatsapp-meta.md`.
+  - Reste : créer le modèle dans WhatsApp Manager et attendre son approbation par Meta.
 - [ ] **Brancher le vrai numéro WhatsApp de Meta** sur le backend (Render), avec les seuls numéros de l'équipe autorisés ; essai complet : vocal reçu, réponse 1 et réponse 2.
+  - 5 décembre : application Meta créée, numéro de test actif, modèle `hello_world` reçu sur un téléphone togolais. Reste : variables sur Render, webhook, vrai numéro, essai complet.
 - [ ] **Appel vocal automatique** pour les mères sans WhatsApp : le téléphone sonne, réponse au clavier 1, 2 ou 3. Vérifier quel fournisseur joint bien les numéros togolais.
-- [ ] **Relance par appel vocal** si le vocal WhatsApp n'a pas été écouté (dossier).
+- [x] **Relance par appel vocal** si le vocal WhatsApp n'a pas été écouté (dossier).
+  - Fait le 5 décembre avec les appels WhatsApp de Meta (Cloud API Calling) : demande d'autorisation à la famille, appel entre 8 h et 19 h, vocal lu deux fois quand elle décroche, résultat dans `messages.call_status` (`sql/29_relance_appel.sql`, `apps/backend/app/relance.py`).
+  - Reste l'essai réel : impossible avec le numéro de test américain ; il faut le vrai numéro et une limite d'envoi Meta d'au moins 2 000 destinataires par jour.
 - [ ] **Vocaux du pilotage vers les mères.** Enregistrer dans l'application (démarrer, arrêter, minuteur, pré-écoute, recommencer, supprimer) ; brouillon validé par une deuxième personne ; ciblage par zone et tranche d'âge ; confirmation avec le nombre de familles ; journal des diffusions. Le backend convertit l'enregistrement (WebM/Opus) en OGG/Opus.
-- [ ] **Retours des mères par boutons** : « J'ai compris », « J'ai une question », « J'ai besoin d'aide ». « J'ai besoin d'aide » va à l'agent du centre de la mère, jamais au pilotage.
+- [x] **Retours des mères par boutons** : « J'ai compris », « J'ai une question », « J'ai besoin d'aide ». « J'ai besoin d'aide » va à l'agent du centre de la mère, jamais au pilotage.
+  - Fait le 5 décembre : boutons après chaque vocal adressé à une famille (pas après les annonces de masse) ; question et demande d'aide arrivent à l'agent du centre (alerte, filtre « Demandes des mères », carte dans le dossier, « Traitée » noté au journal) ; table `family_requests` lisible seulement par cet agent (`sql/28_retours_familles.sql`).
 - [ ] **Premier accès** : changement obligatoire du mot de passe provisoire ; invitation par e-mail.
 - [ ] **Double authentification (2FA)** : obligatoire pour le pilotage, puis pour les agents et les éducatrices. Supabase Auth la gère déjà ; la base doit vérifier que la session l'a passée.
 - [ ] **Enfant reçu dans un autre centre** : accès au carnet par le scan, enregistré, et transfert du suivi entre centres.
