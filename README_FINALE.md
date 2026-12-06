@@ -81,15 +81,15 @@ git pull origin master
 - [x] **Relance par appel vocal** si le vocal WhatsApp n'a pas été écouté (dossier).
   - Fait le 5 décembre avec les appels WhatsApp de Meta (Cloud API Calling) : demande d'autorisation à la famille, appel entre 8 h et 19 h, vocal lu deux fois quand elle décroche, résultat dans `messages.call_status` (`sql/29_relance_appel.sql`, `apps/backend/app/relance.py`).
   - Reste l'essai réel : impossible avec le numéro de test américain ; il faut le vrai numéro et une limite d'envoi Meta d'au moins 2 000 destinataires par jour.
-- [ ] **Vocaux du pilotage vers les mères.** Enregistrer dans l'application (démarrer, arrêter, minuteur, pré-écoute, recommencer, supprimer) ; brouillon validé par une deuxième personne ; ciblage par zone et tranche d'âge ; confirmation avec le nombre de familles ; journal des diffusions. Le backend convertit l'enregistrement (WebM/Opus) en OGG/Opus.
+- [x] **Vocaux du pilotage vers les mères.** Enregistrer dans l'application (démarrer, arrêter, minuteur, pré-écoute, recommencer, supprimer) ; brouillon validé par une deuxième personne ; ciblage par zone et tranche d'âge ; confirmation avec le nombre de familles ; journal des diffusions. Le backend convertit l'enregistrement (WebM/Opus) en OGG/Opus. Fait le 6 décembre (`sql/33_annonces_enregistrees.sql`, `apps/backend/app/audio.py`, page Annonces vocales).
 - [x] **Retours des mères par boutons** : « J'ai compris », « J'ai une question », « J'ai besoin d'aide ». « J'ai besoin d'aide » va à l'agent du centre de la mère, jamais au pilotage.
   - Fait le 5 décembre : boutons après chaque vocal adressé à une famille (pas après les annonces de masse) ; question et demande d'aide arrivent à l'agent du centre (alerte, filtre « Demandes des mères », carte dans le dossier, « Traitée » noté au journal) ; table `family_requests` lisible seulement par cet agent (`sql/28_retours_familles.sql`).
-- [ ] **Premier accès** : changement obligatoire du mot de passe provisoire ; invitation par e-mail.
-- [ ] **Double authentification (2FA)** : obligatoire pour le pilotage, puis pour les agents et les éducatrices. Supabase Auth la gère déjà ; la base doit vérifier que la session l'a passée.
-- [ ] **Enfant reçu dans un autre centre** : accès au carnet par le scan, enregistré, et transfert du suivi entre centres.
-- [ ] **Espace famille** ouvert par un lien WhatsApp, avec la courbe et l'historique (dossier).
-- [ ] **Réimpression de la carte** à partir du numéro de téléphone (dossier). Vérifier d'abord si c'est déjà fait.
-- [ ] **Récapitulatif à 6 ans** pour l'entrée à l'école (dossier). Le contenu vient de Gerson.
+- [x] **Premier accès** : changement obligatoire du mot de passe provisoire ; invitation par e-mail. Fait le 6 décembre (`sql/30_premier_acces_double_auth.sql`, SMTP Gmail : variables `SMTP_*` et `APP_URL` du backend). Mot de passe provisoire valable 72 heures.
+- [x] **Double authentification (2FA)** : obligatoire pour le pilotage, puis pour les agents et les éducatrices. Supabase Auth la gère déjà ; la base doit vérifier que la session l'a passée. Fait le 6 décembre pour le pilotage (code à 6 chiffres d'une application d'authentification) ; les rôles concernés se règlent dans `parametres.double_auth_roles`. Les trois comptes de démonstration en sont dispensés (`profiles.sans_double_auth`).
+- [x] **Enfant reçu dans un autre centre** : accès au carnet par le scan, enregistré, et transfert du suivi entre centres. Fait le 6 décembre (`sql/31_acces_hors_centre.sql`) : accès de 12 heures avec un motif, noté au journal.
+- [x] **Espace famille** ouvert par un lien WhatsApp, avec la courbe et l'historique (dossier). Fait le 6 décembre (`sql/32_espace_famille.sql`) : l'agent l'envoie depuis le carnet, ou la famille écrit « carnet » au numéro du projet. Lien de 30 jours, remplacé par le suivant.
+- [x] **Réimpression de la carte** à partir du numéro de téléphone (dossier). Fait le 6 décembre : « Carte perdue » sur la page Scanner, recherche par numéro dans la liste des enfants ; chaque impression est notée au journal.
+- [x] **Récapitulatif à 6 ans** pour l'entrée à l'école (dossier). Le contenu vient de Gerson. Page imprimable faite le 6 décembre (agent, à partir de 5 ans) : vaccins, croissance, dépistages. Contenu provisoire, à valider par Gerson.
 
 ## 6. Cherif : base, règles, tableau de bord, sécurité
 
