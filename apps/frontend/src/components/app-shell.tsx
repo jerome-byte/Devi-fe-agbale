@@ -1,9 +1,10 @@
 "use client";
 
-import { CalendarClock, CircleAlert, PanelLeftClose, PanelLeftOpen, Plus, ScanLine, X } from "lucide-react";
+import { CalendarClock, CircleAlert, CloudOff, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, ScanLine, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { SESSION_EXPIREE } from "@/lib/base";
 import { dateLongue } from "@/lib/dates";
 import { usePrefs } from "@/lib/prefs";
 import { useAuJour, useStore } from "@/lib/store";
@@ -17,7 +18,8 @@ import { Palette } from "./shell/palette";
 import { Topbar } from "./shell/topbar";
 import { Squelette } from "./ui";
 
-function actif(pathname: string, href: string) {
+function actif(pathname: string, lien: string) {
+  const href = lien.split("?")[0]; // « /messages?filtre=reponses » est actif sur /messages
   if (href === "/pilotage") return pathname === "/pilotage";
   return pathname === href || pathname.startsWith(href + "/");
 }
@@ -123,7 +125,7 @@ function ContenuMenu({ replie, onNaviguer, onBasculer }: { replie?: boolean; onN
   );
 }
 
-/** Erreur de la base ou du backend (mode base uniquement). */
+/** Erreur de la base ou du backend. */
 function BandeauErreur() {
   const erreur = useStore((s) => s.erreur);
   const effacer = useStore((s) => s.effacerErreur);
@@ -134,6 +136,71 @@ function BandeauErreur() {
       <p className="flex-1 break-words">{erreur}</p>
       <button onClick={effacer} aria-label="Fermer" className="rounded p-0.5 hover:bg-clay-100">
         <X size={16} />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Hors connexion : l'écran garde les données du dernier chargement, et les actions de la
+ * garderie (arrivées, mesures, dépistages) attendent le retour du réseau.
+ */
+function BandeauHorsLigne() {
+  const horsLigne = useStore((s) => s.horsLigne);
+  const enAttente = useStore((s) => s.enAttente);
+  const synchroniser = useStore((s) => s.synchroniser);
+  const rafraichir = useStore((s) => s.rafraichir);
+  const [essai, setEssai] = useState(false);
+
+  // Retour du réseau, et nouvel essai toutes les 30 s tant qu'il reste des actions :
+  // le téléphone peut se croire connecté (Wi-Fi sans Internet) sans l'être.
+  useEffect(() => {
+    const reprendre = () => void synchroniser().then(() => rafraichir());
+    const couper = () => useStore.setState({ horsLigne: true });
+    window.addEventListener("online", reprendre);
+    window.addEventListener("offline", couper);
+    const minuteur = window.setInterval(() => {
+      if (useStore.getState().enAttente.length || useStore.getState().horsLigne) reprendre();
+    }, 30_000);
+    return () => {
+      window.removeEventListener("online", reprendre);
+      window.removeEventListener("offline", couper);
+      window.clearInterval(minuteur);
+    };
+  }, [synchroniser, rafraichir]);
+
+  if (!horsLigne && !enAttente.length) return null;
+  const n = enAttente.length;
+  return (
+    <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-warn/40 bg-warn-soft px-3 py-2 text-[0.9rem] text-warn">
+      <CloudOff size={17} className="shrink-0" />
+      <p className="min-w-0 flex-1">
+        {horsLigne ? "Pas de réseau : vous voyez les données du dernier chargement." : "Envoi des actions en attente..."}
+        {n > 0 && (
+          <>
+            {" "}
+            <strong>
+              {n} action{n > 1 ? "s" : ""} en attente
+            </strong>{" "}
+            ({enAttente
+              .slice(0, 2)
+              .map((a) => a.libelle.charAt(0).toLowerCase() + a.libelle.slice(1))
+              .join(", ")}
+            {n > 2 ? "..." : ""}), envoyée{n > 1 ? "s" : ""} dès le retour du réseau. Ne vous déconnectez pas avant.
+          </>
+        )}
+      </p>
+      <button
+        onClick={async () => {
+          setEssai(true);
+          await synchroniser();
+          await rafraichir();
+          setEssai(false);
+        }}
+        disabled={essai}
+        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-warn/40 px-2.5 font-medium hover:bg-warn/10 disabled:opacity-60"
+      >
+        <RefreshCw size={14} className={essai ? "animate-spin" : undefined} /> Réessayer
       </button>
     </div>
   );
@@ -156,9 +223,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setMobile(false);
   }
 
+  // Mémorise la page d'où l'on vient (avec ses filtres) pour le bouton « Retour » de la fiche
+  // enfant : on y revient si c'est le tableau de bord ou la liste, sans passer par l'historique.
   useEffect(() => {
-    if (hydrate && !session) router.replace("/connexion");
+    try {
+      const ici = pathname + window.location.search;
+      const avant = sessionStorage.getItem("page-courante");
+      if (avant && avant.split("?")[0] !== pathname) sessionStorage.setItem("page-precedente", avant);
+      sessionStorage.setItem("page-courante", ici);
+    } catch {}
+  }, [pathname]);
+
+  // Page à rouvrir après une reconnexion forcée (session refusée par le serveur).
+  const retourApres = useRef<string | null>(null);
+  useEffect(() => {
+    if (hydrate && !session) router.replace(retourApres.current ? `/connexion?suite=${encodeURIComponent(retourApres.current)}` : "/connexion");
   }, [hydrate, session, router]);
+
+  // Session refusée par le serveur (expirée, ou fermée sur un autre appareil) :
+  // on se déconnecte proprement, puis on revient sur la même page après la reconnexion.
+  useEffect(() => {
+    const expiree = () => {
+      retourApres.current = window.location.pathname;
+      useStore.getState().deconnecter();
+    };
+    window.addEventListener(SESSION_EXPIREE, expiree);
+    return () => window.removeEventListener(SESSION_EXPIREE, expiree);
+  }, []);
+
+  // Le pilotage ne voit que ses pages (statistiques, structures, comptes, annonces) :
+  // il n'inscrit pas d'enfant et n'ouvre aucun dossier. Les agents et éducatrices
+  // n'ont pas accès aux pages du pilotage. Le journal des messages est réservé à
+  // l'agent de santé : la garderie ne voit ni les relances ni les réponses des familles.
+  const dansPilotage = pathname === "/pilotage" || pathname.startsWith("/pilotage/");
+  const journalAgent = pathname === "/messages" || pathname.startsWith("/messages/");
+  const horsPerimetre = Boolean(
+    session &&
+      ((session.role === "pilotage" && !dansPilotage) ||
+        (session.role !== "pilotage" && dansPilotage) ||
+        (journalAgent && session.role !== "agent")),
+  );
+  useEffect(() => {
+    if (session && horsPerimetre) router.replace(ACCUEIL[session.role]);
+  }, [session, horsPerimetre, router]);
 
   useEffect(() => {
     const touche = (e: KeyboardEvent) => {
@@ -171,7 +278,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", touche);
   }, []);
 
-  if (!hydrate || !session) {
+  if (!hydrate || !session || horsPerimetre) {
     return (
       <div className="space-y-3 p-6">
         <Squelette className="h-8 w-56" />
@@ -182,7 +289,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       <a href="#contenu" className="sr-only z-[100] rounded-md bg-primary-600 px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
         Aller au contenu
       </a>
@@ -206,7 +313,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className={cn("flex min-h-screen flex-col transition-[padding] duration-150", replie ? "lg:pl-15" : "lg:pl-58")}>
         <Topbar onMenu={() => setMobile(true)} onRecherche={() => setPalette(true)} onGuide={() => setGuide(true)} />
         <BandeauSimulation />
-        <main id="contenu" className="w-full flex-1 px-4 py-4 sm:px-5 lg:px-6">
+        {/* pb-24 sur mobile : le bouton de scan flottant ne recouvre plus la pagination ni la dernière ligne. */}
+        <main id="contenu" className="w-full min-w-0 flex-1 px-4 pb-24 pt-4 sm:px-5 lg:px-6 lg:pb-4">
+          <BandeauHorsLigne />
           <BandeauErreur />
           <div key={pathname} className="animate-fade-in">
             {children}

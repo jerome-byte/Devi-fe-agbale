@@ -26,6 +26,14 @@ catalogue = Catalogue(RACINE_DEPOT)
         ("MISSED_3", "Yao", None, "voix/audio/messages/manque_3j.ogg"),
         ("BIRTH_CERT", "Akossiwa", None, "voix/audio/messages/acte_naissance__Akosiwa.ogg"),
         ("reponse_vient", None, None, "voix/audio/messages/reponse_vient.ogg"),
+        # Les 5 centres ajoutés le 4 déc. (noms tels qu'ils sont dans la base, sql/03_seed_demo.sql)
+        ("J-1", "Ama", "Centre de santé de Hanoukopé", "voix/audio/messages/rappel_veille__Ama__hanoukope.ogg"),
+        ("J-1", "Ama", "Centre de santé d'Adidogomé", "voix/audio/messages/rappel_veille__Ama__adidogome.ogg"),
+        ("J-1", "Ama", "Centre de santé d'Agoè", "voix/audio/messages/rappel_veille__Ama__agoe.ogg"),
+        ("J0", "Yao", "Centre de santé de Djidjolé", "voix/audio/messages/rappel_jour_j__Yao__djidjole.ogg"),
+        ("J0", "Yao", "Centre de santé de Baguida", "voix/audio/messages/rappel_jour_j__Yao__baguida.ogg"),
+        ("VITAMINE_A", "Sena", None, "voix/audio/messages/rappel_vitamine_a__Sena.ogg"),
+        ("DEPARASITAGE", "Sena", None, "voix/audio/messages/rappel_deparasitage__Sena.ogg"),
     ],
 )
 def test_resolution_audio(code, prenom, centre, attendu):
@@ -38,8 +46,9 @@ def test_boutons():
     # « Vaccin manqué » garde ses boutons 1 / 2 ; les vocaux d'information ont les boutons de retour.
     assert catalogue.resoudre("MISSED_3", None, None).boutons == [("1", "1"), ("2", "2")]
     assert catalogue.resoudre("J-2", None, None).boutons == RETOURS
-    assert catalogue.resoudre("annonce_vaccination", None, None).boutons == RETOURS
-    # Les messages qui terminent un échange n'en ont pas.
+    # Les annonces de masse du pilotage n'en ont pas (la famille répond « 0 » pour se désabonner),
+    # ni les messages qui terminent un échange.
+    assert catalogue.resoudre("annonce_vaccination", None, None).boutons == []
     assert catalogue.resoudre("reponse_vient", None, None).boutons == []
     assert catalogue.resoudre("reponse_empechement", None, None).boutons == []
     # WhatsApp limite le libellé d'un bouton à 20 caractères.
@@ -56,7 +65,7 @@ def test_texte_des_boutons_rempli():
     "code, prenom, centre",
     [
         ("J-1", "Enyonam", "Centre de santé de Bè-Kpota"),  # prénom sans audio
-        ("J-1", "Ama", "Centre de santé de Hanoukopé"),  # centre sans audio
+        ("J-1", "Ama", "Clinique Biasa"),  # centre créé par le pilotage : pas d'audio
         ("INCONNU", None, None),
     ],
 )
@@ -195,3 +204,29 @@ async def test_client_meta_boutons_de_retour():
         {"id": "question", "title": "J'ai une question"},
         {"id": "aide", "title": "J'ai besoin d'aide"},
     ]
+
+
+def test_liste_autorises_seulement_en_live():
+    from app.config import Settings
+
+    sim = Settings(database_url="postgresql://x", destinataires_autorises="+228 90 00 00 01")
+    live = Settings(
+        database_url="postgresql://x", whatsapp_mode="live", destinataires_autorises="+228 90 00 00 01"
+    )
+    assert sim.filtre_destinataires is None
+    assert live.filtre_destinataires == ["22890000001"]
+
+
+# ---------- Conseil nutrition de la semaine (règles R13 et R14) ----------
+
+
+@pytest.mark.parametrize("tranche", ["0_5", "6_8", "9_11", "12_23", "24_59"])
+def test_nutrition_chaque_tranche_a_son_vocal(tranche):
+    audio = catalogue.resoudre(f"NUTRITION_{tranche}", None, None)
+    assert audio.relatif == f"voix/audio/messages/nutrition_{tranche}.ogg"
+
+
+def test_nutrition_suivi_sans_vocal_echoue_proprement():
+    # R14 reste coupée (parametres.suivi_nutrition_actif) tant que ce vocal n'existe pas.
+    with pytest.raises(AudioIntrouvable):
+        catalogue.resoudre("NUTRITION_SUIVI", None, None)

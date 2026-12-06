@@ -1,9 +1,14 @@
 # ɖevi ƒe agbalẽ — Hack4Children 2026 (UNICEF Togo)
 
+> **Document historique : état au 22 novembre 2026.**
+> Pour l’état final, la répartition des tâches et la mise en ligne du 4 décembre, voir
+> **[`README_FINALE.md`](README_FINALE.md)**. Les guides techniques à jour sont
+> [`sql/README.md`](sql/README.md), [`INTEGRATION_DEV.md`](INTEGRATION_DEV.md) et
+> [`apps/backend/README.md`](apps/backend/README.md).
+
+
+
 **Le carnet vivant de chaque enfant, de la naissance à 6 ans.**
-## mot de passe de la base deonne supabase
-devi-fe-agbale
-ecQm56Aj@devi-fe-agbale
 ## Le projet en bref
 
 Au Togo, le programme Wezou suit la mère et le nouveau-né jusqu'au 42e jour après l'accouchement. Ensuite, plus personne ne suit l'enfant de façon continue : vaccins, croissance, retards de développement, acte de naissance.
@@ -18,8 +23,8 @@ Au Togo, le programme Wezou suit la mère et le nouveau-né jusqu'au 42e jour ap
 
 ## Le prototype
 
-**À déposer sur U-Events avant le 23 novembre 2026, 00 h (heure de Lomé).**
-Pièces à rendre : une présentation PDF, de 1 à 5 captures d'écran et une courte vidéo facultative. Chaque fichier fait 4 Mo au plus.
+**Dépôt envoyé sur U-Events** (avant la clôture du 23 novembre 2026, 00 h, heure de Lomé), relecture santé faite par Gerson.
+Pièces rendues : une présentation PDF, les captures d'écran et les notes du dépôt.
 
 Parcours de démonstration :
 
@@ -31,59 +36,93 @@ Parcours de démonstration :
 
 Outils : Next.js (PWA) · Supabase · WhatsApp Cloud API · Meta MMS (voix éwé et kabiyè) · tables OMS.
 
-Pour le prototype, **tout passe par WhatsApp** (vocaux + boutons de réponse). L'**appel vocal automatique** (Twilio Voice ou équivalent), pour les mères sans WhatsApp, est prévu pour la **finale du 10 décembre**.
+Pour le prototype, **tout passe par WhatsApp** (vocaux + boutons de réponse).
 
-## Tâches par membre
+### WhatsApp réel : bloqué par Meta pour l'instant
+
+L'envoi réel est codé et prêt dans le backend, mais **Meta bloque encore notre compte**. La démo se fait donc avec le **téléphone WhatsApp simulé** de l'application : vocaux en éwé, boutons 1 et 2, alerte à l'agent.
+
+- **Ce qui est fait (20 nov.)** :
+  - l'app Meta `Devi-fe-agbale` et son compte WhatsApp de test, avec le numéro +1 555-189-8510 ;
+  - les téléphones de l'équipe déclarés comme destinataires ;
+  - l'utilisateur système `devi-backend`, avec son jeton (gardé par Jérôme, jamais dans git).
+- **Le blocage** : chaque message d'essai échoue avec le code **131031 « Business Account locked »**. Le Gestionnaire WhatsApp affiche « Compte restreint : avant de pouvoir envoyer des messages, vous devrez faire vérifier votre entreprise ». Meta exige la vérification de l'entreprise, avec des documents officiels, même pour le numéro de test.
+- **Pour débloquer** : faire vérifier l'entreprise dans les paramètres du portefeuille Meta (*Autorisations et vérifications*), ou demander un examen à l'assistance de Meta.
+- **Une fois débloqué**, il suffit de régler les variables sur Render (guide `apps/docs/02-whatsapp-meta.md`). D'ici là, `WHATSAPP_MODE` reste à `simulation`, sinon la démo ne marcherait plus.
+
+En ligne :
+- application (agent, garderie, pilotage) : https://devi-fe-agbale.vercel.app
+
+
+Ce qui a changé depuis la fusion des branches et ce qui reste pour la finale : **`README_FINALE.md`**.
+
+## Tâches par membre — état au 22 novembre
+
+✅ fait · ⏳ reste à faire pour le prototype
+
+**Dépôt envoyé sur U-Events.** Gerson a validé.
 
 ### Jérôme Akota — chef de projet, voix en éwé
-- Générer les messages vocaux éwé avec Meta MMS et les vérifier à l'écoute (18 nov.)
-- Assembler les segments (prénom + vaccin + centre) ; réenregistrer les phrases ratées (19 nov.)
-- Fournir les audios au journal des messages et aux messages WhatsApp (20 nov.)
-- Coordonner l'équipe ; rédiger le PDF et envoyer le dépôt officiel (21-22 nov.)
+- ✅ 99 messages vocaux en éwé (Meta MMS), vérifiés à l'écoute et reliés au journal des messages et aux envois WhatsApp
+- ✅ Fusion des branches de Blaise et de Cherif, revue par issues GitHub, corrections ; branches fusionnées supprimées sur GitHub
+- ✅ Pages de connexion par rôle, pages Structures et Comptes du pilotage, nouveau logo, application installable sur téléphone
+- ✅ Scan QR corrigé et testé en ligne (garderie et centre de santé), flèche « Retour » sur les pages
+- ✅ Score de risque dans le Pilotage : carte « Enfants à risque élevé » et colonne par zone
+- ⏳ Reporté à la finale : audio du déparasitage (le message est créé par la règle R11, l'envoi échoue sans audio). Chaîne complète dans `docs/Plan_prototype_repartition_taches.pdf`, partie « Pour la finale (10 décembre) ».
+- ✅ Présentation PDF, à partir des captures et des notes préparées par Cherif
+- ✅ Dépôt officiel sur U-Events
 
 ### Blaise Moune Tchoubou — applications
-- Projet Next.js + Supabase, comptes par rôle, mise en ligne sur Vercel (17 nov.)
-- Écran d'inscription avec QR et carte imprimable (18 nov.)
-- Espace agent : liste priorisée, scan QR, vaccin prérempli, pesée (19 nov.)
-- Envoi WhatsApp (19 nov.), boutons de réponse 1 / 2 et comptes de démo (20 nov.)
-- Appel vocal automatique (pour la finale)
+- ✅ Projet Next.js + Supabase, comptes par rôle, mise en ligne sur Vercel
+- ✅ Écran d'inscription avec QR et carte imprimable
+- ✅ Espace agent : liste priorisée, scan QR, vaccin prérempli, pesée
+- ✅ Backend FastAPI sur Render : envoi WhatsApp, boutons de réponse 1 / 2, webhook. Il tourne en simulation : les messages s'affichent dans le téléphone simulé de l'application
+- ✅ Comptes de démonstration
+- ⏳ Brancher le vrai WhatsApp (Meta) dès que Meta lève le blocage du compte (voir « WhatsApp réel : bloqué par Meta ») : identifiants et jeton sur Render, webhook, `DESTINATAIRES_AUTORISES` = numéros de l'équipe, `WHATSAPP_MODE=live`, puis un essai complet. En attendant, la démo reste en simulation.Reporté à la finale 
+- ⏳ Essai sur un vrai téléphone Android : installation de l'application, scan d'une carte imprimée avec la caméra (Reporté à la finale .)
 
 ### Cherif Tenga — moteur de règles, données, tableau de bord
-- Modèle de données (17 nov.) et environ 300 enfants fictifs (18 nov.)
-- Moteur de règles + boutons d'avance rapide (19 nov.)
-- Tableau de bord et journal des messages avec lecteur audio (20 nov.)
-- Score de risque d'abandon (pour le pitch)
+- ✅ Modèle de données, 300 enfants fictifs, référentiels (calendrier PEV, OMS poids, taille et IMC, vitamine A)
+- ✅ Moteur de règles et boutons d'avance rapide de la démo
+- ✅ Tableau de bord (espace Pilotage de l'application) et journal des messages avec lecteur audio
+- ✅ Corrections de l'issue du 19 novembre, fusionnées dans `master`
+- ✅ Score de risque d'abandon (vue `v_child_risk`) et taux d'abandon Penta 1 → Penta 3 par zone
+- ✅ Score de risque dans le Pilotage, sans aucun nom : carte « Enfants à risque élevé » et colonne « Risque élevé » par zone (vue `v_risk_by_zone`, ajoutée par Jérôme le 20 nov.)
+- ✅ Rapport de vérification pour Gerson : `docs/verification_gerson_20nov.md`
+- ✅ Corriger les calculs si Gerson signale une erreur
+- ✅ Supports du dépôt : captures d'écran, notes du dépôt avec les liens et les comptes de démonstration
 
 ### Gerson Akagbe — référent médical
-- Calendrier PEV du Togo et textes des messages en français (17 nov.)
-- Tables OMS poids pour l'âge et règle de stagnation (18 nov.)
-- Vérification des calculs de l'application (20 nov.) et relecture santé du PDF (21 nov.)
+- ✅ Calendrier PEV du Togo, textes des messages en français, tables OMS, règle de stagnation (`donnees_sante/`)
+- ✅ Relecture santé du PDF, validée
 
-## État d'avancement — voix en éwé (17 nov.) : terminé
+### Toute l'équipe
+- ✅ Répétition du parcours de démonstration en ligne, puis « Réinitialiser la démo » dans le menu du compte
 
-**Fait (Jérôme)**
+## Voix en éwé (Jérôme) : terminé
+
 - Voix Meta MMS éwé réglée : dictionnaire de prononciation (prénoms, centres), pauses entre les phrases, vitesse 1,0.
 - 16 messages traduits et validés à l'écoute (`voix/catalogue_messages.xlsx`).
-- Tous les audios générés dans `voix/audio/messages/` : **99 audios**, en `.ogg` (WhatsApp) et `.wav` (journal des messages), pour les 10 prénoms du dictionnaire (Kosi, Ama, Yao, Afi, Kodzo, Akosiwa, Komi, Sena, Abla, Mawuli) et les 2 centres (Sylvanus Olympio, Bè-Kpota).
+- **99 audios** `.ogg` dans `voix/audio/messages/` (WhatsApp et lecteur de l'application), pour les 10 prénoms du dictionnaire (Kosi, Ama, Yao, Afi, Kodzo, Akosiwa, Komi, Sena, Abla, Mawuli) et les 2 centres (Sylvanus Olympio, Bè-Kpota).
 - Ajouter un prénom ou un centre : une ligne dans `voix/prononciation.json`, puis relancer `voix/02_generation_audios.ipynb`.
-- Remise à l'équipe : `voix/audio/messages/index_messages.json` (fichier à lire par l'application) et `voix/README_voix.md` (notice).
-
-**à lire**
--  `voix/README_voix.md`  Blaise et Cherif.
-**reste a ffire**
-- Jérôme : présentation PDF et notes du dépôt (21-22 nov.), puis envoi officiel.
+- Fichier lu par l'application : `voix/audio/messages/index_messages.json`. Notice : `voix/README_voix.md`.
 
 ## Organisation du dossier
 
 ```
 ɖevi_ƒe_agbalẽ_Hack4Children_2026/
-├── README.md                                 ce fichier
-├── ɖevi ƒe agbalẽ_Hack4Children_2026.pdf     dossier de candidature
-├── Plan_prototype_repartition_taches.docx    plan détaillé (Word)
-├── Plan_prototype_repartition_taches.pdf     plan détaillé (PDF)
+├── README.md                                 ce fichier (état au 22 novembre)
+├── README_FINALE.md                          état final et répartition des tâches
+├── docs/                                     dossier de candidature, plan détaillé (Word et PDF), vérification médicale
 ├── apps/
-│   ├── frontend/                             application Next.js (voir apps/frontend/README.md)
-│   └── backend/                              backend à venir (voir apps/backend/README.md)
+│   ├── frontend/                             application Next.js de l'agent, de la garderie et du pilotage, tableau de bord compris (apps/frontend/README.md)
+│   ├── backend/                              backend FastAPI : envoi WhatsApp et réponses (apps/backend/README.md)
+│   └── docs/                                 guides de mise en ligne (Render, WhatsApp Meta, Vercel)
+├── scripts/                                  scripts de la base : schéma, seed, référentiels, vérification médicale
+├── sql/                                      schéma, vues, moteur de règles, seed (Supabase)
+├── seed/generate_seed.py                     génère les 300 enfants fictifs
+├── INTEGRATION_DEV.md                        guide d'intégration de la base
+├── donnees_sante/                            calendrier PEV, tables OMS, règles de croissance (documents d'origine dans sources/)
 └── voix/
     ├── README_voix.md                        notice voix pour Blaise et Cherif
     ├── 01_test_mms_ewe.ipynb                 réglages de la voix éwé (Colab)
@@ -91,10 +130,32 @@ Pour le prototype, **tout passe par WhatsApp** (vocaux + boutons de réponse). L
     ├── prononciation.json                    dictionnaire de prononciation, centres, réglages
     ├── catalogue_messages.xlsx               les 16 messages (français, éwé, éwé pour la voix)
     └── audio/
-        └── messages/                         99 audios (.ogg WhatsApp + .wav) + index_messages.json
+        └── messages/                         99 audios .ogg (WhatsApp) + index_messages.json
 ```
 
-Le plan détaillé, avec le calendrier et les cases à cocher, est dans `Plan_prototype_repartition_taches.pdf`.
+Le plan détaillé, avec le calendrier et les cases à cocher, est dans `docs/Plan_prototype_repartition_taches.pdf`.
+
+## Tableau de bord et base de données
+
+Le tableau de bord de pilotage fait partie de l'application (`apps/frontend`, espace Pilotage).
+Il ne lit que les vues agrégées de la base : aucune donnée nominative.
+
+Les scripts de la base sont dans **`scripts/`** (Node.js) :
+
+```powershell
+cd scripts
+npm install
+npm run db:init        # schéma, vues, moteur de règles, seed, puis référentiels de donnees_sante/
+npm run db:reference   # référentiels seulement (calendrier PEV, tables OMS, vitamine A)
+npm run gerson:check   # 3 enfants de test et rapport docs/verification_gerson_20nov.md
+```
+
+- Connexion : `scripts/.env.local` (`NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_POOLER_HOST`) et le mot de passe dans `SUPABASE_DB_PASSWORD`, ou toute la chaîne dans `SUPABASE_DB_URL`. Ces fichiers sont ignorés par git.
+- Guide d'intégration de la base : `INTEGRATION_DEV.md` (contrats, RPC, parcours, WhatsApp).
+- Déjà chargé : 23 doses du calendrier, 122 lignes OMS poids, 124 lignes taille,
+  124 lignes IMC, 17 lignes vitamine A / déparasitage, 300 enfants de démonstration,
+  plus 3 enfants de test pour la vérification médicale.
+
 
 ## Livrables de Gerson (référent médical) : qui les reçoit, où les mettre
 

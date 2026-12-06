@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { BadgeCheck, CheckCheck, ChevronLeft, Phone, Video } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
@@ -7,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { heure } from "@/lib/dates";
 import { useStore } from "@/lib/store";
 import type { Enfant, MessageEnvoye, Retour } from "@/lib/types";
-import { cn, masquerTelephone } from "@/lib/utils";
+import { cn, codeCarte, masquerTelephone } from "@/lib/utils";
 import { RETOURS, aDesRetours, audioPour, messageCatalogue, texteMessage } from "@/lib/voix";
 import { LecteurAudio } from "./lecteur-audio";
 
@@ -15,6 +16,8 @@ export function TelephoneWhatsApp({ enfant, className }: { enfant: Enfant; class
   const tous = useStore((s) => s.messages);
   const repondre = useStore((s) => s.repondre);
   const retourner = useStore((s) => s.retourner);
+  const desabonner = useStore((s) => s.desabonner);
+  const desabonne = useStore((s) => s.desabonnes.includes(enfant.id));
   const ecouter = useStore((s) => s.ecouter);
   const fil = useMemo(
     () => tous.filter((m) => m.enfantId === enfant.id).sort((a, b) => a.date.localeCompare(b.date)),
@@ -34,13 +37,7 @@ export function TelephoneWhatsApp({ enfant, className }: { enfant: Enfant; class
           {/* entête WhatsApp */}
           <div className="relative z-10 flex items-center gap-2 bg-[#075e54] px-3 pb-2.5 pt-10 text-white">
             <ChevronLeft className="size-5 opacity-80" />
-            <span className="grid size-9 place-items-center rounded-full bg-[#fbf6ee]">
-              <svg viewBox="0 0 64 64" className="size-6">
-                <path d="M14 20c6-3 12-3 18 1v27c-6-4-12-4-18-1z" fill="#0e5c46" />
-                <path d="M50 20c-6-3-12-3-18 1v27c6-4 12-4 18-1z" fill="#136a4b" />
-                <circle cx="32" cy="13" r="5" fill="#f4b23e" />
-              </svg>
-            </span>
+            <Image src="/images/logo-marque-v2.png" unoptimized alt="" width={72} height={72} className="size-9 shrink-0 rounded-full" />
             <div className="min-w-0 flex-1 leading-tight">
               <p className="flex items-center gap-1 truncate text-[14px] font-semibold">
                 ɖevi ƒe agbalẽ <BadgeCheck className="size-3.5 fill-[#25d366] text-[#075e54]" />
@@ -75,6 +72,8 @@ export function TelephoneWhatsApp({ enfant, className }: { enfant: Enfant; class
                   onRepondre={(c) => repondre(m.id, c)}
                   onRetour={(r) => retourner(m.id, r)}
                   onEcoute={() => ecouter(m.id)}
+                  desabonne={desabonne}
+                  onDesabonner={() => desabonner(enfant.id)}
                 />
               ))}
             </AnimatePresence>
@@ -92,12 +91,16 @@ function Bulle({
   onRepondre,
   onRetour,
   onEcoute,
+  desabonne,
+  onDesabonner,
 }: {
   m: MessageEnvoye;
   enfant: Enfant;
   onRepondre: (c: "1" | "2") => void;
   onRetour: (r: Retour) => void;
   onEcoute: () => void;
+  desabonne: boolean;
+  onDesabonner: () => void;
 }) {
   const cat = messageCatalogue(m.messageId);
   const audio = audioPour(m.messageId, enfant);
@@ -147,7 +150,7 @@ function Bulle({
             <div className="text-[11px] leading-tight">
               <p className="font-display text-[13px] font-bold">{enfant.prenom}</p>
               <p className="opacity-75">Carte de suivi</p>
-              <p className="mt-1 font-mono text-[10px] opacity-90">{enfant.id}</p>
+              <p className="mt-1 font-mono text-[10px] opacity-90">{codeCarte(enfant.id)}</p>
             </div>
           </div>
           <p className="px-1 pt-1.5 text-[11px] text-[#667781]">Montrez cette carte au centre de santé.</p>
@@ -171,6 +174,20 @@ function Bulle({
               {b}
             </button>
           ))}
+        </div>
+      )}
+      {/* Annonce de masse : la famille peut se désabonner en répondant « 0 ». */}
+      {cat.categorie === "Annonce" && (
+        <div className="mt-1 max-w-[86%]">
+          {desabonne ? (
+            <p className="ml-auto w-fit rounded-2xl rounded-tr-sm bg-[#d9fdd3] px-3 py-1.5 text-[13px] font-bold text-[#111b21] shadow-sm">
+              0 <span className="block text-right text-[10px] font-normal text-[#667781]">Plus d&apos;annonces</span>
+            </p>
+          ) : (
+            <button onClick={onDesabonner} className="w-full rounded-xl bg-white py-1.5 text-center text-[12px] font-semibold text-[#128c7e] shadow-sm hover:bg-[#f0fdf4]">
+              0 · Ne plus recevoir les annonces
+            </button>
+          )}
         </div>
       )}
       {attendReponse && (

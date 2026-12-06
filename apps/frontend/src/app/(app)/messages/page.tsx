@@ -2,14 +2,14 @@
 
 import { CheckCheck, Headphones, Megaphone, MessageCircle, PhoneCall, Reply, SearchX } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LecteurAudio } from "@/components/lecteur-audio";
 import { Carte, EntetePage, Indicateur, Onglets, Pagination, Pastille, Recherche, Selecteur, Tableau, Vide, usePagination, type Ton } from "@/components/ui";
 import { dateCourte, heure } from "@/lib/dates";
 import { useStore } from "@/lib/store";
 import type { MessageEnvoye } from "@/lib/types";
 import { pourcent } from "@/lib/utils";
-import { audioPour, messageCatalogue, reponseFamille, texteMessage } from "@/lib/voix";
+import { audioPour, messageCatalogue, nomCentreEnfant, reponseFamille, texteMessage } from "@/lib/voix";
 
 type Filtre = "tous" | "Vaccination" | "reponses" | "Protection" | "Croissance" | "Annonce";
 
@@ -41,18 +41,34 @@ export default function Messages() {
   const router = useRouter();
   const params = useSearchParams();
   const anonyme = session.role === "pilotage";
+
+  // Le pilotage n'a pas de journal : ses chiffres sur les messages sont dans son tableau de bord.
+  useEffect(() => {
+    if (anonyme) router.replace("/pilotage");
+  }, [anonyme, router]);
   const [filtre, setFiltre] = useState<Filtre>((params.get("filtre") as Filtre) ?? "tous");
   const [q, setQ] = useState("");
   const [statut, setStatut] = useState("");
 
   const parId = useMemo(() => new Map(enfants.map((e) => [e.id, e])), [enfants]);
+  const duCentre = useCallback(
+    (enfantId: string | null) => {
+      const e = enfantId ? parId.get(enfantId) : undefined;
+      return !!e && nomCentreEnfant(e) === session.lieu;
+    },
+    [parId, session.lieu],
+  );
   const perimetre = useMemo(
     () =>
       messages
-        .filter((m) => anonyme || m.enfantId === null || parId.get(m.enfantId)?.centre === "be_kpota")
+        .filter(
+          // Une annonce devient un message par famille : la ligne de campagne (sans enfant)
+          // ne sert qu'à l'écran « Annonces envoyées ».
+          (m) => m.enfantId !== null && (anonyme || duCentre(m.enfantId)),
+        )
         // Les retours des mères (question, demande d'aide) ne vont qu'à l'agent de leur centre.
         .map((m) => (anonyme && m.retour ? { ...m, retour: undefined, statut: "ecoute" as const } : m)),
-    [messages, anonyme, parId],
+    [messages, anonyme, duCentre],
   );
 
   const garde = (f: Filtre, m: (typeof perimetre)[number]) =>
@@ -82,7 +98,7 @@ export default function Messages() {
     <>
       <EntetePage
         titre="Journal des messages"
-        description="Chaque vocal envoyé aux familles, à écouter ici sans téléphone."
+        description="Chaque vocal envoyé aux familles, à écouter ici sans téléphone. Cliquez sur un enfant pour voir son dossier."
         ariane={[{ libelle: "Familles" }, { libelle: "Journal des messages" }]}
       />
 
@@ -90,7 +106,7 @@ export default function Messages() {
         <Indicateur libelle="Vocaux envoyés" valeur={individuels.length} icone={MessageCircle} />
         <Indicateur libelle="Écoutés" valeur={`${pourcent(ecoutes, individuels.length)} %`} sous={`${ecoutes} messages`} icone={Headphones} ton="ok" />
         <Indicateur libelle="Réponses des familles" valeur={reponses} icone={Reply} onClick={() => setFiltre("reponses")} />
-        <Indicateur libelle="Annonces" valeur={perimetre.filter((m) => !m.enfantId).length} icone={Megaphone} onClick={() => setFiltre("Annonce")} />
+        <Indicateur libelle="Annonces" valeur={perimetre.filter((m) => messageCatalogue(m.messageId)?.categorie === "Annonce").length} icone={Megaphone} onClick={() => setFiltre("Annonce")} />
       </div>
 
       <Carte>
@@ -181,8 +197,8 @@ export default function Messages() {
                         <Pastille ton={reponseFamille(m)!.ton} point>
                           {reponseFamille(m)!.texte}
                         </Pastille>
-                      ) : m.enfantId === null ? (
-                        <Pastille ton="neutre">Annonce</Pastille>
+                      ) : m.local ? (
+                        <Pastille ton="neutre">{m.enfantId === null ? "Annonce · démo" : "Démo · non envoyé"}</Pastille>
                       ) : m.statut === "ecoute" ? (
                         <Pastille ton="info" icone={CheckCheck}>
                           Écouté

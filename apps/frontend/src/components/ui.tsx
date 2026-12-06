@@ -1,9 +1,13 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Loader2, MoreHorizontal, Search, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Info, Loader2, MoreHorizontal, Search, X, type LucideIcon } from "lucide-react";
 import { animate, motion, useInView, useMotionValue, useTransform } from "motion/react";
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ACCUEIL } from "@/components/shell/nav";
+import { useStore } from "@/lib/store";
 import { cn, couleurDe, initiales } from "@/lib/utils";
 
 /* ------------------------------------------------------------------ boutons */
@@ -199,10 +203,45 @@ export function EntetePage({
   ariane?: { libelle: string; href?: string }[];
   children?: ReactNode;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const role = useStore((s) => s.session?.role);
+  // Pas de retour sur la page d'accueil de chaque rôle.
+  const accueil = Object.values(ACCUEIL).includes(pathname);
+  // « Retour » remonte toujours vers la page parente, jamais via l'historique du navigateur :
+  // router.back() faisait des allers-retours (scan → fiche → scan → fiche…).
+  const retour = () => {
+    const accueilRole = role ? ACCUEIL[role] : "/";
+    const segments = pathname.split("/").filter(Boolean);
+    let cible = accueilRole;
+    if (segments[0] === "enfant") {
+      // Fiche enfant : retour au tableau de bord ou à la liste d'où l'on vient, sinon la liste.
+      cible = "/enfants";
+      try {
+        const avant = sessionStorage.getItem("page-precedente");
+        const chemin = avant?.split("?")[0];
+        if (avant && (chemin === accueilRole || chemin === "/enfants")) cible = avant;
+      } catch {}
+    } else if (segments.length > 1) {
+      cible = "/" + segments.slice(0, -1).join("/");
+    }
+    router.push(cible);
+  };
   return (
     <header className="mb-4">
-      {ariane && (
-        <nav aria-label="Fil d'Ariane" className="mb-1 flex flex-wrap items-center gap-0.5 text-[0.82rem] text-muted">
+      {(ariane || !accueil) && (
+        <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {!accueil && (
+            <button
+              type="button"
+              onClick={retour}
+              className="-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[0.85rem] font-medium text-fg-soft hover:bg-card-muted hover:text-fg"
+            >
+              <ArrowLeft size={16} /> Retour
+            </button>
+          )}
+          {ariane && (
+        <nav aria-label="Fil d'Ariane" className="flex flex-wrap items-center gap-0.5 text-[0.82rem] text-muted">
           {ariane.map((b, i) => (
             <span key={i} className="inline-flex items-center gap-1">
               {i > 0 && <ChevronRight size={14} className="opacity-60" />}
@@ -216,6 +255,8 @@ export function EntetePage({
             </span>
           ))}
         </nav>
+          )}
+        </div>
       )}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
@@ -344,9 +385,81 @@ export function Onglets<T extends string>({
 
 /* ----------------------------------------------------------------- tableau */
 
+/**
+ * Petite bulle d'aide : s'ouvre au survol de l'icône (souris) ou au toucher (téléphone),
+ * se ferme en touchant ailleurs, avec Échap ou en faisant défiler la page.
+ * Position fixe, pour ne pas être coupée par un tableau qui défile.
+ */
+export function Aide({ children, libelle = "Comment ce chiffre est calculé" }: { children: ReactNode; libelle?: string }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [epingle, setEpingle] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const LARGEUR = 272;
+
+  const ouvrir = () => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const left = Math.min(Math.max(r.left + r.width / 2 - LARGEUR / 2, 8), window.innerWidth - LARGEUR - 8);
+    setPos({ top: r.bottom + 6, left });
+  };
+  const fermer = () => {
+    setPos(null);
+    setEpingle(false);
+  };
+
+  useEffect(() => {
+    if (!pos) return;
+    const dehors = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) fermer();
+    };
+    const echap = (e: KeyboardEvent) => e.key === "Escape" && fermer();
+    document.addEventListener("pointerdown", dehors);
+    document.addEventListener("keydown", echap);
+    window.addEventListener("scroll", fermer, true);
+    return () => {
+      document.removeEventListener("pointerdown", dehors);
+      document.removeEventListener("keydown", echap);
+      window.removeEventListener("scroll", fermer, true);
+    };
+  }, [pos]);
+
+  return (
+    <span ref={ref} className="inline-flex align-middle" onMouseEnter={ouvrir} onMouseLeave={() => !epingle && setPos(null)}>
+      <button
+        type="button"
+        aria-label={libelle}
+        aria-expanded={Boolean(pos)}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (epingle) fermer();
+          else {
+            ouvrir();
+            setEpingle(true);
+          }
+        }}
+        className="grid size-5 place-items-center rounded-full text-muted transition-colors hover:bg-card-muted hover:text-fg"
+      >
+        <Info size={14} />
+      </button>
+      {pos && (
+        <span
+          role="tooltip"
+          style={{ top: pos.top, left: pos.left, width: LARGEUR }}
+          className="fixed z-50 block animate-fade-in rounded-lg border border-line bg-card p-3 text-left text-[0.8rem] font-normal normal-case leading-snug tracking-normal whitespace-normal text-fg shadow-lg"
+        >
+          {children}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function Tableau({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("overflow-x-auto", className)}>
+    // `relative` : sans lui, les textes `sr-only` (en absolu) des en-têtes s'échappent du
+    // défilement du tableau et élargissent toute la page sur mobile.
+    <div className={cn("relative overflow-x-auto", className)}>
       <table className="w-full text-left text-[0.9rem] [&_tbody_tr]:border-t [&_tbody_tr]:border-line [&_tbody_tr:hover]:bg-card-muted [&_td]:px-3 [&_td]:py-2 [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2 [&_th]:text-[0.8rem] [&_th]:font-medium [&_th]:text-muted [&_th:first-child]:pl-4 [&_th:last-child]:pr-4 [&_thead]:border-b [&_thead]:border-line [&_thead]:bg-card-muted">
         {children}
       </table>
@@ -559,12 +672,31 @@ export function MenuActions({
   libelle?: string;
 }) {
   const [ouvert, setOuvert] = useState(false);
+  // Position fixe, calculée depuis le bouton : le menu n'est jamais coupé par un tableau
+  // qui défile, et s'ouvre vers le haut s'il manque de place en bas de l'écran.
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number }>({ right: 0 });
   const ref = useFermetureExterieure<HTMLDivElement>(ouvert, () => setOuvert(false));
+  useEffect(() => {
+    if (!ouvert) return;
+    const fermer = () => setOuvert(false);
+    window.addEventListener("scroll", fermer, true);
+    window.addEventListener("resize", fermer);
+    return () => {
+      window.removeEventListener("scroll", fermer, true);
+      window.removeEventListener("resize", fermer);
+    };
+  }, [ouvert]);
   return (
     <div ref={ref} className="relative">
       <button
         onClick={(e) => {
           e.stopPropagation();
+          if (!ouvert) {
+            const r = e.currentTarget.getBoundingClientRect();
+            const hauteur = elements.length * 40 + 16;
+            const right = Math.max(window.innerWidth - r.right, 8);
+            setPos(window.innerHeight - r.bottom < hauteur && r.top > hauteur ? { bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right });
+          }
           setOuvert((o) => !o);
         }}
         aria-label={libelle}
@@ -575,7 +707,7 @@ export function MenuActions({
         <MoreHorizontal size={18} />
       </button>
       {ouvert && (
-        <div role="menu" className="absolute right-0 z-50 mt-1 min-w-52 origin-top-right animate-scale-in overflow-hidden rounded-md border border-line bg-card p-1 shadow-lg">
+        <div role="menu" style={pos} className="fixed z-50 min-w-52 origin-top-right animate-scale-in overflow-hidden rounded-md border border-line bg-card p-1 shadow-lg">
           {elements.map((it, i) =>
             it === "separateur" ? (
               <div key={i} className="my-1 h-px bg-line" />
@@ -637,5 +769,51 @@ export function Chargement({ libelle = "Chargement..." }: { libelle?: string }) 
     <p className="flex items-center gap-2 px-4 py-6 text-muted">
       <Loader2 size={16} className="animate-spin" /> {libelle}
     </p>
+  );
+}
+
+/* ------------------------------------------------------------------ fenêtre */
+
+/** Fenêtre au-dessus de la page (Échap ou clic à côté pour fermer). */
+export function Fenetre({
+  titre,
+  onFermer,
+  children,
+  className,
+}: {
+  titre: ReactNode;
+  onFermer: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  useEffect(() => {
+    const touche = (e: KeyboardEvent) => e.key === "Escape" && onFermer();
+    window.addEventListener("keydown", touche);
+    return () => window.removeEventListener("keydown", touche);
+  }, [onFermer]);
+  // Rendue directement dans <body> : sinon un parent de la page peut la faire passer
+  // sous le bouton de scan flottant (contexte d'empilement).
+  return createPortal(
+    <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:px-3">
+      <div className="absolute inset-0 animate-fade-in bg-black/40" onClick={onFermer} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof titre === "string" ? titre : undefined}
+        className={cn(
+          "relative flex max-h-[92vh] w-full animate-scale-in flex-col overflow-hidden rounded-t-xl border border-line bg-card shadow-2xl sm:max-w-lg sm:rounded-lg",
+          className,
+        )}
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <h2 className="text-[1rem] font-semibold">{titre}</h2>
+          <button onClick={onFermer} className="grid size-8 place-items-center rounded-md text-muted hover:bg-card-muted hover:text-fg" aria-label="Fermer">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="overflow-y-auto pb-[env(safe-area-inset-bottom)]">{children}</div>
+      </div>
+    </div>,
+    document.body,
   );
 }

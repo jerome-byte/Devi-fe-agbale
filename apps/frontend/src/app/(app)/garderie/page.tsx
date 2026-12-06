@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, ChevronRight, FileX2, Ruler, ScanLine, Sparkles, UserCheck, Users } from "lucide-react";
+import { Baby, Check, ChevronRight, Ruler, ScanLine, Sparkles, UserCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Personne } from "@/components/enfant-ui";
 import { useEnfantsDuPerimetre } from "@/components/shell/compteurs";
+import { SignalementsGarderie } from "@/components/signalement";
 import { Avatar, Carte, CarteEntete, Indicateur, LienBouton, Pagination, Recherche, Tableau, Vide, usePagination } from "@/components/ui";
 import { ageMois, dateLongue, libelleAge } from "@/lib/dates";
 import { alertesEnfant } from "@/lib/regles";
@@ -21,10 +22,9 @@ export default function Garderie() {
 
   const inscrits = useMemo(() => [...perimetre].sort((a, b) => a.prenom.localeCompare(b.prenom)), [perimetre]);
   const presents = inscrits.filter((e) => e.presences.includes(auJour));
-  const avecAlertes = useMemo(() => inscrits.map((e) => ({ e, a: alertesEnfant(e, auJour) })), [inscrits, auJour]);
+  const avecAlertes = useMemo(() => inscrits.map((e) => ({ e, a: alertesEnfant(e, auJour, "educatrice") })), [inscrits, auJour]);
   const mesures = avecAlertes.filter((x) => x.a.some((a) => a.type === "pesee" || a.type === "croissance")).map((x) => x.e);
   const depistages = avecAlertes.filter((x) => x.a.some((a) => a.type === "depistage")).map((x) => x.e);
-  const actes = avecAlertes.filter((x) => x.a.some((a) => a.type === "acte")).map((x) => x.e);
 
   const visibles = inscrits.filter((e) => !q || `${e.prenom} ${e.nom}`.toLowerCase().includes(q.toLowerCase()));
   const pag = usePagination(visibles, 24, q);
@@ -39,16 +39,25 @@ export default function Garderie() {
             {session.lieu} · {presents.length} enfant{presents.length > 1 ? "s" : ""} arrivé{presents.length > 1 ? "s" : ""} sur {inscrits.length}.
           </p>
         </div>
-        <LienBouton href="/scan" icone={ScanLine}>
-          Scanner une arrivée
-        </LienBouton>
+        <div className="flex flex-wrap gap-2">
+          <LienBouton href="/scan" variante="secondaire" icone={ScanLine}>
+            Scanner une arrivée
+          </LienBouton>
+          <LienBouton href="/inscription" icone={Baby}>
+            Inscrire un enfant
+          </LienBouton>
+        </div>
       </header>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-3">
         <Indicateur libelle="Enfants inscrits" valeur={inscrits.length} icone={Users} href="/enfants" />
         <Indicateur libelle="Présents aujourd'hui" valeur={presents.length} sous={`${inscrits.length ? Math.round((presents.length / inscrits.length) * 100) : 0} % de l'effectif`} icone={UserCheck} ton="ok" />
         <Indicateur libelle="Mesures à faire" valeur={mesures.length} sous="Poids et taille du mois" icone={Ruler} ton={mesures.length ? "warn" : "neutre"} />
-        <Indicateur libelle="Sans acte de naissance" valeur={actes.length} sous="Aider la famille" icone={FileX2} ton={actes.length ? "warn" : "neutre"} />
+      </div>
+
+      {/* En tête de page : un problème en cours passe avant les arrivées et les mesures. */}
+      <div className="mb-4 empty:hidden">
+        <SignalementsGarderie enfants={inscrits} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
@@ -100,7 +109,6 @@ export default function Garderie() {
             )}
           </Carte>
           <ListeSimple titre="Dépistages à faire" icone={Sparkles} items={depistages} auJour={auJour} />
-          <ListeSimple titre="Sans acte de naissance" icone={FileX2} items={actes} auJour={auJour} />
         </div>
       </div>
     </>

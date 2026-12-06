@@ -1,0 +1,268 @@
+===============================================================================
+ɖEVI ƒE AGBALẽ — Hack4Children 2026 (UNICEF Togo)
+Corrections et travaux du 21 novembre 2026
+===============================================================================
+
+Fichier récapitulatif de la journée : application, backend, base de données,
+documents, vérifications chiffrées, points restés ouverts, liste des commits.
+
+Tout est commité et poussé sur master (dépôt jerome-byte/Devi-fe-agbale).
+
+
+-------------------------------------------------------------------------------
+1. APPLICATION (apps/frontend)
+-------------------------------------------------------------------------------
+
+1.1 Avance rapide remise à zéro
+    Avant : le décalage de jours survivait à la déconnexion et au rechargement ;
+    on rouvrait la démo plusieurs jours dans le futur.
+    Après : `deconnecter()` remet decalageJours à 0, et `onRehydrateStorage`
+    le remet à 0 à chaque ouverture de l'application.
+    Fichier : src/lib/store.ts
+
+1.2 Guide de démonstration réparé
+    Avant : passer à l'étape Pilotage déconnectait et vidait `dernierInscrit` ;
+    les étapes 2 et 3 renvoyaient vers la page d'inscription.
+    Après : `dernierInscrit` est conservé à la déconnexion (c'est un identifiant
+    de démonstration, pas une donnée personnelle).
+    Fichier : src/lib/store.ts
+
+1.3 Journal : annonces et orientations honnêtes
+    Avant : une annonce ou une orientation préparée dans le navigateur affichait
+    « Envoyé » alors que rien n'était parti, et comptait dans les messages non
+    écoutés (donc dans le score de risque).
+    Après : ces messages portent un drapeau `local`, s'affichent « Démo · non
+    envoyé » (ou « Annonce · démo ») et sont exclus du score de risque.
+    Fichiers : src/lib/types.ts, src/lib/store.ts, src/lib/indicateurs.ts,
+               src/app/(app)/messages/page.tsx, src/components/carnet.tsx
+
+1.4 Journal réservé à l'agent de santé
+    Avant : l'éducatrice pouvait ouvrir /messages en tapant l'URL.
+    Après : /messages et /messages/* renvoient tout autre rôle sur son accueil
+    (éducatrice -> /garderie, pilotage -> /pilotage).
+    Fichier : src/components/app-shell.tsx
+
+1.5 Dépistage : pas de fausse confirmation
+    Avant : cliquer « À orienter » affichait « Orienté vers un spécialiste » même
+    si l'envoi échouait.
+    Après : si le backend refuse, la marque est retirée et le bandeau d'erreur
+    s'affiche. Une orientation réussie reste affichée après rechargement.
+    Fichier : src/lib/store.ts
+
+1.6 Périmètre de l'éducatrice
+    Avant : la session prenait le nom du centre de santé avant celui de la
+    garderie, ce qui pouvait vider sa liste d'enfants.
+    Après : pour le rôle éducatrice, `lieu` prend d'abord le nom de sa garderie.
+    Fichier : src/lib/base.ts
+
+1.7 Annonces vocales envoyées pour de vrai
+    Avant : l'annonce ne quittait pas le navigateur du pilotage ; le total
+    « Annonces » restait à 0 chez l'agent et aucune mère ne recevait rien.
+    Après : `POST /app/annonces` crée un message par famille ciblée. La trace de
+    campagne et le message de succès n'apparaissent qu'après l'accord du backend,
+    avec son compte réel de familles ; en cas d'échec, bandeau d'erreur et rien
+    n'est enregistré.
+    Fichiers : src/lib/store.ts, src/app/(app)/pilotage/annonces/page.tsx,
+               src/app/api/backend/[...chemin]/route.ts
+
+1.8 Vocal d'orientation envoyé pour de vrai
+    Après un dépistage « à orienter », un vrai message `orientation` est créé en
+    base : il apparaît dans le journal de l'agent et sur le téléphone de la mère.
+    Éducatrice comme agent n'avaient auparavant qu'une ligne locale.
+    Fichiers : src/lib/store.ts, apps/backend/app/routes_app.py
+
+1.9 Compteurs du journal
+    La ligne de campagne n'apparaît plus dans le journal en mode base, et le
+    compteur « Annonces » compte désormais les vrais messages (et non les lignes
+    de campagne à enfant vide).
+    Fichier : src/app/(app)/messages/page.tsx
+
+1.10 Pilotage : total des alertes
+    Nouvelle première ligne du bloc « Signaux à suivre » : « alertes ouvertes au
+    total », qui n'existait nulle part dans l'interface.
+    Fichiers : src/lib/pilotage.ts, src/app/(app)/pilotage/page.tsx
+
+1.11 Carte de suivi imprimée en couleur
+    Avant : le bleu de la carte disparaissait à l'impression (les navigateurs
+    suppriment les fonds colorés par défaut).
+    Après : `print-color-adjust: exact` en impression, et page A4 avec 12 mm de
+    marge (@page).
+    Fichier : src/app/globals.css
+
+
+-------------------------------------------------------------------------------
+2. BACKEND (apps/backend)
+-------------------------------------------------------------------------------
+
+2.1 POST /app/enfants/{enfant_id}/orientation
+    Crée le vocal d'orientation d'un enfant (un message par enfant, avec son
+    responsable principal). En simulation : statut « sent » ; en réel : message
+    « scheduled » confié à l'envoyeur.
+
+2.2 POST /app/annonces
+    Crée un message par famille ciblée (zone nommée, ou tout le district si la
+    zone est nulle). Retourne le nombre de familles réellement touchées.
+
+2.3 Relais Next (/api/backend)
+    `app/annonces` est autorisé au rôle pilotage uniquement ; `app/*` reste
+    réservé aux agents et éducatrices. L'ordre des règles a été ajusté pour que
+    le pilotage ne soit pas bloqué par la règle générale.
+
+2.4 Plus de requêtes sans session
+    `rafraichir()` s'arrête s'il n'y a pas de session : fin des erreurs 401 dans
+    la console après une déconnexion (le rafraîchissement tourne toutes les 15 s).
+
+
+-------------------------------------------------------------------------------
+3. BASE DE DONNÉES (scripts rejoués dans le SQL Editor Supabase)
+-------------------------------------------------------------------------------
+
+3.1 sql/08_alertes_croissance.sql  (nouveau)
+    Contexte : la vue de croissance annonçait 33 enfants « à surveiller » et 8
+    « à orienter », mais seules 7 alertes growth_surveiller et 1 growth_orient
+    existaient. Cause : la règle R7 ne traite que les pesées de moins de 45 jours
+    et saute les enfants ayant déjà une alerte de stagnation.
+    Résultat : +35 alertes (7 growth_orient, 28 growth_surveiller) -> 8 et 33,
+    exactement les statuts. Idempotent.
+
+3.2 sql/02_views.sql : v_child_risk corrigée
+    Les annonces et les orientations ne comptent plus comme « messages non
+    écoutés ». Sans ce correctif, diffuser une annonce à 300 familles faisait
+    bondir le score de risque de tout le district
+    (constaté : 82 -> 128 enfants à risque élevé).
+
+3.3 sql/09_reset_demo.sql  (nouveau)
+    Purge des annonces du pilotage et des vocaux d'orientation, seules familles
+    de messages créées hors du seed. Rejouable avant chaque répétition.
+
+3.4 Remise à zéro exécutée
+    Messages envoyés : 1 283 -> 556
+    Taux d'écoute    : 26,8 % -> 61,2 %
+    Enfants à risque : 128 -> 82
+
+3.5 sql/05_demo.sql rejoué
+    Kossi recalé sur la date du jour : né le 17/08/2026 (96 jours), contacts 1
+    à 3 faits, prochain rendez-vous à J+2, deux pesées à 5,2 kg (stagnation),
+    messages et alertes effacés.
+
+3.6 Nettoyage des enfants de test
+    8 enfants supprimés : 5 inscriptions d'essai (3 Kossi, 1 Kodjo, 1 Yao) et
+    les 3 enfants de test médicaux (qr_token gerson-test-1/2/3).
+    Total : 308 -> 300 enfants.
+
+
+-------------------------------------------------------------------------------
+4. DOCUMENTS (docs/)
+-------------------------------------------------------------------------------
+
+4.1 Plan du prototype (docx + pdf)
+    - Le déparasitage quitte « à faire maintenant » et passe à la finale, avec
+      sa chaîne complète : enregistrer le vocal, catalogue, prononciation,
+      notebook de génération, audio:sync, correspondance DEPARASITAGE dans
+      catalogue.py, redéploiement, essai.
+    - Nouveau point finale : « Dépistage partagé avec l'agent de santé »
+      (alerte referral côté agent).
+    - Case de Jérôme « Enregistrer l'audio du déparasitage » passée au 10 déc.
+
+4.2 Storyboard vidéo (png + pdf)
+    Deux notes ajoutées en bas de l'image, sans toucher au schéma :
+    - la garderie est une autre structure que celle des scènes 1, 3, 5 et 7 ;
+    - envoyer l'annonce sur la zone Baguida, jamais sur tout le district.
+
+4.3 Schéma du parcours de la plateforme (png + pdf, nouveau)
+    Cinq temps : Inscription, La famille, La garderie, L'agent de santé,
+    Le pilotage. Aucun nom de structure, rôles seulement, et l'idée d'une même
+    commune avec un seul dossier par enfant.
+
+4.4 Animation du parcours (html + gif + aperçu png, nouveau)
+    Dix scènes de 3 secondes : de la mère qui arrive à la maternité jusqu'au
+    pilotage. Fichier HTML autonome (à filmer à l'écran pour obtenir un MP4),
+    plus un GIF de 28 secondes pour le partage.
+
+4.5 Présentation (pptx, nouveau) — 11 diapositives
+    Titre, problème, solution, parcours, inscription + voix, espace agent,
+    garderie, courbe et stagnation, pilotage, démonstration (avec un cadre
+    pointillé pour le lien vidéo), suite.
+    Les 7 captures utilisées sont rangées dans docs/depot/captures/.
+
+4.6 README.md
+    Ligne « Audio du déparasitage (21 nov.) » remplacée par un renvoi à la finale.
+
+4.7 INTEGRATION_DEV.md — points ouverts
+    - Le seed ne contient pas de taille (300 enfants sans courbe taille/IMC) ;
+      l'enfant de démonstration et les mesures saisies, eux, en ont.
+    - Points corrigés au passage : « les 3 enfants de test » (supprimés),
+      « politiques RLS à écrire » (les écritures passent par le backend),
+      « score de risque non détaillé » (v_risk_by_zone est affichée).
+    - Précision : les deux centres avec audio sont un choix.
+
+4.8 sql/README.md
+    Sections ajoutées pour 08 (rattrapage des alertes) et 09 (remise à zéro).
+
+
+-------------------------------------------------------------------------------
+5. CHIFFRES APRÈS REMISE À ZÉRO (source : v_kpis)
+-------------------------------------------------------------------------------
+
+    Enfants suivis .................. 300
+    Couverture vaccinale ............ 75,9 %
+    Abandon Penta 1 -> 3 ............ 24,0 %
+    Actes de naissance manquants .... 49
+    Messages écoutés ................ 62,9 %
+    Enfants à risque élevé .......... 82
+    Alertes ouvertes ................ 129
+    Croissance signalée ............. 8,0 %
+
+    Zone la plus en difficulté : Baguida (76,9 % d'enfants à risque élevé,
+    55,6 % de couverture). Zone la plus forte : Bè-Kpota (91,7 % de couverture).
+
+
+-------------------------------------------------------------------------------
+6. POINTS RESTÉS OUVERTS (assumés, documentés)
+-------------------------------------------------------------------------------
+
+6.1 Déparasitage sans audio
+    Le message est produit par la règle R11, l'envoi échoue faute
+    d'enregistrement. Reporté à la finale.
+
+6.2 Le seed ne contient pas de taille
+    Les 300 enfants fictifs n'ont qu'une courbe de poids ; ni z-score de taille,
+    ni IMC. L'enfant de démonstration a deux mesures avec taille.
+
+6.3 Le dépistage ne remonte pas en alerte chez l'agent
+    Une orientation envoie un vocal et laisse une trace dans le journal, mais
+    aucune alerte n'est créée : le dossier de l'agent affiche encore le dépistage
+    « à faire ». Ajouté à la finale (alerte referral).
+
+6.4 Présences de garderie dans le navigateur
+    Le pointage reste dans le localStorage : il disparaît à la déconnexion.
+    Prévu en base pour la finale.
+
+6.5 WhatsApp en simulation
+    Décision d'équipe : le prototype reste en simulation. Les vocaux s'écoutent
+    dans le téléphone reconstitué, rien ne part sur un vrai mobile.
+
+
+-------------------------------------------------------------------------------
+7. COMMITS DU 21 NOVEMBRE 2026
+-------------------------------------------------------------------------------
+
+    ef0db85  08:10  ajout du schema de la video
+    fabdbfe  09:55  décalage, guide de démo, alertes, journal
+    6837378  10:43  annonces et orientations par le backend ; total des alertes
+    920acc2  10:47  annonce : succès et trace après l'accord du backend
+    5e9e4a1  11:05  éducatrice : le périmètre est sa garderie
+    a295695  11:44  journal réservé à l'agent ; dépistage : retour en arrière
+    2be37e7  11:47  plan : dépistage partagé avec l'agent
+    416734c  12:07  score de risque ; remise à zéro de la démo
+    74659f8  12:37  plan et README : déparasitage en finale
+    20ebdea  13:27  INTEGRATION_DEV ; storyboard, schéma, animation
+    cd42d98  13:34  mise à jour du README
+    e8168c0  14:11  carte de suivi : fonds imprimés et page A4
+
+    Soit 12 commits. Arbre de travail propre, master aligné sur origin/master.
+
+
+===============================================================================
+Fin du récapitulatif.
+===============================================================================

@@ -1,11 +1,13 @@
 import {
   BarChart3,
   Baby,
+  Building2,
   LayoutDashboard,
   Megaphone,
   MessageCircle,
   ScanLine,
   Store,
+  UserCog,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -35,14 +37,21 @@ export const NAV: SectionNav[] = [
     liens: [
       { href: "/enfants", libelle: "Enfants", icone: Users, roles: ["agent", "educatrice"], compteur: "urgents", motsCles: "liste carnet retard" },
       { href: "/scan", libelle: "Scanner une carte", icone: ScanLine, roles: ["agent", "educatrice"], motsCles: "qr code caméra" },
-      { href: "/inscription", libelle: "Inscrire un enfant", icone: Baby, roles: ["agent"], motsCles: "nouveau naissance" },
+      { href: "/inscription", libelle: "Inscrire un enfant", icone: Baby, roles: ["agent", "educatrice"], motsCles: "nouveau naissance" },
     ],
   },
   {
     titre: "Familles",
     liens: [
-      { href: "/messages", libelle: "Messages", icone: MessageCircle, roles: ["agent", "pilotage"], compteur: "reponses", motsCles: "vocal whatsapp audio éwé" },
+      { href: "/messages?filtre=reponses", libelle: "Messages", icone: MessageCircle, roles: ["agent"], compteur: "reponses", motsCles: "vocal whatsapp audio éwé" },
       { href: "/pilotage/annonces", libelle: "Annonces vocales", icone: Megaphone, roles: ["pilotage"], motsCles: "campagne vitamine" },
+    ],
+  },
+  {
+    titre: "Administration",
+    liens: [
+      { href: "/pilotage/structures", libelle: "Structures", icone: Building2, roles: ["pilotage"], motsCles: "hôpital centre garderie créer" },
+      { href: "/pilotage/comptes", libelle: "Comptes", icone: UserCog, roles: ["pilotage"], motsCles: "agent éducatrice utilisateur mot de passe désactiver" },
     ],
   },
 ];

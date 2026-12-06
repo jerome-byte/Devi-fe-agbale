@@ -80,7 +80,7 @@ Les erreurs de lecture ou d'écriture s'affichent dans un bandeau rouge en haut 
 | `BACKEND_URL ou BACKEND_TOKEN non configuré` | variables absentes sur Vercel : les ajouter puis redéployer |
 | `Backend (401) : jeton invalide` | `BACKEND_TOKEN` différent de `ADMIN_TOKEN` sur Render |
 | `backend injoignable` | le service Render dort : attendre une minute et recommencer |
-| `Lecture des enfants : column weigh_ins.height_cm does not exist` | `apps/backend/sql/07_app.sql` n'a pas été passé |
+| `Lecture des enfants : column weigh_ins.height_cm does not exist` | `sql/07b_app.sql` n'a pas été passé |
 | `Lecture des enfants : permission denied` | la sécurité (RLS) est activée sans droit de lecture pour `anon` : Cherif doit ajouter une règle `select` pour ce rôle |
 | `centre « sylvanus_olympio » absent de la table health_centers` | le seed de Cherif n'a pas encore ce centre |
 | Construction : `[sync-voix] dossier voix introuvable` | option « Include files outside the root directory » désactivée (étape 2) |

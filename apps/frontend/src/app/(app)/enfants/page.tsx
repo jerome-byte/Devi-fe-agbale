@@ -3,20 +3,20 @@
 import { Check, Download, Eye, Phone, ScanLine, SearchX, UserPlus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Alertes, Personne } from "@/components/enfant-ui";
+import { Alertes, PastilleRisque, Personne } from "@/components/enfant-ui";
 import { useEnfantsDuPerimetre } from "@/components/shell/compteurs";
 import { Bouton, Carte, EntetePage, LienBouton, MenuActions, Onglets, Pagination, Recherche, Selecteur, Tableau, Vide, usePagination } from "@/components/ui";
 import { ageMois, dateSansAnnee, libelleAge, relatif } from "@/lib/dates";
 import { prioriser, type TypeAlerte } from "@/lib/regles";
 import { useAuJour, useStore } from "@/lib/store";
-import { cn } from "@/lib/utils";
+import { cn, codeCarte } from "@/lib/utils";
 
 type Filtre = "tous" | "urgent" | "demandes" | "vaccin" | "croissance" | "acte" | "jour" | "presents";
 
 const TYPES: Partial<Record<Filtre, TypeAlerte[]>> = {
   demandes: ["aide", "question"],
   vaccin: ["retard", "retard_grave", "empechement", "perdu"],
-  croissance: ["croissance", "pesee"],
+  croissance: ["croissance", "pesee", "specialiste"],
   acte: ["acte"],
   jour: ["aujourdhui"],
 };
@@ -38,7 +38,8 @@ export default function Enfants() {
   const params = useSearchParams();
   const educ = session.role === "educatrice";
   const base = useEnfantsDuPerimetre();
-  const liste = useMemo(() => prioriser(base, auJour), [base, auJour]);
+  // Agent : classée par score de risque d'abandon (base), puis par urgence des alertes.
+  const liste = useMemo(() => prioriser(base, auJour, educ ? "educatrice" : "agent"), [base, auJour, educ]);
 
   const initial = (params.get("filtre") as Filtre) ?? "tous";
   const [filtre, setFiltre] = useState<Filtre>(initial);
@@ -71,7 +72,8 @@ export default function Enfants() {
   const quartiers = [...new Set(base.map((e) => e.quartier))].sort();
   const aDesFiltres = !!(q || quartier || tranche);
 
-  const onglets = (educ ? (["tous", "presents", "croissance", "acte"] as Filtre[]) : (["tous", "urgent", "demandes", "jour", "vaccin", "croissance", "acte"] as Filtre[])).map((f) => ({
+  // L'acte de naissance reste du ressort de l'agent de santé : pas d'onglet ni de colonne pour la garderie.
+  const onglets = (educ ? (["tous", "presents", "croissance"] as Filtre[]) : (["tous", "urgent", "demandes", "jour", "vaccin", "croissance", "acte"] as Filtre[])).map((f) => ({
     valeur: f,
     libelle: { tous: "Tous", urgent: "À appeler", demandes: "Demandes des mères", jour: "Vaccin aujourd'hui", vaccin: "Vaccins en retard", croissance: "Croissance", acte: "Sans acte", presents: "Présents aujourd'hui" }[f],
     compte: liste.filter((x) => correspond(f, x)).length,
@@ -79,7 +81,7 @@ export default function Enfants() {
 
   const exporter = () => {
     const lignes = [
-      ["Code", "Prénom", "Nom", "Âge", "Quartier", "Mère", "Téléphone", "Alertes"],
+      ["Code", "Prénom", "Nom", "Âge", "Quartier", "Mère", "Téléphone", "Risque", "Alertes"],
       ...filtres.map((x) => [
         x.enfant.id,
         x.enfant.prenom,
@@ -88,6 +90,7 @@ export default function Enfants() {
         x.enfant.quartier,
         x.enfant.mere.nom,
         x.enfant.mere.telephone,
+        x.risque ?? "",
         x.alertes.map((a) => a.titre).join(" ; "),
       ]),
     ];
@@ -103,7 +106,7 @@ export default function Enfants() {
     <>
       <EntetePage
         titre={educ ? "Enfants de la garderie" : "Enfants suivis"}
-        description={`${base.length} enfants · ${session.lieu}`}
+        description={`${base.length} enfants · ${session.lieu} · Cliquez sur un enfant pour voir son dossier.`}
         ariane={[{ libelle: "Suivi des enfants" }, { libelle: "Enfants" }]}
         actions={
           educ ? (
@@ -172,21 +175,22 @@ export default function Enfants() {
                 <th>Enfant</th>
                 <th className="hidden lg:table-cell">Quartier</th>
                 {educ ? <th>Arrivée</th> : <th className="hidden md:table-cell">Prochain vaccin</th>}
+                {!educ && <th>Risque</th>}
                 <th>Suivi</th>
-                {!educ && <th className="hidden xl:table-cell">Mère</th>}
+                <th className="hidden xl:table-cell">{educ ? "Parents" : "Mère"}</th>
                 <th className="w-10">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {elements.map(({ enfant: e, alertes, prochain }) => {
-                const visibles = educ ? alertes.filter((a) => ["acte", "pesee", "depistage", "croissance"].includes(a.type)) : alertes;
+              {elements.map(({ enfant: e, alertes, prochain, risque }) => {
+                const visibles = educ ? alertes.filter((a) => ["pesee", "depistage", "croissance"].includes(a.type)) : alertes;
                 const present = e.presences.includes(auJour);
                 return (
                   <tr key={e.id} className="cursor-pointer" onClick={() => router.push(`/enfant/${e.id}`)}>
                     <td className="min-w-56">
-                      <Personne enfant={e} sous={`${libelleAge(e.naissance, auJour)} · ${e.id}`} />
+                      <Personne enfant={e} sous={`${libelleAge(e.naissance, auJour)} · ${codeCarte(e.id)}`} />
                     </td>
                     <td className="hidden whitespace-nowrap text-fg-soft lg:table-cell">{e.quartier}</td>
                     {educ ? (
@@ -210,7 +214,7 @@ export default function Enfants() {
                               {prochain.libelle}, {dateSansAnnee(prochain.date)}
                             </span>
                             <span className="block text-[0.82rem] text-muted">
-                              {prochain.joursRetard > 90 ? "Jamais fait, perdu de vue" : prochain.joursRetard ? `${prochain.joursRetard} j de retard` : relatif(prochain.date, auJour)}
+                              {prochain.joursRetard > 60 ? "Jamais fait, perdu de vue" : prochain.joursRetard ? `${prochain.joursRetard} j de retard` : relatif(prochain.date, auJour)}
                             </span>
                           </>
                         ) : (
@@ -218,15 +222,27 @@ export default function Enfants() {
                         )}
                       </td>
                     )}
+                    {!educ && (
+                      <td className="whitespace-nowrap">
+                        <PastilleRisque risque={risque} />
+                      </td>
+                    )}
                     <td>
                       <Alertes alertes={visibles} />
                     </td>
-                    {!educ && <td className="hidden whitespace-nowrap text-fg-soft xl:table-cell">{e.mere.nom}</td>}
+                    <td className="hidden whitespace-nowrap xl:table-cell">
+                      <span className="block text-fg-soft">{e.mere.nom}</span>
+                      {educ && e.mere.telephone && (
+                        <a href={`tel:${e.mere.telephone.replaceAll(" ", "")}`} onClick={(ev) => ev.stopPropagation()} className="text-[0.82rem] text-brand-fg hover:underline">
+                          {e.mere.telephone}
+                        </a>
+                      )}
+                    </td>
                     <td onClick={(ev) => ev.stopPropagation()}>
                       <MenuActions
                         elements={[
                           { libelle: "Ouvrir le carnet", icone: Eye, onClick: () => router.push(`/enfant/${e.id}`) },
-                          ...(!educ ? [{ libelle: "Appeler la mère", icone: Phone, onClick: () => (window.location.href = `tel:${e.mere.telephone.replaceAll(" ", "")}`) }] : []),
+                          { libelle: educ ? "Appeler les parents" : "Appeler la mère", icone: Phone, onClick: () => (window.location.href = `tel:${e.mere.telephone.replaceAll(" ", "")}`) },
                         ]}
                       />
                     </td>

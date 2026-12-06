@@ -64,9 +64,9 @@ async def pool():
     await pool.open()
     async with pool.connection() as conn:
         await conn.execute((ICI / "schema_test.sql").read_text())
-        await conn.execute((ICI.parent / "sql" / "05_whatsapp.sql").read_text())
-        await conn.execute((ICI.parent / "sql" / "08_fenetre_whatsapp.sql").read_text())
-        await conn.execute((ICI.parent / "sql" / "09_retours_familles.sql").read_text())
+        await conn.execute((ICI.parents[2] / "sql" / "05b_whatsapp.sql").read_text())
+        for script in ("27_fenetre_whatsapp", "28_retours_familles"):
+            await conn.execute((ICI.parents[2] / "sql" / f"{script}.sql").read_text())
         await conn.execute(
             """
             insert into health_centers values (1, 'Centre de santé de Bè-Kpota'), (2, 'Centre de santé de Hanoukopé');
@@ -109,7 +109,7 @@ async def _statuts(pool):
 
 
 async def test_circuit_complet(pool):
-    settings = Settings(database_url=URL, destinataires_autorises=f"{AMA},{ENYONAM}")
+    settings = Settings(database_url=URL, whatsapp_mode="live", destinataires_autorises=f"{AMA},{ENYONAM}")
     client = FauxClient()
     catalogue = Catalogue(RACINE_DEPOT)
 
@@ -159,7 +159,7 @@ async def test_circuit_complet(pool):
 
 async def test_fenetre_fermee_invitation_puis_vocal(pool):
     settings = Settings(
-        database_url=URL, destinataires_autorises=AMA, whatsapp_modele_invitation="vocal_en_attente"
+        database_url=URL, whatsapp_mode="live", destinataires_autorises=AMA, whatsapp_modele_invitation="vocal_en_attente"
     )
     client = FauxClient()
     catalogue = Catalogue(RACINE_DEPOT)
@@ -197,7 +197,7 @@ async def test_fenetre_fermee_invitation_puis_vocal(pool):
 async def test_fenetre_fermee_malgre_la_base(pool):
     """Meta répond 131047 alors que la base croyait la fenêtre ouverte : on invite au lieu d'échouer."""
     settings = Settings(
-        database_url=URL, destinataires_autorises=AMA, whatsapp_modele_invitation="vocal_en_attente"
+        database_url=URL, whatsapp_mode="live", destinataires_autorises=AMA, whatsapp_modele_invitation="vocal_en_attente"
     )
     await enregistrer_entrants(pool, {AMA: 0})
     client = ClientFenetreFermee()
@@ -209,7 +209,7 @@ async def test_fenetre_fermee_malgre_la_base(pool):
 
 async def test_invitation_non_remise(pool):
     settings = Settings(
-        database_url=URL, destinataires_autorises=AMA, whatsapp_modele_invitation="vocal_en_attente"
+        database_url=URL, whatsapp_mode="live", destinataires_autorises=AMA, whatsapp_modele_invitation="vocal_en_attente"
     )
     client = FauxClient()
     await envoyer_lot(pool, Catalogue(RACINE_DEPOT), client, settings)
@@ -223,7 +223,7 @@ async def test_invitation_non_remise(pool):
 
 async def test_sans_modele_le_vocal_part_directement(pool):
     """Sans WHATSAPP_MODELE_INVITATION (numéro de test), comportement inchangé."""
-    settings = Settings(database_url=URL, destinataires_autorises=AMA)
+    settings = Settings(database_url=URL, whatsapp_mode="live", destinataires_autorises=AMA)
     rapport = await envoyer_lot(pool, Catalogue(RACINE_DEPOT), FauxClient(), settings)
     assert (rapport.envoyes, rapport.invites) == (2, 0)
 
@@ -235,7 +235,7 @@ async def _demandes(pool):
 
 
 async def test_retours_des_familles(pool):
-    settings = Settings(database_url=URL, destinataires_autorises=AMA)
+    settings = Settings(database_url=URL, whatsapp_mode="live", destinataires_autorises=AMA)
     client = FauxClient()
     await envoyer_lot(pool, Catalogue(RACINE_DEPOT), client, settings)
     # wamid.boutons2 : boutons de retour du rappel J-1 ; wamid.boutons4 : boutons 1 / 2 de MISSED_3

@@ -52,6 +52,19 @@ export function Personne({ enfant, sous, lien = true }: { enfant: Enfant; sous?:
   );
 }
 
+/** Score de risque d'abandon (vue v_child_risk) : élevé à 10 ou plus, moyen de 5 à 9. */
+export function PastilleRisque({ risque }: { risque: number | null | undefined }) {
+  if (risque === null || risque === undefined) return <span className="text-[0.85rem] text-muted">-</span>;
+  const ton: Ton = risque >= 10 ? "danger" : risque >= 5 ? "warn" : "neutre";
+  return (
+    <Pastille ton={ton} taille="sm" className="tnum">
+      <span title="Score de risque d'abandon : 3 points par rendez-vous manqué, 2 sans acte de naissance, 2 si la courbe stagne, 1 par vocal non écouté (3 au plus), 1 si la famille habite à plus de 4 km">
+        {risque >= 10 ? "Élevé" : risque >= 5 ? "Moyen" : "Faible"} · {risque}
+      </span>
+    </Pastille>
+  );
+}
+
 export function Alertes({ alertes, max = 2 }: { alertes: Alerte[]; max?: number }) {
   if (!alertes.length) return <span className="text-[0.85rem] text-muted">Rien à signaler</span>;
   return (

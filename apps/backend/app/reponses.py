@@ -2,6 +2,10 @@
 
 - Réponse de la famille « 1 » / « 2 » à `manque_3j` : enregistrée sur la ligne MISSED_3,
   puis `reponse_vient` ou `reponse_empechement` est mis en file d'envoi.
+- Réponse « 1 » / « 2 » à « Avez-vous pu le faire ? » (NUTRITION_SUIVI, conseil nutrition de
+  la semaine) : enregistrée sur ce message, sans message en retour ni alerte.
+- Réponse « 0 » : la famille ne veut plus recevoir les annonces de masse (désabonnement,
+  sql/19_annonces.sql). Les rappels de vaccins de son enfant continuent.
 - Retour sur un vocal d'information (« J'ai compris », « J'ai une question »,
   « J'ai besoin d'aide ») : enregistré sur le message ; une question ou une demande
   d'aide crée une demande pour l'agent du centre de l'enfant (`family_requests`).
@@ -149,8 +153,8 @@ def lire_evenements(payload: dict) -> Evenements:
                     continue
                 bouton = _valeur(message)
                 contexte = message.get("context", {}).get("id")
-                if bouton in ("1", "2"):
-                    # Bouton du vocal « vaccin manqué », ou chiffre tapé.
+                if bouton in ("0", "1", "2"):
+                    # Boutons 1 / 2 d'une question, chiffre tapé, ou 0 (désabonnement des annonces).
                     ev.reponses.append(Reponse(telephone, int(bouton), contexte))
                 elif message.get("type") == "interactive" and bouton in IDS_RETOUR:
                     # Bouton seulement : un mot tapé (« aide »...) n'est pas un retour fiable.
@@ -173,13 +177,16 @@ def lire_evenements(payload: dict) -> Evenements:
     return ev
 
 
-# Dernière relance MISSED_3 envoyée à ce numéro ; celle citée par la réponse passe en premier.
+# Messages qui attendent une réponse 1 / 2.
+QUESTIONS = ("MISSED_3", "NUTRITION_SUIVI")
+
+# Dernière question envoyée à ce numéro ; celle citée par la réponse passe en premier.
 SQL_REPONSE = r"""
 with cible as (
   select m.id
   from messages m
   join guardians g on g.id = m.guardian_id
-  where m.template_code = 'MISSED_3'
+  where m.template_code = any(%(questions)s::text[])
     and m.status in ('sent', 'delivered', 'listened')
     and regexp_replace(g.phone, '\D', '', 'g') = %(tel)s
     and m.sent_at >= now() - interval '30 days'
@@ -191,7 +198,7 @@ update messages m
 set response_key = %(cle)s, responded_at = now()
 from cible
 where m.id = cible.id
-returning m.id, m.child_id, m.guardian_id, m.appointment_id, m.language
+returning m.id, m.child_id, m.guardian_id, m.appointment_id, m.language, m.template_code
 """
 
 # Dernier vocal à boutons de retour envoyé à ce numéro ; celui cité par la réponse passe en premier.
@@ -207,7 +214,7 @@ with cible as (
     limit 1
   ) g on true
   where m.buttons_wa_id is not null
-    and m.template_code <> 'MISSED_3'
+    and m.template_code <> all(%(questions)s::text[])
     and m.status in ('sent', 'delivered', 'listened')
     and regexp_replace(g.phone, '\D', '', 'g') = %(tel)s
     and m.sent_at >= now() - interval '30 days'
@@ -270,32 +277,62 @@ where invitation_wa_id = %(wa_id)s and status = 'scheduled'
 async def enregistrer_entrants(pool: AsyncConnectionPool, entrants: dict[str, int]) -> None:
     if not entrants:
         return
-    async with pool.connection() as conn:
-        async with conn.cursor() as cur:
-            await cur.executemany(SQL_ENTRANT, [{"tel": t, "ts": ts} for t, ts in entrants.items()])
+    async with pool.connection() as conn, conn.cursor() as cur:
+        await cur.executemany(SQL_ENTRANT, [{"tel": t, "ts": ts} for t, ts in entrants.items()])
+
+
+# Désabonnement des annonces : tous les responsables qui ont ce numéro.
+SQL_DESABONNEMENT = r"""
+update guardians set annonces_refusees_at = coalesce(annonces_refusees_at, now())
+where right(regexp_replace(phone, '\D', '', 'g'), 8) = right(%(tel)s, 8)
+returning child_id
+"""
 
 
 async def traiter_reponse(pool: AsyncConnectionPool, reponse: Reponse) -> dict | None:
+    if reponse.cle == 0:
+        async with pool.connection() as conn:
+            lignes = await (await conn.execute(SQL_DESABONNEMENT, {"tel": reponse.telephone})).fetchall()
+        if not lignes:
+            log.info("désabonnement de %s : numéro inconnu", reponse.telephone)
+            return None
+        log.info("désabonnement des annonces pour %s (%d responsables)", reponse.telephone, len(lignes))
+        return {"desabonnement": True, "responsables": len(lignes), "reponse": 0}
     async with pool.connection() as conn, conn.transaction():
         ligne = await (
             await conn.execute(
-                SQL_REPONSE, {"tel": reponse.telephone, "cle": reponse.cle, "contexte": reponse.contexte}
+                SQL_REPONSE,
+                {"tel": reponse.telephone, "cle": reponse.cle, "contexte": reponse.contexte, "questions": list(QUESTIONS)},
             )
         ).fetchone()
         if ligne is None:
-            log.info("réponse %s de %s : aucune relance MISSED_3 en attente", reponse.cle, reponse.telephone)
+            log.info("réponse %s de %s : aucune question en attente", reponse.cle, reponse.telephone)
             return None
-        code = REPONSES[reponse.cle]
-        await conn.execute(SQL_FILE_REPONSE, {**ligne, "code": code})
-    log.info("réponse %s enregistrée pour le message %s", reponse.cle, ligne["id"])
-    return {"message_id": str(ligne["id"]), "child_id": str(ligne["child_id"]), "reponse": reponse.cle, "renvoi": code}
+        # Seule la relance du vaccin manqué reçoit un vocal en retour (viendra / empêchement).
+        code = REPONSES[reponse.cle] if ligne["template_code"] == "MISSED_3" else None
+        if code:
+            await conn.execute(SQL_FILE_REPONSE, {**ligne, "code": code})
+    log.info("réponse %s enregistrée pour le message %s (%s)", reponse.cle, ligne["id"], ligne["template_code"])
+    return {
+        "message_id": str(ligne["id"]),
+        "child_id": str(ligne["child_id"]),
+        "question": ligne["template_code"],
+        "reponse": reponse.cle,
+        "renvoi": code,
+    }
 
 
 async def traiter_retour(pool: AsyncConnectionPool, retour: Retour) -> dict | None:
     async with pool.connection() as conn, conn.transaction():
         ligne = await (
             await conn.execute(
-                SQL_RETOUR, {"tel": retour.telephone, "retour": retour.retour, "contexte": retour.contexte}
+                SQL_RETOUR,
+                {
+                    "tel": retour.telephone,
+                    "retour": retour.retour,
+                    "contexte": retour.contexte,
+                    "questions": list(QUESTIONS),
+                },
             )
         ).fetchone()
         if ligne is None:

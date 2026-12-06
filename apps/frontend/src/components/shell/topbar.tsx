@@ -154,7 +154,6 @@ function Notifications() {
 
 function MenuCompte() {
   const session = useStore((s) => s.session)!;
-  const connecter = useStore((s) => s.connecter);
   const deconnecter = useStore((s) => s.deconnecter);
   const reinitialiser = useStore((s) => s.reinitialiser);
   const [ouvert, setOuvert] = useState(false);
@@ -166,9 +165,11 @@ function MenuCompte() {
   const router = useRouter();
 
   const changer = (r: Role) => {
-    connecter(r);
     setOuvert(false);
-    router.push(ACCUEIL[r]);
+    // Avec de vrais comptes, changer de rôle veut dire se reconnecter avec l'autre compte.
+    if (r === session.role) return;
+    deconnecter();
+    router.push(`/connexion?role=${r}&suite=${encodeURIComponent(ACCUEIL[r])}`);
   };
 
   return (
@@ -208,9 +209,11 @@ function MenuCompte() {
           </button>
         ))}
         <div className="my-1 h-px bg-line" />
-        {confirme ? (
+        {/* La remise à zéro efface les messages et alertes des enfants avancés dans le temps :
+            seule l'agente du centre peut le faire (vérifié aussi par le backend et la base). */}
+        {session.role !== "agent" ? null : confirme ? (
           <div className="flex items-center gap-2 px-3 py-2">
-            <span className="flex-1 text-sm text-muted">Recharger les données fictives ?</span>
+            <span className="flex-1 text-sm text-muted">Remettre la démo à zéro ?</span>
             <button
               onClick={() => {
                 reinitialiser();

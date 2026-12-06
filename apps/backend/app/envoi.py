@@ -105,7 +105,7 @@ async def envoyer_lot(
 ) -> Rapport:
     rapport = Rapport()
     deja_vus: list = []
-    params = {"retard_h": settings.retard_max_h, "autorises": settings.liste_autorises}
+    params = {"retard_h": settings.retard_max_h, "autorises": settings.filtre_destinataires}
     modele = settings.whatsapp_modele_invitation
 
     for _ in range(maximum):

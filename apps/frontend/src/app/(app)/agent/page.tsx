@@ -22,7 +22,8 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
-import { Alertes, CLASSES_REPONSE, Personne } from "@/components/enfant-ui";
+import { DoublonsAVerifier } from "@/components/doublons-a-verifier";
+import { Alertes, CLASSES_REPONSE, PastilleRisque, Personne } from "@/components/enfant-ui";
 import { useCompteurs, useEnfantsDuPerimetre } from "@/components/shell/compteurs";
 import { Carte, CarteEntete, Indicateur, LienBouton, MenuActions, Tableau, Vide } from "@/components/ui";
 import { ajouterJours, dateLongue, dateSansAnnee, ecartJours, heure, libelleAge, parse, relatif } from "@/lib/dates";
@@ -94,7 +95,7 @@ export default function EspaceAgent() {
           <Carte>
             <CarteEntete
               titre="À appeler en priorité"
-              description="Classés par urgence : demande d'aide, retard de vaccin, empêchement, croissance"
+              description="Classés par risque d'abandon, puis par urgence. Cliquez sur un enfant pour voir son dossier."
               icone={PhoneCall}
               lien={{ href: "/enfants?filtre=urgent", libelle: `Tout voir (${prioritaires.length})` }}
             />
@@ -103,6 +104,7 @@ export default function EspaceAgent() {
                 <thead>
                   <tr>
                     <th>Enfant</th>
+                    <th>Risque</th>
                     <th>Motif</th>
                     <th className="hidden md:table-cell">Mère</th>
                     <th className="w-10">
@@ -111,10 +113,13 @@ export default function EspaceAgent() {
                   </tr>
                 </thead>
                 <tbody>
-                  {prioritaires.slice(0, 8).map(({ enfant: e, alertes }) => (
+                  {prioritaires.slice(0, 8).map(({ enfant: e, alertes, risque }) => (
                     <tr key={e.id} className="cursor-pointer" onClick={() => router.push(`/enfant/${e.id}`)}>
                       <td className="min-w-44">
                         <Personne enfant={e} sous={`${libelleAge(e.naissance, auJour)} · ${e.quartier}`} />
+                      </td>
+                      <td className="whitespace-nowrap">
+                        <PastilleRisque risque={risque} />
                       </td>
                       <td>
                         <Alertes alertes={alertes} />
@@ -165,6 +170,7 @@ export default function EspaceAgent() {
         </div>
 
         <div className="space-y-4">
+          <DoublonsAVerifier />
           <Carte>
             <CarteEntete titre="À traiter" icone={ListChecks} />
             <ul className="divide-y divide-line">

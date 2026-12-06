@@ -22,14 +22,15 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import { useMemo, useState } from "react";
 import { TelephoneWhatsApp } from "@/components/telephone-whatsapp";
-import { Bouton, Carte, CarteCorps, CarteEntete, Champ, EntetePage, LienBouton, LigneInfo, Pastille, Selecteur, Tableau } from "@/components/ui";
+import { Bouton, Carte, CarteCorps, CarteEntete, Champ, EntetePage, Fenetre, LienBouton, LigneInfo, Pastille, Selecteur, Tableau } from "@/components/ui";
 import { ajouterJours, dateCourte, ecartJours, libelleAge } from "@/lib/dates";
+import { chercherDoublons, RAISONS, type Candidat } from "@/lib/doublons";
 import { CONTACTS, calendrierEnfant, dateContact } from "@/lib/pev";
-import { GARDERIES, QUARTIERS } from "@/lib/seed";
-import { useAuJour, useEnfant, useStore } from "@/lib/store";
+import { QUARTIERS, TYPE_CENTRE } from "@/lib/seed";
+import { useAuJour, useEnfant, useStore, type ResultatInscription } from "@/lib/store";
 import type { CentreId, Langue, Sexe } from "@/lib/types";
-import { cn } from "@/lib/utils";
-import { CENTRES, SEXE_PRENOM, prenomCanonique } from "@/lib/voix";
+import { cn, codeCarte } from "@/lib/utils";
+import { CENTRES, SEXE_PRENOM, centreDepuisNom, nomCentreEnfant, prenomCanonique } from "@/lib/voix";
 
 const PRENOMS = ["Kossi", "Ama", "Yao", "Afi", "Kodjo", "Akossiwa", "Komi", "Sena", "Abla", "Mawuli"];
 
@@ -55,7 +56,8 @@ type Formulaire = {
   mere: string;
   telephone: string;
   langue: Langue;
-  centre: CentreId;
+  /** null : pas encore choisi, ou centre de l'agent sans audio (créé par le pilotage). */
+  centre: CentreId | null;
   quartier: string;
   acte: boolean | null;
   vaccinsNaissance: boolean;
@@ -81,9 +83,41 @@ function Choix({ actif, onClick, children, className, disabled }: { actif: boole
   );
 }
 
+/**
+ * Quartier : la liste du centre choisi. Pour un centre créé par le pilotage (sans liste), le
+ * quartier se tape ; tant que l'éducatrice n'a pas choisi de centre, la liste attend.
+ */
+function ChoixQuartier({ centre, libre, valeur, onChange }: { centre: CentreId | null; libre: boolean; valeur: string; onChange: (v: string) => void }) {
+  if (centre)
+    return (
+      <Selecteur value={valeur} onChange={(e) => onChange(e.target.value)}>
+        {QUARTIERS[centre].map((q) => (
+          <option key={q}>{q}</option>
+        ))}
+      </Selecteur>
+    );
+  if (libre) return <input className="input" value={valeur} onChange={(e) => onChange(e.target.value)} placeholder="Nom du quartier" maxLength={60} />;
+  return (
+    <Selecteur value="" disabled onChange={() => undefined}>
+      <option value="">Choisissez d&apos;abord le centre de santé</option>
+    </Selecteur>
+  );
+}
+
 export default function Inscription() {
   const auJour = useAuJour();
   const inscrire = useStore((s) => s.inscrire);
+  // L'agent inscrit toujours dans sa propre structure (le backend l'impose aussi).
+  const session = useStore((s) => s.session);
+  const centreFixe = session?.role === "agent" ? session.lieu : null;
+  // Centre de l'agent, s'il fait partie des 7 centres qui ont leurs audios.
+  const centreAgent = centreDepuisNom(centreFixe);
+  // Une éducatrice inscrit toujours dans sa propre garderie : l'agent de santé n'a pas à
+  // choisir une garderie au moment de l'inscription (ce n'est pas son rôle).
+  const garderieFixe = session?.role === "educatrice" ? session.lieu : null;
+  // L'éducatrice inscrit l'enfant dans sa garderie mais n'a pas la main sur le suivi médical :
+  // acte de naissance et vaccins restent du ressort de l'agent de santé.
+  const isEducatrice = session?.role === "educatrice";
   const vide: Formulaire = {
     prenom: "",
     nom: "",
@@ -93,31 +127,35 @@ export default function Inscription() {
     mere: "",
     telephone: "",
     langue: "ewe",
-    centre: "be_kpota",
-    quartier: QUARTIERS.be_kpota[0],
+    // Pas de centre choisi d'avance : l'agent est dans son centre, l'éducatrice choisit.
+    centre: centreAgent,
+    quartier: centreAgent ? QUARTIERS[centreAgent][0] : "",
     acte: null,
     vaccinsNaissance: true,
     faits: {},
-    garderie: "",
+    garderie: garderieFixe ?? "",
   };
   const [f, setF] = useState<Formulaire>(vide);
   const [etape, setEtape] = useState(0);
-  const [inscritId, setInscritId] = useState<string | null>(null);
+  const [inscrit, setInscrit] = useState<ResultatInscription | null>(null);
+  // Anti-doublon (agent) : dossiers qui ressemblent à l'enfant, à trancher avant d'inscrire.
+  const [doutes, setDoutes] = useState<Candidat[] | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const maj = <K extends keyof Formulaire>(k: K, v: Formulaire[K]) => setF((x) => ({ ...x, [k]: v }));
 
   const chiffres = f.telephone.replace(/\D/g, "");
   const ageJours = ecartJours(f.naissance, auJour);
-  const valide = [
-    !!f.prenom && f.nom.trim().length > 1 && !!f.sexe && !!f.naissance && ageJours >= 0 && ageJours <= 6 * 365,
-    f.mere.trim().length > 2 && chiffres.length === 8,
-    f.acte !== null && !!f.quartier,
-  ];
+  // L'éducatrice n'a que deux écrans : le suivi médical (acte de naissance, vaccins) n'est
+  // pas de son ressort, donc le quartier se valide dès l'écran « La famille ».
+  const etapes = isEducatrice ? ETAPES.slice(0, 2) : ETAPES;
+  const enfantValide = !!f.prenom && f.nom.trim().length > 1 && !!f.sexe && !!f.naissance && ageJours >= 0 && ageJours <= 6 * 365;
+  const familleValide = f.mere.trim().length > 2 && chiffres.length === 8;
+  const valide = isEducatrice ? [enfantValide, familleValide && !!f.quartier] : [enfantValide, familleValide, f.acte !== null && !!f.quartier];
 
   const exemple = () => {
-    setF({ ...vide, prenom: "Kossi", nom: "Amouzou", sexe: "M", poids: "3,2", mere: "Enyonam Amouzou", telephone: "90 12 34 56", acte: false, quartier: "Bè-Kpota" });
-    setEtape(2);
+    setF({ ...vide, prenom: "Kossi", nom: "Amouzou", sexe: "M", poids: "3,2", mere: "Enyonam Amouzou", telephone: "90 12 34 56", acte: false, centre: centreAgent ?? "be_kpota", quartier: QUARTIERS[centreAgent ?? "be_kpota"][0] });
+    setEtape(etapes.length - 1);
   };
 
   // Contacts dont la date est passée : l'agent coche ceux notés sur le carnet papier.
@@ -143,11 +181,7 @@ export default function Inscription() {
     return faits;
   };
 
-  const valider = async () => {
-    setEnvoi(true);
-    setErreur(null);
-    try {
-      const id = await inscrire({
+  const donnees = () => ({
       prenom: f.prenom,
       nom: f.nom.trim(),
       sexe: f.sexe!,
@@ -158,10 +192,17 @@ export default function Inscription() {
       quartier: f.quartier,
       garderie: f.garderie || null,
       acteNaissance: !!f.acte,
-      vaccinsFaits: vaccinsFaits(),
+      vaccinsFaits: isEducatrice ? {} : vaccinsFaits(),
       poidsNaissance: f.poids ? Number(f.poids.replace(",", ".")) : undefined,
-      });
-      setInscritId(id);
+  });
+
+  const envoyer = async (doublon?: { doublonDe?: string; pasDoublonDe?: string[] }) => {
+    setEnvoi(true);
+    setErreur(null);
+    try {
+      const r = await inscrire(donnees(), doublon);
+      setDoutes(null);
+      setInscrit(r);
       window.scrollTo({ top: 0 });
     } catch (e) {
       setErreur((e as Error).message);
@@ -170,14 +211,37 @@ export default function Inscription() {
     }
   };
 
-  if (inscritId)
+  const valider = async () => {
+    // L'agent vérifie d'abord que l'enfant n'est pas déjà inscrit (souvent par une garderie).
+    // Les trois critères concordent : le backend complète le dossier existant tout seul.
+    // Doute : l'agent tranche. L'éducatrice ne voit jamais cet écran.
+    if (!isEducatrice) {
+      setEnvoi(true);
+      setErreur(null);
+      try {
+        const candidats = await chercherDoublons(f.prenom, f.naissance, chiffres);
+        const aTrancher = candidats.filter((c) => c.certitude === "doute");
+        if (aTrancher.length && !candidats.some((c) => c.certitude === "sur")) {
+          setDoutes(aTrancher);
+          setEnvoi(false);
+          return;
+        }
+      } catch {
+        // Vérification impossible (réseau) : on inscrit, le backend refait la vérification.
+      }
+    }
+    await envoyer();
+  };
+
+  if (inscrit)
     return (
       <Succes
-        id={inscritId}
+        id={inscrit.id}
+        complete={inscrit.complete ? (inscrit.lieu ?? "") : null}
         onAutre={() => {
           setF(vide);
           setEtape(0);
-          setInscritId(null);
+          setInscrit(null);
         }}
       />
     );
@@ -186,7 +250,7 @@ export default function Inscription() {
     <>
       <EntetePage
         titre="Inscrire un enfant"
-        description="Trois écrans, moins d'une minute. La carte QR et le calendrier sont créés à la fin."
+        description={isEducatrice ? "Deux écrans, moins d'une minute." : "Trois écrans, moins d'une minute. La carte QR et le calendrier sont créés à la fin."}
         ariane={[{ libelle: "Suivi des enfants" }, { libelle: "Inscrire un enfant" }]}
         actions={
           <Bouton variante="secondaire" icone={Sparkles} onClick={exemple}>
@@ -197,8 +261,8 @@ export default function Inscription() {
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Carte className="xl:col-span-2">
-          <ol className="grid grid-cols-3 border-b border-line">
-            {ETAPES.map((e, i) => {
+          <ol className={cn("grid border-b border-line", etapes.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
+            {etapes.map((e, i) => {
               const fait = i < etape;
               const actif = i === etape;
               const accessible = i <= etape || valide.slice(0, i).every(Boolean);
@@ -319,39 +383,72 @@ export default function Inscription() {
                     ))}
                   </div>
                 </div>
+                {/* L'éducatrice n'a pas d'écran « Le suivi » séparé : le centre de santé et le
+                    quartier se règlent ici, en même temps que la famille. */}
+                {isEducatrice && (
+                  <>
+                    <div>
+                      <p className="label">Centre de santé de suivi</p>
+                      {centreFixe ? (
+                        <p className="rounded-md border border-line bg-card-muted px-3 py-2.5">
+                          <span className="block font-medium">{centreFixe}</span>
+                          <span className="block text-xs text-muted">L&apos;enfant est inscrit dans votre structure.</span>
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {(Object.keys(CENTRES) as CentreId[]).map((c) => (
+                            <Choix key={c} actif={f.centre === c} className="py-2.5" onClick={() => setF((x) => ({ ...x, centre: c, quartier: QUARTIERS[c][0] }))}>
+                              <span className="block font-medium">{CENTRES[c]}</span>
+                              <span className="block text-xs text-muted">{TYPE_CENTRE[c]}</span>
+                            </Choix>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Champ label="Quartier">
+                        <ChoixQuartier centre={f.centre} libre={!!centreFixe} valeur={f.quartier} onChange={(v) => maj("quartier", v)} />
+                      </Champ>
+                      {garderieFixe && (
+                        <Champ label="Garderie">
+                          <p className="rounded-md border border-line bg-card-muted px-3 py-2.5">
+                            <span className="block font-medium">{garderieFixe}</span>
+                            <span className="block text-xs text-muted">L&apos;enfant est inscrit dans votre garderie.</span>
+                          </p>
+                        </Champ>
+                      )}
+                    </div>
+                    <p className="flex items-start gap-2 rounded-md bg-card-muted px-3 py-2.5 text-[0.85rem] text-muted">
+                      <Info size={15} className="mt-0.5 shrink-0" /> L&apos;acte de naissance et le suivi vaccinal seront complétés par l&apos;agent de santé du centre.
+                    </p>
+                  </>
+                )}
               </>
             )}
 
-            {etape === 2 && (
+            {etape === 2 && !isEducatrice && (
               <>
                 <div>
                   <p className="label">Centre de santé de suivi</p>
-                  <div className="grid gap-1.5 sm:grid-cols-2">
+                  {centreFixe ? (
+                    <p className="rounded-md border border-line bg-card-muted px-3 py-2.5">
+                      <span className="block font-medium">{centreFixe}</span>
+                      <span className="block text-xs text-muted">L&apos;enfant est inscrit dans votre structure.</span>
+                    </p>
+                  ) : (
+                  <div className="grid grid-cols-2 gap-1.5">
                     {(Object.keys(CENTRES) as CentreId[]).map((c) => (
                       <Choix key={c} actif={f.centre === c} className="py-2.5" onClick={() => setF((x) => ({ ...x, centre: c, quartier: QUARTIERS[c][0] }))}>
                         <span className="block font-medium">{CENTRES[c]}</span>
-                        <span className="block text-xs text-muted">{c === "be_kpota" ? "Unité de soins périphérique" : "Centre hospitalier, Tokoin"}</span>
+                        <span className="block text-xs text-muted">{TYPE_CENTRE[c]}</span>
                       </Choix>
                     ))}
                   </div>
+                  )}
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Champ label="Quartier">
-                    <Selecteur value={f.quartier} onChange={(e) => maj("quartier", e.target.value)}>
-                      {QUARTIERS[f.centre].map((q) => (
-                        <option key={q}>{q}</option>
-                      ))}
-                    </Selecteur>
-                  </Champ>
-                  <Champ label="Garderie (facultatif)">
-                    <Selecteur value={f.garderie} onChange={(e) => maj("garderie", e.target.value)}>
-                      <option value="">Aucune</option>
-                      {GARDERIES.map((g) => (
-                        <option key={g}>{g}</option>
-                      ))}
-                    </Selecteur>
-                  </Champ>
-                </div>
+                <Champ label="Quartier">
+                  <ChoixQuartier centre={f.centre} libre={!!centreFixe} valeur={f.quartier} onChange={(v) => maj("quartier", v)} />
+                </Champ>
                 <div>
                   <p className="label">L&apos;enfant a-t-il un acte de naissance ?</p>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -420,11 +517,39 @@ export default function Inscription() {
               {erreur}
             </p>
           )}
+          {doutes && (
+            <Fenetre titre="Cet enfant est peut-être déjà inscrit" onFermer={() => setDoutes(null)}>
+              <div className="space-y-3 p-4">
+                <p className="text-[0.9rem] text-fg-soft">
+                  Un dossier ressemble à {f.prenom} (né{f.sexe === "F" ? "e" : ""} le {dateCourte(f.naissance)}). Si c&apos;est le même enfant, son dossier est complété : un seul carnet,
+                  et les deux numéros de téléphone sont gardés.
+                </p>
+                {doutes.map((c) => (
+                  <div key={c.id} className="rounded-md border border-line p-3">
+                    <p className="font-medium">
+                      {c.prenom}, {c.sexe === "F" ? "née" : "né"} le {dateCourte(c.naissance)}
+                    </p>
+                    <p className="text-[0.85rem] text-muted">
+                      {c.lieu}
+                      {c.telephone ? ` · téléphone ${c.telephone}` : ""}
+                    </p>
+                    <p className="mt-1 text-[0.82rem] text-muted">{RAISONS[c.raison]}</p>
+                    <Bouton className="mt-2" taille="sm" icone={CheckCircle2} disabled={envoi} onClick={() => void envoyer({ doublonDe: c.id })}>
+                      C&apos;est le même enfant : compléter ce dossier
+                    </Bouton>
+                  </div>
+                ))}
+                <Bouton variante="secondaire" className="w-full" disabled={envoi} onClick={() => void envoyer({ pasDoublonDe: doutes.map((c) => c.id) })}>
+                  Ce n&apos;est pas le même enfant : créer un nouveau dossier
+                </Bouton>
+              </div>
+            </Fenetre>
+          )}
           <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 sm:px-5">
             <Bouton variante="fantome" icone={ArrowLeft} onClick={() => setEtape(etape - 1)} disabled={etape === 0}>
               Retour
             </Bouton>
-            {etape < 2 ? (
+            {etape < etapes.length - 1 ? (
               <Bouton onClick={() => setEtape(etape + 1)} disabled={!valide[etape]} iconeDroite={ArrowRight}>
                 Continuer
               </Bouton>
@@ -444,8 +569,10 @@ export default function Inscription() {
               <LigneInfo libelle="Âge">{libelleAge(f.naissance, auJour)}</LigneInfo>
               <LigneInfo libelle="Mère">{f.mere || <span className="text-muted">À remplir</span>}</LigneInfo>
               <LigneInfo libelle="Téléphone">{chiffres ? `+228 ${f.telephone}` : <span className="text-muted">À remplir</span>}</LigneInfo>
-              <LigneInfo libelle="Centre">{CENTRES[f.centre]}</LigneInfo>
-              <LigneInfo libelle="Acte de naissance">{f.acte === null ? <span className="text-muted">À préciser</span> : f.acte ? "Oui" : "Pas encore"}</LigneInfo>
+              <LigneInfo libelle="Centre">{centreFixe ?? (f.centre ? CENTRES[f.centre] : "")}</LigneInfo>
+              {!isEducatrice && (
+                <LigneInfo libelle="Acte de naissance">{f.acte === null ? <span className="text-muted">À préciser</span> : f.acte ? "Oui" : "Pas encore"}</LigneInfo>
+              )}
             </dl>
           </Carte>
           <Carte>
@@ -468,7 +595,7 @@ export default function Inscription() {
   );
 }
 
-function Succes({ id, onAutre }: { id: string; onAutre: () => void }) {
+function Succes({ id, complete, onAutre }: { id: string; complete: string | null; onAutre: () => void }) {
   const enfant = useEnfant(id);
   const auJour = useAuJour();
   const cal = useMemo(() => (enfant ? calendrierEnfant(enfant, auJour) : []), [enfant, auJour]);
@@ -477,8 +604,12 @@ function Succes({ id, onAutre }: { id: string; onAutre: () => void }) {
   return (
     <>
       <EntetePage
-        titre={`${enfant.prenom} ${enfant.nom} est inscrit${enfant.sexe === "F" ? "e" : ""}`}
-        description={`Le message de bienvenue est parti sur le WhatsApp de ${enfant.mere.nom.split(" ")[0]}.${enfant.acteNaissance ? "" : " Un second vocal explique comment obtenir l'acte de naissance."}`}
+        titre={complete !== null ? `${enfant.prenom} était déjà inscrit${enfant.sexe === "F" ? "e" : ""} : dossier complété` : `${enfant.prenom} ${enfant.nom} est inscrit${enfant.sexe === "F" ? "e" : ""}`}
+        description={
+          complete !== null
+            ? `Même prénom, même date de naissance et même téléphone${complete ? ` (${complete})` : ""} : un seul carnet, complété avec ce que vous avez saisi.`
+            : `Le message de bienvenue est parti sur le WhatsApp de ${enfant.mere.nom.split(" ")[0]}.${enfant.acteNaissance ? "" : " Un second vocal explique comment obtenir l'acte de naissance."}`
+        }
         ariane={[{ libelle: "Suivi des enfants" }, { libelle: "Inscrire un enfant", href: "/inscription" }, { libelle: "Terminé" }]}
         actions={
           <>
@@ -508,9 +639,9 @@ function Succes({ id, onAutre }: { id: string; onAutre: () => void }) {
                   {enfant.prenom} {enfant.nom}
                 </p>
                 <p className="text-[0.9rem] text-white/70">
-                  {enfant.sexe === "F" ? "Née" : "Né"} le {dateCourte(enfant.naissance)} · {CENTRES[enfant.centre]}
+                  {enfant.sexe === "F" ? "Née" : "Né"} le {dateCourte(enfant.naissance)} · {nomCentreEnfant(enfant)}
                 </p>
-                <p className="mt-2 inline-block rounded bg-white/10 px-2 py-0.5 font-mono text-sm tracking-widest">{enfant.id}</p>
+                <p className="mt-2 inline-block rounded bg-white/10 px-2 py-0.5 font-mono text-sm tracking-widest">{codeCarte(enfant.id)}</p>
               </div>
             </div>
             <div className="flex items-center gap-2 px-4 py-2.5 text-[0.85rem] text-muted">

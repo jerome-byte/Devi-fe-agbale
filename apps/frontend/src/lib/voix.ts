@@ -5,7 +5,6 @@ export type AudioCatalogue = {
   prenom: string | null;
   centre: string | null;
   ogg: string;
-  wav: string;
   duree_s: number;
 };
 
@@ -26,6 +25,24 @@ export type MessageCatalogue = {
 export const CATALOGUE = index.messages as unknown as MessageCatalogue[];
 export const PRENOMS_DISPONIBLES = index.prenoms_disponibles as Record<string, string>;
 export const CENTRES = index.centres as Record<CentreId, string>;
+
+/** Nom réel du centre de l'enfant (pas seulement les deux centres qui ont de l'audio). */
+export function nomCentreEnfant(e: Pick<Enfant, "centre" | "centreNom">): string {
+  return e.centreNom || (e.centre ? CENTRES[e.centre] : "");
+}
+
+const normaliserNom = (t: string) =>
+  t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * « Centre de santé d'Agoè » -> « agoe » : le centre qui a ses audios.
+ * null pour un centre sans audio (créé par le pilotage) : on n'utilise jamais l'audio d'un autre centre.
+ */
+export function centreDepuisNom(nom: string | null | undefined): CentreId | null {
+  if (!nom) return null;
+  const n = normaliserNom(nom);
+  return (Object.keys(CENTRES) as CentreId[]).find((c) => n.includes(normaliserNom(CENTRES[c]))) ?? null;
+}
 
 /** Les 10 prénoms qui ont leurs audios (clés canoniques). */
 export const PRENOMS_VOIX = [...new Set(Object.values(PRENOMS_DISPONIBLES))];
@@ -54,7 +71,7 @@ export function prenomCanonique(prenom: string): string | null {
 }
 
 /** Retourne le chemin public de l'audio .ogg pour un message et un enfant donnés. */
-export function audioPour(messageId: string, enfant?: Pick<Enfant, "prenom" | "centre"> | null) {
+export function audioPour(messageId: string, enfant?: Pick<Enfant, "prenom" | "centre" | "centreNom"> | null) {
   const m = messageCatalogue(messageId);
   if (!m) return null;
   let a: AudioCatalogue | undefined;
@@ -68,13 +85,13 @@ export function audioPour(messageId: string, enfant?: Pick<Enfant, "prenom" | "c
   return { src: "/" + a.ogg, duree: a.duree_s };
 }
 
-export function texteMessage(messageId: string, enfant?: Pick<Enfant, "prenom" | "centre"> | null) {
+export function texteMessage(messageId: string, enfant?: Pick<Enfant, "prenom" | "centre" | "centreNom"> | null) {
   const m = messageCatalogue(messageId);
   if (!m) return { fr: "", ewe: "" };
   const remplir = (t: string) =>
     t
       .replaceAll("{prenom}", enfant?.prenom ?? "votre enfant")
-      .replaceAll("{centre}", enfant ? CENTRES[enfant.centre] : "votre quartier");
+      .replaceAll("{centre}", enfant ? nomCentreEnfant(enfant) : "votre quartier");
   return { fr: remplir(m.texte_fr), ewe: remplir(m.modele_ewe) };
 }
 
@@ -87,8 +104,9 @@ export const RETOURS: { id: Retour; libelle: string }[] = [
 
 const SANS_RETOUR = new Set(["reponse_vient", "reponse_empechement"]);
 
+/** Boutons de retour après un vocal adressé à une famille ; jamais après une annonce de masse. */
 export function aDesRetours(m: MessageCatalogue) {
-  return !m.boutons.length && !SANS_RETOUR.has(m.id) && m.destinataire.startsWith("Famille");
+  return !m.boutons.length && !SANS_RETOUR.has(m.id) && m.destinataire === "Famille";
 }
 
 type CleReponse = NonNullable<MessageEnvoye["reponse"]> | Retour;

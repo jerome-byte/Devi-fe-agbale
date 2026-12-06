@@ -22,15 +22,15 @@ uv run uvicorn app.main:app --reload --port 8000
 Dans la base, une seule fois après les scripts de Cherif (`01`, `02`, `04`, `03`) :
 
 ```bash
-psql "$DATABASE_URL" -f sql/05_whatsapp.sql     # colonnes wa_message_id, error, attempts
-psql "$DATABASE_URL" -f sql/06_demo_envoi.sql   # boutons de démo avec envoi réel
-psql "$DATABASE_URL" -f sql/07_app.sql          # taille mesurée à la pesée (height_cm)
-psql "$DATABASE_URL" -f sql/08_fenetre_whatsapp.sql   # fenêtre de 24 h (whatsapp_contacts, invited_at)
-psql "$DATABASE_URL" -f sql/09_retours_familles.sql   # boutons de retour (feedback, family_requests)
-psql "$DATABASE_URL" -f sql/10_relance_appel.sql      # relance par appel (autorisations, call_status)
+psql "$DATABASE_URL" -f ../../sql/05b_whatsapp.sql     # colonnes wa_message_id, error, attempts
+psql "$DATABASE_URL" -f ../../sql/06b_demo_envoi.sql   # boutons de démo avec envoi réel
+psql "$DATABASE_URL" -f ../../sql/07b_app.sql          # taille mesurée à la pesée (height_cm)
+psql "$DATABASE_URL" -f ../../sql/27_fenetre_whatsapp.sql   # fenêtre de 24 h (whatsapp_contacts, invited_at)
+psql "$DATABASE_URL" -f ../../sql/28_retours_familles.sql   # boutons de retour (feedback, family_requests)
+psql "$DATABASE_URL" -f ../../sql/29_relance_appel.sql      # relance par appel (autorisations, call_status)
 ```
 
-`08` à `10` doivent être passés **avant** de déployer cette version du backend : l'envoi lit `whatsapp_contacts` et écrit `buttons_wa_id`, la relance lit les autorisations d'appel.
+`27` à `29` doivent être passés **avant** de déployer cette version du backend : l'envoi lit `whatsapp_contacts` et écrit `buttons_wa_id`, la relance lit les autorisations d'appel.
 
 Déploiement sur Render et branchement de WhatsApp : `apps/docs/`.
 
@@ -41,7 +41,7 @@ Déploiement sur Render et branchement de WhatsApp : `apps/docs/`.
 | `simulation` (par défaut) | Aucun appel à Meta. Les messages passent à `sent` avec `is_simulated = true`. Pour répéter la démo sans compte WhatsApp. |
 | `live` | Envoi réel. Il faut `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` et `WHATSAPP_VERIFY_TOKEN`. |
 
-**`DESTINATAIRES_AUTORISES`** : seuls ces numéros reçoivent des messages. Les 300 enfants du seed ont de faux numéros : en démo, mettre ici uniquement les téléphones de l'équipe.
+**`DESTINATAIRES_AUTORISES`** : avec le vrai WhatsApp (`WHATSAPP_MODE=live`), seuls ces numéros reçoivent des messages. Les 300 enfants du seed ont de faux numéros : en démo, mettre ici uniquement les téléphones de l'équipe. En simulation, la liste est ignorée : tous les messages sont « envoyés » et s'affichent dans le téléphone simulé de l'application.
 
 ## Retours des familles
 
@@ -50,7 +50,7 @@ Après chaque vocal d'information destiné aux familles, le backend envoie trois
 - Le vocal garde son identifiant dans `wa_message_id` (accusés « lu », « écouté ») ; le message à boutons a le sien dans `buttons_wa_id`.
 - Le bouton touché est enregistré dans `messages.feedback`.
 - « J'ai une question » et « J'ai besoin d'aide » créent une ligne `family_requests`, une seule par message et par type. L'application l'affiche à l'agent du centre de l'enfant, qui la marque traitée (`POST /app/demandes/{id}/traitee`).
-- Le pilotage ne voit jamais ces demandes ni les retours, même dans son journal anonyme.
+- Le pilotage ne voit jamais ces demandes ni les retours : `family_requests` n'est lisible que par l'agent du centre de l'enfant (RLS, `sql/28_retours_familles.sql`).
 
 Seul un bouton compte : un mot tapé (« aide ») n'est pas pris pour un retour.
 
@@ -106,16 +106,47 @@ Garde-fous :
 | `GET /admin/messages?statut=failed` | Journal des derniers messages |
 | `POST /admin/appels/activer` | Active les appels WhatsApp sur le numéro (une fois, mode live) |
 | `POST /admin/relance?delai_h=0` | Relance maintenant par appel ; avec `delai_h`, ignore le délai et les heures d'appel |
-| `POST /simulation/reponse` `{"telephone": "...", "cle": 2}` | Simule la maman qui touche « 2 » (mode simulation) ; ouvre aussi la fenêtre de 24 h |
+| `POST /simulation/reponse` `{"telephone": "...", "cle": 2}` | Simule la maman qui touche « 2 » (mode simulation) ; `cle: 0` : elle ne veut plus d'annonces. Ouvre aussi la fenêtre de 24 h |
 | `POST /simulation/retour` `{"telephone": "...", "retour": "aide"}` | Simule un bouton de retour : `compris`, `question` ou `aide` (mode simulation) |
-| `POST /app/enfants` | Inscription : enfant, tuteur, vaccins déjà faits, première pesée, message de bienvenue |
+| `POST /app/enfants` | Inscription : enfant, tuteur, vaccins déjà faits, première pesée, message de bienvenue. Si l'enfant est déjà inscrit (prénom, date de naissance et téléphone concordent), son dossier est complété (`complete: true`) ; `doublon_de` / `pas_doublon_de` : choix de l'agent en cas de doute |
 | `POST /app/enfants/{id}/vaccins` | Doses faites ce jour |
+| `POST /app/enfants/doublons` `{"prenom", "naissance", "telephone"}` | Agent : dossiers qui ressemblent à l'enfant avant de l'inscrire (`sur` ou `doute`, numéro masqué) |
+| `GET /app/doublons` | Agent : doutes à trancher dans son centre |
+| `POST /app/doublons/{id}` `{"decision": "meme" \| "different"}` | Agent : même enfant (dossiers réunis) ou enfants différents |
 | `POST /app/enfants/{id}/pesees` | Pesée (et taille) ; renvoie le z-score et le statut calculés par la base |
 | `PATCH /app/enfants/{id}/acte` | Acte de naissance obtenu ou non |
-| `POST /app/demandes/{id}/traitee` `{"par": "..."}` | Question ou demande d'aide traitée par l'agent |
-| `POST /app/messages/{id}/ecoute` | Vocal écouté dans le téléphone simulé |
+| `POST /app/alertes/{id}` `{"action": "prise_en_charge" \| "resolue"}` | L'agent (ou l'éducatrice) traite une alerte de la table `alerts` qui lui est destinée |
+| `POST /app/enfants/{id}/specialiste` `{"age_mois", "vu_le", "note"}` | Agent : passage chez le spécialiste après un dépistage « à orienter » ; ferme l'alerte `referral` |
+| `POST /app/demandes/{id}/traitee` | Agent du centre : question ou demande d'aide d'une famille traitée (journal « demande ») |
+| `POST /app/enfants/{id}/consultation` | Le dossier a été ouvert : noté dans le journal des actions (une fois toutes les 10 minutes) |
+| `POST /app/messages/{id}/ecoute` | Vocal écouté dans le téléphone simulé (simulation seulement) |
+| `GET /app/annonces/cible?zone_id=` | Pilotage : familles qu'atteindrait l'annonce (calcul du serveur), seuils et annonces de la semaine |
+| `GET /app/annonces` | Pilotage : journal des annonces (qui a enregistré, qui a validé, quand, combien de familles, écoutes) |
+| `POST /app/annonces` `{"modele", "zone_id"}` | Pilotage : brouillon d'annonce (20 familles au moins, message « Annonce » sans prénom ni centre) |
+| `POST /app/annonces/{id}/valider` | Pilotage : une autre personne valide, l'annonce part (une fois par famille ; 2 par semaine au plus) |
+| `POST /app/annonces/{id}/annuler` | Pilotage : brouillon annulé |
+| `POST /connexion/verifier` `{"email", "ip"}` | Connexion bloquée ? (5 échecs par e-mail en 15 min, 20 par IP) ; appelé par `/api/connexion` de l'application |
+| `POST /connexion/resultat` `{"email", "ip", "reussi"}` | Note un essai de connexion |
+
+### Structures et comptes (pilotage)
+
+| Route | Rôle |
+|---|---|
+| `GET /admin/districts` | Tous les districts (pilotage global) |
+| `POST /admin/districts` | Pilotage : nouveau district `nom`, `region` |
+| `POST /admin/zones` | Nouvelle zone : `nom`, `commune` (facultatif), `district_id` (étiquette géographique) |
+| `GET /admin/structures` | Zones, hôpitaux, centres de santé et garderies, avec leur nombre de comptes et d'enfants |
+| `POST /admin/structures` | Nouvelle structure : `type` (`hopital`, `centre`, `garderie`), `nom`, `zone_id`, `centre_id` (garderie) |
+| `GET /admin/comptes` | Tous les comptes (pilotage global) |
+| `POST /admin/comptes` | Nouveau compte : `nom`, `email`, `role` (`agent`, `educatrice` avec `structure_id` ; `pilotage` sans structure) ; renvoie le mot de passe provisoire, une seule fois |
+| `PATCH /admin/comptes/{id}` | `{"actif": false}` désactive le compte (plus de connexion, plus de lecture), `true` le réactive |
+| `POST /admin/comptes/{id}/mot-de-passe` | Nouveau mot de passe provisoire |
+
+Ces routes créent les comptes dans Supabase Auth avec `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY`, qui ne vivent que sur le serveur du backend. Dans l'application, seul le rôle pilotage peut les appeler. Exécuter d'abord `sql/07_comptes_structures.sql`.
 
 Les routes `/app` servent l'application (`apps/frontend`), qui les appelle par sa route serveur `/api/backend`. Les routes `/app`, `/admin` et `/simulation` exigent l'en-tête `Authorization: Bearer <ADMIN_TOKEN>`. La documentation interactive est sur `/docs`.
+
+**Contrôles d'accès (audit du 3 décembre, `docs/audit_securite_3dec.md`)** : le relais transmet l'utilisateur connecté (`x-devi-utilisateur`) ; chaque route `/app/enfants/{id}/…` vérifie qu'il agit sur un enfant de son centre (agent) ou de sa garderie (éducatrice) ; vaccins et acte de naissance : agent seulement. `/admin/demo/…`, `/simulation/reponse` et `/simulation/retour` : agent du centre de l'enfant, et seulement si la démo est active (`parametres.demo_active`). `/admin/zones|structures|comptes` et `/app/annonces` : pilotage global, revérifié dans la base. Le webhook WhatsApp exige toujours `WHATSAPP_APP_SECRET` (signature de Meta), même en simulation.
 
 ## Brancher WhatsApp (mode live)
 
@@ -133,13 +164,10 @@ docker run -d --name devi-pg -e POSTGRES_PASSWORD=test -p 54329:5432 postgres:16
 TEST_DATABASE_URL=postgresql://postgres:test@localhost:54329/postgres uv run pytest   # + circuit complet
 ```
 
-## À régler avec Cherif
+## Points de vigilance
 
-- `sql/05_whatsapp.sql` à `sql/10_relance_appel.sql` sont à intégrer à ses scripts (`npm run db:init`). `09` redéfinit `demo_reset_envoi` pour effacer aussi les demandes.
-- `family_requests` doit être fermée au pilotage quand la RLS par rôle sera posée : lecture réservée aux agents du centre de l'enfant (`children.center_id`).
+- `sql/05b_whatsapp.sql`, `sql/06b_demo_envoi.sql`, `sql/07b_app.sql` et `sql/27` à `sql/29` sont à appliquer avec les scripts de la base (`scripts/`, `sql/README.md`).
 - `demo_fast_forward` crée des messages simulés, déjà « envoyés » : rien ne part sur WhatsApp. Pour la démo, utiliser `demo_envoyer` (ou `POST /admin/demo/...`).
-- `MISSED_3` est créé avec le canal `voice` : le backend l'envoie quand même sur WhatsApp, mais le canal doit être `whatsapp` pour le prototype.
-- La colonne `audio_url` reçoit le vrai chemin `.ogg` au moment de l'envoi, à la place du chemin `.mp3` calculé par la base.
-- L'alerte agent après une réponse « 2 » n'existe pas encore (pas de type d'alerte prévu) : à ajouter côté base, par exemple avec un déclencheur sur `response_key = 2`.
-- Les tables restent sans RLS. L'application n'écrit plus avec la clé publique : toutes ses écritures passent par le backend. Cherif peut donc activer la RLS avec des droits en lecture seule pour `anon`.
-- Le seed n'a pas de centre Sylvanus Olympio : l'inscription dans ce centre renvoie une erreur tant qu'il n'est pas dans `health_centers`.
+- `messages.audio_url` reçoit le vrai chemin `.ogg` au moment de l'envoi, à la place du chemin `.mp3` calculé par la base.
+- Les tables sont sous RLS depuis le 2 décembre (`sql/06_securite_roles.sql`, `sql/10_garderie.sql`) : l'application ne lit que les lignes de son rôle ; toutes ses écritures passent par le backend.
+- Une réponse « 2 » à `MISSED_3` crée l'alerte `reply_unavailable` (`sql/04_rules.sql`) ; elle se ferme quand le vaccin du même contact est fait ou quand l'agent la résout.

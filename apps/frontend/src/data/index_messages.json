@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-17",
+  "version": "2026-12-04",
   "langue": "ewe",
   "format_whatsapp": "audio/ogg; codecs=opus",
   "prenoms_disponibles": {
@@ -19,7 +19,12 @@
   },
   "centres": {
     "sylvanus_olympio": "Sylvanus Olympio",
-    "be_kpota": "Bè-Kpota"
+    "be_kpota": "Bè-Kpota",
+    "hanoukope": "Hanoukopé",
+    "adidogome": "Adidogomé",
+    "agoe": "Agoè",
+    "djidjole": "Djidjolé",
+    "baguida": "Baguida"
   },
   "messages": [
     {
@@ -441,6 +446,61 @@
           "duree_s": 11.1
         },
         {
+          "prenom": "Kosi",
+          "orthographes": [
+            "Kosi",
+            "Kossi"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_veille__Kosi__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Kosi__hanoukope.wav",
+          "duree_s": 12.1
+        },
+        {
+          "prenom": "Kosi",
+          "orthographes": [
+            "Kosi",
+            "Kossi"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_veille__Kosi__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Kosi__adidogome.wav",
+          "duree_s": 11.5
+        },
+        {
+          "prenom": "Kosi",
+          "orthographes": [
+            "Kosi",
+            "Kossi"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_veille__Kosi__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Kosi__agoe.wav",
+          "duree_s": 11.1
+        },
+        {
+          "prenom": "Kosi",
+          "orthographes": [
+            "Kosi",
+            "Kossi"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_veille__Kosi__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Kosi__djidjole.wav",
+          "duree_s": 10.8
+        },
+        {
+          "prenom": "Kosi",
+          "orthographes": [
+            "Kosi",
+            "Kossi"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_veille__Kosi__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Kosi__baguida.wav",
+          "duree_s": 11
+        },
+        {
           "prenom": "Ama",
           "orthographes": [
             "Ama"
@@ -459,6 +519,56 @@
           "ogg": "voix/audio/messages/rappel_veille__Ama__be_kpota.ogg",
           "wav": "voix/audio/messages/rappel_veille__Ama__be_kpota.wav",
           "duree_s": 10.8
+        },
+        {
+          "prenom": "Ama",
+          "orthographes": [
+            "Ama"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_veille__Ama__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Ama__hanoukope.wav",
+          "duree_s": 11.7
+        },
+        {
+          "prenom": "Ama",
+          "orthographes": [
+            "Ama"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_veille__Ama__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Ama__adidogome.wav",
+          "duree_s": 12.4
+        },
+        {
+          "prenom": "Ama",
+          "orthographes": [
+            "Ama"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_veille__Ama__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Ama__agoe.wav",
+          "duree_s": 11.1
+        },
+        {
+          "prenom": "Ama",
+          "orthographes": [
+            "Ama"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_veille__Ama__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Ama__djidjole.wav",
+          "duree_s": 10.8
+        },
+        {
+          "prenom": "Ama",
+          "orthographes": [
+            "Ama"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_veille__Ama__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Ama__baguida.wav",
+          "duree_s": 11
         },
         {
           "prenom": "Yao",
@@ -481,6 +591,56 @@
           "duree_s": 10.9
         },
         {
+          "prenom": "Yao",
+          "orthographes": [
+            "Yao"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_veille__Yao__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Yao__hanoukope.wav",
+          "duree_s": 12.4
+        },
+        {
+          "prenom": "Yao",
+          "orthographes": [
+            "Yao"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_veille__Yao__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Yao__adidogome.wav",
+          "duree_s": 12.5
+        },
+        {
+          "prenom": "Yao",
+          "orthographes": [
+            "Yao"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_veille__Yao__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Yao__agoe.wav",
+          "duree_s": 11
+        },
+        {
+          "prenom": "Yao",
+          "orthographes": [
+            "Yao"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_veille__Yao__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Yao__djidjole.wav",
+          "duree_s": 11.2
+        },
+        {
+          "prenom": "Yao",
+          "orthographes": [
+            "Yao"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_veille__Yao__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Yao__baguida.wav",
+          "duree_s": 11.7
+        },
+        {
           "prenom": "Afi",
           "orthographes": [
             "Afi"
@@ -499,6 +659,56 @@
           "ogg": "voix/audio/messages/rappel_veille__Afi__be_kpota.ogg",
           "wav": "voix/audio/messages/rappel_veille__Afi__be_kpota.wav",
           "duree_s": 10.8
+        },
+        {
+          "prenom": "Afi",
+          "orthographes": [
+            "Afi"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_veille__Afi__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Afi__hanoukope.wav",
+          "duree_s": 11.6
+        },
+        {
+          "prenom": "Afi",
+          "orthographes": [
+            "Afi"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_veille__Afi__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Afi__adidogome.wav",
+          "duree_s": 11.8
+        },
+        {
+          "prenom": "Afi",
+          "orthographes": [
+            "Afi"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_veille__Afi__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Afi__agoe.wav",
+          "duree_s": 11.2
+        },
+        {
+          "prenom": "Afi",
+          "orthographes": [
+            "Afi"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_veille__Afi__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Afi__djidjole.wav",
+          "duree_s": 10.6
+        },
+        {
+          "prenom": "Afi",
+          "orthographes": [
+            "Afi"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_veille__Afi__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Afi__baguida.wav",
+          "duree_s": 11.1
         },
         {
           "prenom": "Kodzo",
@@ -523,6 +733,61 @@
           "duree_s": 11.1
         },
         {
+          "prenom": "Kodzo",
+          "orthographes": [
+            "Kodzo",
+            "Kodjo"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_veille__Kodzo__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Kodzo__hanoukope.wav",
+          "duree_s": 11.6
+        },
+        {
+          "prenom": "Kodzo",
+          "orthographes": [
+            "Kodzo",
+            "Kodjo"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_veille__Kodzo__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Kodzo__adidogome.wav",
+          "duree_s": 11.4
+        },
+        {
+          "prenom": "Kodzo",
+          "orthographes": [
+            "Kodzo",
+            "Kodjo"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_veille__Kodzo__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Kodzo__agoe.wav",
+          "duree_s": 10.9
+        },
+        {
+          "prenom": "Kodzo",
+          "orthographes": [
+            "Kodzo",
+            "Kodjo"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_veille__Kodzo__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Kodzo__djidjole.wav",
+          "duree_s": 10.8
+        },
+        {
+          "prenom": "Kodzo",
+          "orthographes": [
+            "Kodzo",
+            "Kodjo"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_veille__Kodzo__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Kodzo__baguida.wav",
+          "duree_s": 11
+        },
+        {
           "prenom": "Akosiwa",
           "orthographes": [
             "Akosiwa",
@@ -545,6 +810,61 @@
           "duree_s": 11.5
         },
         {
+          "prenom": "Akosiwa",
+          "orthographes": [
+            "Akosiwa",
+            "Akossiwa"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_veille__Akosiwa__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Akosiwa__hanoukope.wav",
+          "duree_s": 12.6
+        },
+        {
+          "prenom": "Akosiwa",
+          "orthographes": [
+            "Akosiwa",
+            "Akossiwa"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_veille__Akosiwa__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Akosiwa__adidogome.wav",
+          "duree_s": 12.7
+        },
+        {
+          "prenom": "Akosiwa",
+          "orthographes": [
+            "Akosiwa",
+            "Akossiwa"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_veille__Akosiwa__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Akosiwa__agoe.wav",
+          "duree_s": 11.4
+        },
+        {
+          "prenom": "Akosiwa",
+          "orthographes": [
+            "Akosiwa",
+            "Akossiwa"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_veille__Akosiwa__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Akosiwa__djidjole.wav",
+          "duree_s": 11.3
+        },
+        {
+          "prenom": "Akosiwa",
+          "orthographes": [
+            "Akosiwa",
+            "Akossiwa"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_veille__Akosiwa__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Akosiwa__baguida.wav",
+          "duree_s": 11.7
+        },
+        {
           "prenom": "Komi",
           "orthographes": [
             "Komi"
@@ -565,6 +885,56 @@
           "duree_s": 11.5
         },
         {
+          "prenom": "Komi",
+          "orthographes": [
+            "Komi"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_veille__Komi__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Komi__hanoukope.wav",
+          "duree_s": 12.2
+        },
+        {
+          "prenom": "Komi",
+          "orthographes": [
+            "Komi"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_veille__Komi__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Komi__adidogome.wav",
+          "duree_s": 12.4
+        },
+        {
+          "prenom": "Komi",
+          "orthographes": [
+            "Komi"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_veille__Komi__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Komi__agoe.wav",
+          "duree_s": 11.5
+        },
+        {
+          "prenom": "Komi",
+          "orthographes": [
+            "Komi"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_veille__Komi__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Komi__djidjole.wav",
+          "duree_s": 11.2
+        },
+        {
+          "prenom": "Komi",
+          "orthographes": [
+            "Komi"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_veille__Komi__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Komi__baguida.wav",
+          "duree_s": 11.8
+        },
+        {
           "prenom": "Sena",
           "orthographes": [
             "Sena"
@@ -582,6 +952,56 @@
           "centre": "be_kpota",
           "ogg": "voix/audio/messages/rappel_veille__Sena__be_kpota.ogg",
           "wav": "voix/audio/messages/rappel_veille__Sena__be_kpota.wav",
+          "duree_s": 11
+        },
+        {
+          "prenom": "Sena",
+          "orthographes": [
+            "Sena"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_veille__Sena__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Sena__hanoukope.wav",
+          "duree_s": 11.7
+        },
+        {
+          "prenom": "Sena",
+          "orthographes": [
+            "Sena"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_veille__Sena__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Sena__adidogome.wav",
+          "duree_s": 11.8
+        },
+        {
+          "prenom": "Sena",
+          "orthographes": [
+            "Sena"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_veille__Sena__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Sena__agoe.wav",
+          "duree_s": 11.1
+        },
+        {
+          "prenom": "Sena",
+          "orthographes": [
+            "Sena"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_veille__Sena__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Sena__djidjole.wav",
+          "duree_s": 10.8
+        },
+        {
+          "prenom": "Sena",
+          "orthographes": [
+            "Sena"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_veille__Sena__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Sena__baguida.wav",
           "duree_s": 11
         },
         {
@@ -605,6 +1025,56 @@
           "duree_s": 11.3
         },
         {
+          "prenom": "Abla",
+          "orthographes": [
+            "Abla"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_veille__Abla__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Abla__hanoukope.wav",
+          "duree_s": 12.1
+        },
+        {
+          "prenom": "Abla",
+          "orthographes": [
+            "Abla"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_veille__Abla__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Abla__adidogome.wav",
+          "duree_s": 11.9
+        },
+        {
+          "prenom": "Abla",
+          "orthographes": [
+            "Abla"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_veille__Abla__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Abla__agoe.wav",
+          "duree_s": 11.2
+        },
+        {
+          "prenom": "Abla",
+          "orthographes": [
+            "Abla"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_veille__Abla__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Abla__djidjole.wav",
+          "duree_s": 10.8
+        },
+        {
+          "prenom": "Abla",
+          "orthographes": [
+            "Abla"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_veille__Abla__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Abla__baguida.wav",
+          "duree_s": 11.1
+        },
+        {
           "prenom": "Mawuli",
           "orthographes": [
             "Mawuli"
@@ -622,6 +1092,56 @@
           "centre": "be_kpota",
           "ogg": "voix/audio/messages/rappel_veille__Mawuli__be_kpota.ogg",
           "wav": "voix/audio/messages/rappel_veille__Mawuli__be_kpota.wav",
+          "duree_s": 11.1
+        },
+        {
+          "prenom": "Mawuli",
+          "orthographes": [
+            "Mawuli"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_veille__Mawuli__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Mawuli__hanoukope.wav",
+          "duree_s": 11.9
+        },
+        {
+          "prenom": "Mawuli",
+          "orthographes": [
+            "Mawuli"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_veille__Mawuli__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Mawuli__adidogome.wav",
+          "duree_s": 12
+        },
+        {
+          "prenom": "Mawuli",
+          "orthographes": [
+            "Mawuli"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_veille__Mawuli__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Mawuli__agoe.wav",
+          "duree_s": 10.9
+        },
+        {
+          "prenom": "Mawuli",
+          "orthographes": [
+            "Mawuli"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_veille__Mawuli__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Mawuli__djidjole.wav",
+          "duree_s": 10.8
+        },
+        {
+          "prenom": "Mawuli",
+          "orthographes": [
+            "Mawuli"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_veille__Mawuli__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_veille__Mawuli__baguida.wav",
           "duree_s": 11.1
         }
       ]
@@ -664,6 +1184,61 @@
           "duree_s": 8.5
         },
         {
+          "prenom": "Kosi",
+          "orthographes": [
+            "Kosi",
+            "Kossi"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_jour_j__Kosi__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Kosi__hanoukope.wav",
+          "duree_s": 9
+        },
+        {
+          "prenom": "Kosi",
+          "orthographes": [
+            "Kosi",
+            "Kossi"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_jour_j__Kosi__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Kosi__adidogome.wav",
+          "duree_s": 8.9
+        },
+        {
+          "prenom": "Kosi",
+          "orthographes": [
+            "Kosi",
+            "Kossi"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_jour_j__Kosi__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Kosi__agoe.wav",
+          "duree_s": 8.4
+        },
+        {
+          "prenom": "Kosi",
+          "orthographes": [
+            "Kosi",
+            "Kossi"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_jour_j__Kosi__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Kosi__djidjole.wav",
+          "duree_s": 7.9
+        },
+        {
+          "prenom": "Kosi",
+          "orthographes": [
+            "Kosi",
+            "Kossi"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_jour_j__Kosi__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Kosi__baguida.wav",
+          "duree_s": 8.5
+        },
+        {
           "prenom": "Ama",
           "orthographes": [
             "Ama"
@@ -682,6 +1257,56 @@
           "ogg": "voix/audio/messages/rappel_jour_j__Ama__be_kpota.ogg",
           "wav": "voix/audio/messages/rappel_jour_j__Ama__be_kpota.wav",
           "duree_s": 8.4
+        },
+        {
+          "prenom": "Ama",
+          "orthographes": [
+            "Ama"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_jour_j__Ama__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Ama__hanoukope.wav",
+          "duree_s": 8.5
+        },
+        {
+          "prenom": "Ama",
+          "orthographes": [
+            "Ama"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_jour_j__Ama__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Ama__adidogome.wav",
+          "duree_s": 8.8
+        },
+        {
+          "prenom": "Ama",
+          "orthographes": [
+            "Ama"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_jour_j__Ama__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Ama__agoe.wav",
+          "duree_s": 8.2
+        },
+        {
+          "prenom": "Ama",
+          "orthographes": [
+            "Ama"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_jour_j__Ama__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Ama__djidjole.wav",
+          "duree_s": 8.3
+        },
+        {
+          "prenom": "Ama",
+          "orthographes": [
+            "Ama"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_jour_j__Ama__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Ama__baguida.wav",
+          "duree_s": 8.2
         },
         {
           "prenom": "Yao",
@@ -704,6 +1329,56 @@
           "duree_s": 8.6
         },
         {
+          "prenom": "Yao",
+          "orthographes": [
+            "Yao"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_jour_j__Yao__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Yao__hanoukope.wav",
+          "duree_s": 9.2
+        },
+        {
+          "prenom": "Yao",
+          "orthographes": [
+            "Yao"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_jour_j__Yao__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Yao__adidogome.wav",
+          "duree_s": 8.5
+        },
+        {
+          "prenom": "Yao",
+          "orthographes": [
+            "Yao"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_jour_j__Yao__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Yao__agoe.wav",
+          "duree_s": 8.1
+        },
+        {
+          "prenom": "Yao",
+          "orthographes": [
+            "Yao"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_jour_j__Yao__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Yao__djidjole.wav",
+          "duree_s": 8.2
+        },
+        {
+          "prenom": "Yao",
+          "orthographes": [
+            "Yao"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_jour_j__Yao__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Yao__baguida.wav",
+          "duree_s": 8.3
+        },
+        {
           "prenom": "Afi",
           "orthographes": [
             "Afi"
@@ -722,6 +1397,56 @@
           "ogg": "voix/audio/messages/rappel_jour_j__Afi__be_kpota.ogg",
           "wav": "voix/audio/messages/rappel_jour_j__Afi__be_kpota.wav",
           "duree_s": 8.6
+        },
+        {
+          "prenom": "Afi",
+          "orthographes": [
+            "Afi"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_jour_j__Afi__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Afi__hanoukope.wav",
+          "duree_s": 8.7
+        },
+        {
+          "prenom": "Afi",
+          "orthographes": [
+            "Afi"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_jour_j__Afi__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Afi__adidogome.wav",
+          "duree_s": 8.4
+        },
+        {
+          "prenom": "Afi",
+          "orthographes": [
+            "Afi"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_jour_j__Afi__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Afi__agoe.wav",
+          "duree_s": 8.3
+        },
+        {
+          "prenom": "Afi",
+          "orthographes": [
+            "Afi"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_jour_j__Afi__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Afi__djidjole.wav",
+          "duree_s": 8.3
+        },
+        {
+          "prenom": "Afi",
+          "orthographes": [
+            "Afi"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_jour_j__Afi__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Afi__baguida.wav",
+          "duree_s": 8.1
         },
         {
           "prenom": "Kodzo",
@@ -743,6 +1468,61 @@
           "centre": "be_kpota",
           "ogg": "voix/audio/messages/rappel_jour_j__Kodzo__be_kpota.ogg",
           "wav": "voix/audio/messages/rappel_jour_j__Kodzo__be_kpota.wav",
+          "duree_s": 8.4
+        },
+        {
+          "prenom": "Kodzo",
+          "orthographes": [
+            "Kodzo",
+            "Kodjo"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_jour_j__Kodzo__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Kodzo__hanoukope.wav",
+          "duree_s": 8.9
+        },
+        {
+          "prenom": "Kodzo",
+          "orthographes": [
+            "Kodzo",
+            "Kodjo"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_jour_j__Kodzo__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Kodzo__adidogome.wav",
+          "duree_s": 8.7
+        },
+        {
+          "prenom": "Kodzo",
+          "orthographes": [
+            "Kodzo",
+            "Kodjo"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_jour_j__Kodzo__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Kodzo__agoe.wav",
+          "duree_s": 8.3
+        },
+        {
+          "prenom": "Kodzo",
+          "orthographes": [
+            "Kodzo",
+            "Kodjo"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_jour_j__Kodzo__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Kodzo__djidjole.wav",
+          "duree_s": 8
+        },
+        {
+          "prenom": "Kodzo",
+          "orthographes": [
+            "Kodzo",
+            "Kodjo"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_jour_j__Kodzo__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Kodzo__baguida.wav",
           "duree_s": 8.4
         },
         {
@@ -768,6 +1548,61 @@
           "duree_s": 8.8
         },
         {
+          "prenom": "Akosiwa",
+          "orthographes": [
+            "Akosiwa",
+            "Akossiwa"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_jour_j__Akosiwa__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Akosiwa__hanoukope.wav",
+          "duree_s": 9.3
+        },
+        {
+          "prenom": "Akosiwa",
+          "orthographes": [
+            "Akosiwa",
+            "Akossiwa"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_jour_j__Akosiwa__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Akosiwa__adidogome.wav",
+          "duree_s": 9.8
+        },
+        {
+          "prenom": "Akosiwa",
+          "orthographes": [
+            "Akosiwa",
+            "Akossiwa"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_jour_j__Akosiwa__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Akosiwa__agoe.wav",
+          "duree_s": 8.7
+        },
+        {
+          "prenom": "Akosiwa",
+          "orthographes": [
+            "Akosiwa",
+            "Akossiwa"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_jour_j__Akosiwa__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Akosiwa__djidjole.wav",
+          "duree_s": 8.7
+        },
+        {
+          "prenom": "Akosiwa",
+          "orthographes": [
+            "Akosiwa",
+            "Akossiwa"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_jour_j__Akosiwa__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Akosiwa__baguida.wav",
+          "duree_s": 8.8
+        },
+        {
           "prenom": "Komi",
           "orthographes": [
             "Komi"
@@ -786,6 +1621,56 @@
           "ogg": "voix/audio/messages/rappel_jour_j__Komi__be_kpota.ogg",
           "wav": "voix/audio/messages/rappel_jour_j__Komi__be_kpota.wav",
           "duree_s": 9.2
+        },
+        {
+          "prenom": "Komi",
+          "orthographes": [
+            "Komi"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_jour_j__Komi__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Komi__hanoukope.wav",
+          "duree_s": 8.8
+        },
+        {
+          "prenom": "Komi",
+          "orthographes": [
+            "Komi"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_jour_j__Komi__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Komi__adidogome.wav",
+          "duree_s": 8.7
+        },
+        {
+          "prenom": "Komi",
+          "orthographes": [
+            "Komi"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_jour_j__Komi__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Komi__agoe.wav",
+          "duree_s": 8.5
+        },
+        {
+          "prenom": "Komi",
+          "orthographes": [
+            "Komi"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_jour_j__Komi__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Komi__djidjole.wav",
+          "duree_s": 8.3
+        },
+        {
+          "prenom": "Komi",
+          "orthographes": [
+            "Komi"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_jour_j__Komi__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Komi__baguida.wav",
+          "duree_s": 8.4
         },
         {
           "prenom": "Sena",
@@ -808,6 +1693,56 @@
           "duree_s": 8.6
         },
         {
+          "prenom": "Sena",
+          "orthographes": [
+            "Sena"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_jour_j__Sena__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Sena__hanoukope.wav",
+          "duree_s": 9.1
+        },
+        {
+          "prenom": "Sena",
+          "orthographes": [
+            "Sena"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_jour_j__Sena__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Sena__adidogome.wav",
+          "duree_s": 9.4
+        },
+        {
+          "prenom": "Sena",
+          "orthographes": [
+            "Sena"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_jour_j__Sena__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Sena__agoe.wav",
+          "duree_s": 8.6
+        },
+        {
+          "prenom": "Sena",
+          "orthographes": [
+            "Sena"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_jour_j__Sena__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Sena__djidjole.wav",
+          "duree_s": 8.3
+        },
+        {
+          "prenom": "Sena",
+          "orthographes": [
+            "Sena"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_jour_j__Sena__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Sena__baguida.wav",
+          "duree_s": 8.4
+        },
+        {
           "prenom": "Abla",
           "orthographes": [
             "Abla"
@@ -828,6 +1763,56 @@
           "duree_s": 8.4
         },
         {
+          "prenom": "Abla",
+          "orthographes": [
+            "Abla"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_jour_j__Abla__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Abla__hanoukope.wav",
+          "duree_s": 8.6
+        },
+        {
+          "prenom": "Abla",
+          "orthographes": [
+            "Abla"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_jour_j__Abla__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Abla__adidogome.wav",
+          "duree_s": 8.6
+        },
+        {
+          "prenom": "Abla",
+          "orthographes": [
+            "Abla"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_jour_j__Abla__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Abla__agoe.wav",
+          "duree_s": 8.3
+        },
+        {
+          "prenom": "Abla",
+          "orthographes": [
+            "Abla"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_jour_j__Abla__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Abla__djidjole.wav",
+          "duree_s": 8.2
+        },
+        {
+          "prenom": "Abla",
+          "orthographes": [
+            "Abla"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_jour_j__Abla__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Abla__baguida.wav",
+          "duree_s": 8.2
+        },
+        {
           "prenom": "Mawuli",
           "orthographes": [
             "Mawuli"
@@ -846,6 +1831,56 @@
           "ogg": "voix/audio/messages/rappel_jour_j__Mawuli__be_kpota.ogg",
           "wav": "voix/audio/messages/rappel_jour_j__Mawuli__be_kpota.wav",
           "duree_s": 8.8
+        },
+        {
+          "prenom": "Mawuli",
+          "orthographes": [
+            "Mawuli"
+          ],
+          "centre": "hanoukope",
+          "ogg": "voix/audio/messages/rappel_jour_j__Mawuli__hanoukope.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Mawuli__hanoukope.wav",
+          "duree_s": 8.7
+        },
+        {
+          "prenom": "Mawuli",
+          "orthographes": [
+            "Mawuli"
+          ],
+          "centre": "adidogome",
+          "ogg": "voix/audio/messages/rappel_jour_j__Mawuli__adidogome.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Mawuli__adidogome.wav",
+          "duree_s": 8.8
+        },
+        {
+          "prenom": "Mawuli",
+          "orthographes": [
+            "Mawuli"
+          ],
+          "centre": "agoe",
+          "ogg": "voix/audio/messages/rappel_jour_j__Mawuli__agoe.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Mawuli__agoe.wav",
+          "duree_s": 8.6
+        },
+        {
+          "prenom": "Mawuli",
+          "orthographes": [
+            "Mawuli"
+          ],
+          "centre": "djidjole",
+          "ogg": "voix/audio/messages/rappel_jour_j__Mawuli__djidjole.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Mawuli__djidjole.wav",
+          "duree_s": 8.3
+        },
+        {
+          "prenom": "Mawuli",
+          "orthographes": [
+            "Mawuli"
+          ],
+          "centre": "baguida",
+          "ogg": "voix/audio/messages/rappel_jour_j__Mawuli__baguida.ogg",
+          "wav": "voix/audio/messages/rappel_jour_j__Mawuli__baguida.wav",
+          "duree_s": 8.4
         }
       ]
     },
@@ -1269,6 +2304,521 @@
           "ogg": "voix/audio/messages/annonce_journee_sante.ogg",
           "wav": "voix/audio/messages/annonce_journee_sante.wav",
           "duree_s": 11.3
+        }
+      ]
+    },
+    {
+      "id": "rappel_vitamine_a",
+      "categorie": "Prévention",
+      "priorite": 2,
+      "declencheur": "Le mois des 6, 12, 18, 24, 30, 36, 42, 48 et 54 mois",
+      "destinataire": "Famille",
+      "canal": "WhatsApp vocal",
+      "texte_fr": "Votre enfant {prenom} doit recevoir sa dose de vitamine A ce mois-ci. Passez au centre de santé. La vitamine A est gratuite et aide votre enfant à se défendre contre les maladies.",
+      "modele_ewe": "Ne èdi be viwò {prenom} naxɔ vitamin A le ɣleti sia me la, yi ɖɔktaƒe. Vitamin A la mele ga home aɖeke me o, eye wòakpe ɖe viwòa ŋu be wòakpɔ eɖokui ta tso dɔlélewo si me.",
+      "variables": [
+        "prenom"
+      ],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": "Kosi",
+          "orthographes": [
+            "Kosi",
+            "Kossi"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_vitamine_a__Kosi.ogg",
+          "wav": "voix/audio/messages/rappel_vitamine_a__Kosi.wav",
+          "duree_s": 18.5
+        },
+        {
+          "prenom": "Ama",
+          "orthographes": [
+            "Ama"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_vitamine_a__Ama.ogg",
+          "wav": "voix/audio/messages/rappel_vitamine_a__Ama.wav",
+          "duree_s": 18.5
+        },
+        {
+          "prenom": "Yao",
+          "orthographes": [
+            "Yao"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_vitamine_a__Yao.ogg",
+          "wav": "voix/audio/messages/rappel_vitamine_a__Yao.wav",
+          "duree_s": 19.5
+        },
+        {
+          "prenom": "Afi",
+          "orthographes": [
+            "Afi"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_vitamine_a__Afi.ogg",
+          "wav": "voix/audio/messages/rappel_vitamine_a__Afi.wav",
+          "duree_s": 19.2
+        },
+        {
+          "prenom": "Kodzo",
+          "orthographes": [
+            "Kodzo",
+            "Kodjo"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_vitamine_a__Kodzo.ogg",
+          "wav": "voix/audio/messages/rappel_vitamine_a__Kodzo.wav",
+          "duree_s": 19.1
+        },
+        {
+          "prenom": "Akosiwa",
+          "orthographes": [
+            "Akosiwa",
+            "Akossiwa"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_vitamine_a__Akosiwa.ogg",
+          "wav": "voix/audio/messages/rappel_vitamine_a__Akosiwa.wav",
+          "duree_s": 19.5
+        },
+        {
+          "prenom": "Komi",
+          "orthographes": [
+            "Komi"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_vitamine_a__Komi.ogg",
+          "wav": "voix/audio/messages/rappel_vitamine_a__Komi.wav",
+          "duree_s": 18.3
+        },
+        {
+          "prenom": "Sena",
+          "orthographes": [
+            "Sena"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_vitamine_a__Sena.ogg",
+          "wav": "voix/audio/messages/rappel_vitamine_a__Sena.wav",
+          "duree_s": 18.3
+        },
+        {
+          "prenom": "Abla",
+          "orthographes": [
+            "Abla"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_vitamine_a__Abla.ogg",
+          "wav": "voix/audio/messages/rappel_vitamine_a__Abla.wav",
+          "duree_s": 18.4
+        },
+        {
+          "prenom": "Mawuli",
+          "orthographes": [
+            "Mawuli"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_vitamine_a__Mawuli.ogg",
+          "wav": "voix/audio/messages/rappel_vitamine_a__Mawuli.wav",
+          "duree_s": 18.8
+        }
+      ]
+    },
+    {
+      "id": "rappel_deparasitage",
+      "categorie": "Prévention",
+      "priorite": 2,
+      "declencheur": "Le mois des 12, 18, 24, 30, 36, 42, 48 et 54 mois",
+      "destinataire": "Famille",
+      "canal": "WhatsApp vocal",
+      "texte_fr": "Votre enfant {prenom} doit recevoir son médicament contre les vers ce mois-ci. Passez au centre de santé. Ce médicament est gratuit. Les vers empêchent l'enfant de bien grandir.",
+      "modele_ewe": "Ele be viwò {prenom} naxɔ dɔlékuiwo ƒe atike le ɣleti sia me. Eya ta yi kɔdzi. Atiku sia mexe fe aɖeke o. Dɔkuiwo nana ɖevi la menɔa tsitsim nyuie o.",
+      "variables": [
+        "prenom"
+      ],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": "Kosi",
+          "orthographes": [
+            "Kosi",
+            "Kossi"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_deparasitage__Kosi.ogg",
+          "wav": "voix/audio/messages/rappel_deparasitage__Kosi.wav",
+          "duree_s": 15.8
+        },
+        {
+          "prenom": "Ama",
+          "orthographes": [
+            "Ama"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_deparasitage__Ama.ogg",
+          "wav": "voix/audio/messages/rappel_deparasitage__Ama.wav",
+          "duree_s": 15.7
+        },
+        {
+          "prenom": "Yao",
+          "orthographes": [
+            "Yao"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_deparasitage__Yao.ogg",
+          "wav": "voix/audio/messages/rappel_deparasitage__Yao.wav",
+          "duree_s": 15.9
+        },
+        {
+          "prenom": "Afi",
+          "orthographes": [
+            "Afi"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_deparasitage__Afi.ogg",
+          "wav": "voix/audio/messages/rappel_deparasitage__Afi.wav",
+          "duree_s": 16.8
+        },
+        {
+          "prenom": "Kodzo",
+          "orthographes": [
+            "Kodzo",
+            "Kodjo"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_deparasitage__Kodzo.ogg",
+          "wav": "voix/audio/messages/rappel_deparasitage__Kodzo.wav",
+          "duree_s": 16
+        },
+        {
+          "prenom": "Akosiwa",
+          "orthographes": [
+            "Akosiwa",
+            "Akossiwa"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_deparasitage__Akosiwa.ogg",
+          "wav": "voix/audio/messages/rappel_deparasitage__Akosiwa.wav",
+          "duree_s": 16.7
+        },
+        {
+          "prenom": "Komi",
+          "orthographes": [
+            "Komi"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_deparasitage__Komi.ogg",
+          "wav": "voix/audio/messages/rappel_deparasitage__Komi.wav",
+          "duree_s": 15.6
+        },
+        {
+          "prenom": "Sena",
+          "orthographes": [
+            "Sena"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_deparasitage__Sena.ogg",
+          "wav": "voix/audio/messages/rappel_deparasitage__Sena.wav",
+          "duree_s": 15.6
+        },
+        {
+          "prenom": "Abla",
+          "orthographes": [
+            "Abla"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_deparasitage__Abla.ogg",
+          "wav": "voix/audio/messages/rappel_deparasitage__Abla.wav",
+          "duree_s": 15.5
+        },
+        {
+          "prenom": "Mawuli",
+          "orthographes": [
+            "Mawuli"
+          ],
+          "centre": null,
+          "ogg": "voix/audio/messages/rappel_deparasitage__Mawuli.ogg",
+          "wav": "voix/audio/messages/rappel_deparasitage__Mawuli.wav",
+          "duree_s": 16.1
+        }
+      ]
+    },
+    {
+      "id": "nutrition_0_5",
+      "categorie": "Nutrition",
+      "priorite": 2,
+      "declencheur": "Conseil hebdomadaire (0-5 mois)",
+      "destinataire": "Famille",
+      "canal": "WhatsApp vocal",
+      "texte_fr": "Conseil de la semaine. Jusqu'à six mois, donnez seulement le sein, jour et nuit, aussi souvent que votre bébé le demande. Pas d'eau, pas de tisane, pas de bouillie : le lait maternel suffit.",
+      "modele_ewe": "Nu si wòle be nàwɔ le kwasiɖa me. Va se ɖe ɣleti ade la, nàna vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo",
+      "variables": [],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": null,
+          "orthographes": [],
+          "centre": null,
+          "ogg": "voix/audio/messages/nutrition_0_5.ogg",
+          "wav": "voix/audio/messages/nutrition_0_5.wav",
+          "duree_s": 22.1
+        }
+      ]
+    },
+    {
+      "id": "nutrition_6_8",
+      "categorie": "Nutrition",
+      "priorite": 2,
+      "declencheur": "Conseil hebdomadaire (6-8 mois)",
+      "destinataire": "Famille",
+      "canal": "WhatsApp vocal",
+      "texte_fr": "Conseil de la semaine. À six mois, votre bébé commence à manger. Continuez le sein et donnez-lui une bouillie épaisse deux à trois fois par jour. Une bouillie trop liquide ne le nourrit pas assez.",
+      "modele_ewe": "Nu si wòle be nàwɔ le kwasiɖa me: Ne viwòa xɔ ɣleti ade la, eɖua nu, eye nàyi edzi anɔ nu ɖam nɛ zi eve alo zi etɔ̃ gbe sia gbe. Ne ètsɔa tsi fũu akpa na via la, meganɔa nu ɖum o.",
+      "variables": [],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": null,
+          "orthographes": [],
+          "centre": null,
+          "ogg": "voix/audio/messages/nutrition_6_8.ogg",
+          "wav": "voix/audio/messages/nutrition_6_8.wav",
+          "duree_s": 20.8
+        }
+      ]
+    },
+    {
+      "id": "nutrition_9_11",
+      "categorie": "Nutrition",
+      "priorite": 2,
+      "declencheur": "Conseil hebdomadaire (9-11 mois)",
+      "destinataire": "Famille",
+      "canal": "WhatsApp vocal",
+      "texte_fr": "Conseil de la semaine. Votre enfant mange maintenant trois fois par jour, plus une petite collation. Écrasez pour lui le plat de la famille : igname, haricot, légumes verts, avec un peu d'huile rouge.",
+      "modele_ewe": "Ðeviwòa ɖua nu zi etɔ̃ gbe sia gbe fifia, eye wògaɖua nuɖuɖu sue aɖe hã.",
+      "variables": [],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": null,
+          "orthographes": [],
+          "centre": null,
+          "ogg": "voix/audio/messages/nutrition_9_11.ogg",
+          "wav": "voix/audio/messages/nutrition_9_11.wav",
+          "duree_s": 7.5
+        }
+      ]
+    },
+    {
+      "id": "nutrition_12_23",
+      "categorie": "Nutrition",
+      "priorite": 2,
+      "declencheur": "Conseil hebdomadaire (12-23 mois)",
+      "destinataire": "Famille",
+      "canal": "WhatsApp vocal",
+      "texte_fr": "Conseil de la semaine. Continuez le sein jusqu'à deux ans. Donnez à votre enfant sa propre assiette, trois à quatre repas par jour, avec chaque jour un œuf, du poisson, de la viande ou du lait.",
+      "modele_ewe": "Ne èxɔ ƒe eve gɔ̃ hã la, na viwòa ƒe nuɖuɖu si wòhiã la wòaɖu zi etɔ̃ alo ene gbe sia gbe, eye nàtsɔe ana nyi, tɔmelã, lã kple notsi gbe sia gbe.",
+      "variables": [],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": null,
+          "orthographes": [],
+          "centre": null,
+          "ogg": "voix/audio/messages/nutrition_12_23.ogg",
+          "wav": "voix/audio/messages/nutrition_12_23.wav",
+          "duree_s": 16.2
+        }
+      ]
+    },
+    {
+      "id": "nutrition_24_59",
+      "categorie": "Nutrition",
+      "priorite": 2,
+      "declencheur": "Conseil hebdomadaire (2-5 ans)",
+      "destinataire": "Famille",
+      "canal": "WhatsApp vocal",
+      "texte_fr": "Conseil de la semaine. Votre enfant mange comme la famille : trois repas et deux collations par jour. Donnez-lui des fruits de saison, comme la mangue ou la papaye, et lavez-lui les mains avant chaque repas.",
+      "modele_ewe": "Le kwasiɖa ɖeka me la, mia viwo ɖua nu abe ƒome ene, woɖua nu zi etɔ̃ alo zi eve gbe sia gbe, eye mitsɔ atikutsetse aɖewo na wo, abe mango alo papaya ene, eye miklɔ woƒe asiwo hafi miaɖu nu.",
+      "variables": [],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": null,
+          "orthographes": [],
+          "centre": null,
+          "ogg": "voix/audio/messages/nutrition_24_59.ogg",
+          "wav": "voix/audio/messages/nutrition_24_59.wav",
+          "duree_s": 22.2
+        }
+      ]
+    },
+    {
+      "id": "annonce_polio",
+      "categorie": "Annonce",
+      "priorite": 2,
+      "declencheur": "Annonce validée depuis le tableau de bord",
+      "destinataire": "Familles de la zone",
+      "canal": "WhatsApp vocal + appel",
+      "texte_fr": "Campagne de vaccination contre la polio cette semaine. Les vaccinateurs passent dans les maisons et dans les centres de santé. Les gouttes sont gratuites pour tous les enfants de moins de cinq ans, même s'ils sont déjà vaccinés.",
+      "modele_ewe": "Le kwasiɖa sia me la, polio dɔlékuia ɖuɖu ƒe ʋunyaʋunyaʋunya aɖe le edzi yim, eye ame siwo xɔa ʋunyaʋunya la yia aƒewo me kple kɔdziwo me, eye ʋunyaʋunyaʋunya siawo nyea ʋunyaʋunya maɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖuma",
+      "variables": [],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": null,
+          "orthographes": [],
+          "centre": null,
+          "ogg": "voix/audio/messages/annonce_polio.ogg",
+          "wav": "voix/audio/messages/annonce_polio.wav",
+          "duree_s": 29
+        }
+      ]
+    },
+    {
+      "id": "annonce_paludisme",
+      "categorie": "Annonce",
+      "priorite": 2,
+      "declencheur": "Annonce validée depuis le tableau de bord",
+      "destinataire": "Familles de la zone",
+      "canal": "WhatsApp vocal + appel",
+      "texte_fr": "La saison des pluies arrive, et avec elle le paludisme. Chaque nuit, faites dormir votre enfant sous une moustiquaire. S'il a de la fièvre, allez au centre de santé le jour même.",
+      "modele_ewe": "Ɣeyiɣi si me tsi dzana eye dɔvɔ̃a hã le edzi yim la, ele be nàna wò vidzĩa nanɔ alɔ̃ɖamlɔƒe le zã ɖe sia ɖe me. Ne dzidzi le edzi la, nàyi ɖɔktawo gbɔ gbe ma gbe.",
+      "variables": [],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": null,
+          "orthographes": [],
+          "centre": null,
+          "ogg": "voix/audio/messages/annonce_paludisme.ogg",
+          "wav": "voix/audio/messages/annonce_paludisme.wav",
+          "duree_s": 16.4
+        }
+      ]
+    },
+    {
+      "id": "annonce_chaleur",
+      "categorie": "Annonce",
+      "priorite": 2,
+      "declencheur": "Annonce validée depuis le tableau de bord",
+      "destinataire": "Familles de la zone",
+      "canal": "WhatsApp vocal + appel",
+      "texte_fr": "Forte chaleur ces jours-ci. Donnez plus souvent le sein à votre bébé ; après six mois, donnez-lui aussi de l'eau propre. Gardez votre enfant à l'ombre. S'il ne boit plus, vomit ou est très fatigué, allez vite au centre de santé.",
+      "modele_ewe": "Ɣe nye ŋkeke siwo me dzoxɔxɔ le vevie. Na vidzĩa nado nu zi geɖe, eye le ɣleti ade megbe la, na tsi dzadzɛ hãe. Kpɔ egbɔ be vidzĩa mekpɔa tsi o. Ne edoa aha o, ƒoa ƒu alo ɖeɖi ŋutɔ la, yi ɖɔktawo gbɔ kaba.",
+      "variables": [],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": null,
+          "orthographes": [],
+          "centre": null,
+          "ogg": "voix/audio/messages/annonce_chaleur.ogg",
+          "wav": "voix/audio/messages/annonce_chaleur.wav",
+          "duree_s": 22.8
+        }
+      ]
+    },
+    {
+      "id": "appel_accueil",
+      "categorie": "Appel vocal",
+      "priorite": 2,
+      "declencheur": "Début de l'appel automatique (mère sans WhatsApp)",
+      "destinataire": "Famille",
+      "canal": "Appel vocal",
+      "texte_fr": "Bonjour. Ici le carnet ɖevi ƒe agbalẽ, de votre centre de santé. Écoutez ce message pour votre enfant.",
+      "modele_ewe": "Xɔlɔ̃. Esiae nye agbalẽ si nye ɖevi ƒe agbalẽ, si tso miaƒe lãmesẽdɔwɔƒe. Se nuxlɔ̃ame sia na mia vi",
+      "variables": [],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": null,
+          "orthographes": [],
+          "centre": null,
+          "ogg": "voix/audio/messages/appel_accueil.ogg",
+          "wav": "voix/audio/messages/appel_accueil.wav",
+          "duree_s": 11.9
+        }
+      ]
+    },
+    {
+      "id": "appel_menu",
+      "categorie": "Appel vocal",
+      "priorite": 2,
+      "declencheur": "Après le message, pendant l'appel",
+      "destinataire": "Famille",
+      "canal": "Appel vocal + touches 1 / 2 / 3",
+      "texte_fr": "Appuyez sur 1 si vous viendrez. Appuyez sur 2 si vous avez un empêchement. Appuyez sur 3 pour réécouter le message.",
+      "modele_ewe": "Ne èva la, ɖe 1 dzi. Ne èva la ɖe 2 dzi. Ne èkpɔ mɔxeɖenu aɖe la, ɖe 3 dzi. Ne èva la, ɖe 2 dzi. Ne èkpɔ mɔxeɖenu aɖe la, ɖe 3 dzi.",
+      "variables": [],
+      "boutons": [],
+      "audios": []
+    },
+    {
+      "id": "appel_erreur",
+      "categorie": "Appel vocal",
+      "priorite": 2,
+      "declencheur": "Touche non reconnue ou pas de réponse",
+      "destinataire": "Famille",
+      "canal": "Appel vocal",
+      "texte_fr": "Nous n'avons pas compris votre réponse. Appuyez sur 1, 2 ou 3.",
+      "modele_ewe": "Míese wò ŋuɖoɖoa gɔme o.",
+      "variables": [],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": null,
+          "orthographes": [],
+          "centre": null,
+          "ogg": "voix/audio/messages/appel_erreur.ogg",
+          "wav": "voix/audio/messages/appel_erreur.wav",
+          "duree_s": 2.9
+        }
+      ]
+    },
+    {
+      "id": "appel_fin",
+      "categorie": "Appel vocal",
+      "priorite": 2,
+      "declencheur": "Fin de l'appel",
+      "destinataire": "Famille",
+      "canal": "Appel vocal",
+      "texte_fr": "Merci. Au revoir.",
+      "modele_ewe": "Míeda akpe na wò.",
+      "variables": [],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": null,
+          "orthographes": [],
+          "centre": null,
+          "ogg": "voix/audio/messages/appel_fin.ogg",
+          "wav": "voix/audio/messages/appel_fin.wav",
+          "duree_s": 2.4
+        }
+      ]
+    },
+    {
+      "id": "consentement",
+      "categorie": "Inscription",
+      "priorite": 2,
+      "declencheur": "À l'inscription, avant d'enregistrer l'enfant",
+      "destinataire": "Famille",
+      "canal": "Vocal joué par l'agent ou l'éducatrice",
+      "texte_fr": "Le carnet ɖevi ƒe agbalẽ garde le prénom de votre enfant, sa date de naissance, ses vaccins, son poids et votre numéro de téléphone. Ces informations servent seulement à suivre sa santé et à vous envoyer des rappels. Seules les personnes qui soignent ou gardent votre enfant les voient. Vous pouvez demander à tout moment à les voir, à les corriger ou à les supprimer. Êtes-vous d'accord ?",
+      "modele_ewe": "Ðevia ƒe ŋkɔ, dzidziŋkeke, ʋunyaʋunya, eƒe kpekpeme kple wò asitelefon xexlẽdzesi le ɖevi ƒe agbalẽdzraɖoƒea. Nyatakaka siawo dzena ɖe eƒe lãmesẽnyawo dzi eye woɖoa ŋku edzi na wò. Ame siwo kpɔa viwòa dzi alo léa be nɛ koe kpɔa wo. Àte ŋu abia be woakpɔ wo, ada wo ɖo alo aɖe wo ɖa le ɣeyiɣi ɖe sia ɖe me. Èlɔ̃ ɖe edzia?",
+      "variables": [],
+      "boutons": [],
+      "audios": [
+        {
+          "prenom": null,
+          "orthographes": [],
+          "centre": null,
+          "ogg": "voix/audio/messages/consentement.ogg",
+          "wav": "voix/audio/messages/consentement.wav",
+          "duree_s": 34.2
         }
       ]
     }

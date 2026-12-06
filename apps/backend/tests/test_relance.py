@@ -14,8 +14,20 @@ from psycopg_pool import AsyncConnectionPool
 from app.catalogue import Catalogue
 from app.config import RACINE_DEPOT, Settings
 from app.envoi import envoyer_lot
-from app.relance import Appels, demander_permissions, enregistrer_permission, heure_d_appel, relancer_lot, traiter_evenement_appel
-from app.reponses import EvenementAppel, PermissionAppel, enregistrer_entrants, lire_evenements
+from app.relance import (
+    Appels,
+    demander_permissions,
+    enregistrer_permission,
+    heure_d_appel,
+    relancer_lot,
+    traiter_evenement_appel,
+)
+from app.reponses import (
+    EvenementAppel,
+    PermissionAppel,
+    enregistrer_entrants,
+    lire_evenements,
+)
 from app.webrtc import OCTETS, PisteVocal, Session, decouper
 from app.whatsapp import PERMISSION_APPEL_PERMANENTE, ClientMeta, ErreurWhatsApp
 
@@ -195,10 +207,9 @@ async def pool():
     pool = AsyncConnectionPool(URL, kwargs={"row_factory": dict_row, "autocommit": True}, open=False)
     await pool.open()
     async with pool.connection() as conn:
-        await conn.execute("drop table if exists whatsapp_contacts")
         await conn.execute((ICI / "schema_test.sql").read_text())
-        for f in ("05_whatsapp", "08_fenetre_whatsapp", "09_retours_familles", "10_relance_appel"):
-            await conn.execute((ICI.parent / "sql" / f"{f}.sql").read_text())
+        for script in ("05b_whatsapp", "27_fenetre_whatsapp", "28_retours_familles", "29_relance_appel"):
+            await conn.execute((ICI.parents[2] / "sql" / f"{script}.sql").read_text())
         await conn.execute(
             """
             insert into health_centers values (1, 'Centre de santé de Bè-Kpota');
@@ -225,7 +236,7 @@ async def _messages(pool):
 
 
 async def test_autorisation_puis_relance_par_appel(pool):
-    settings = Settings(database_url=URL, destinataires_autorises=AMA)
+    settings = Settings(database_url=URL, whatsapp_mode="live", destinataires_autorises=AMA)
     telephonie = FausseTelephonie()
     appels = Appels(telephonie, [])
     try:
@@ -264,7 +275,7 @@ async def test_autorisation_puis_relance_par_appel(pool):
 
 
 async def test_appel_sans_reponse(pool):
-    settings = Settings(database_url=URL, destinataires_autorises=AMA)
+    settings = Settings(database_url=URL, whatsapp_mode="live", destinataires_autorises=AMA)
     appels = Appels(FausseTelephonie(), [])
     try:
         await envoyer_lot(pool, catalogue, FauxClient(), settings)
@@ -278,7 +289,7 @@ async def test_appel_sans_reponse(pool):
 
 
 async def test_autorisation_permanente_deja_donnee(pool):
-    settings = Settings(database_url=URL, destinataires_autorises=AMA)
+    settings = Settings(database_url=URL, whatsapp_mode="live", destinataires_autorises=AMA)
     telephonie = FausseTelephonie()
     telephonie.erreur_permission = ErreurWhatsApp("déjà autorisé", definitive=True, code=PERMISSION_APPEL_PERMANENTE)
     await enregistrer_entrants(pool, {AMA: 0})

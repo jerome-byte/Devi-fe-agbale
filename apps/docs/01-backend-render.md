@@ -15,8 +15,8 @@ Durée : 20 minutes environ.
 Les scripts de Cherif (`01_schema.sql`, `02_views.sql`, `04_rules.sql`, `03_seed_demo.sql`) doivent déjà être passés. Il reste trois petits scripts du backend.
 
 1. Ouvrir le projet sur supabase.com, puis **SQL Editor > New query**.
-2. Coller le contenu de `apps/backend/sql/05_whatsapp.sql`, cliquer sur **Run**.
-3. Recommencer avec `apps/backend/sql/06_demo_envoi.sql`, puis `apps/backend/sql/07_app.sql`.
+2. Coller le contenu de `sql/05b_whatsapp.sql`, cliquer sur **Run**.
+3. Recommencer avec `sql/06b_demo_envoi.sql`, puis `sql/07b_app.sql`.
 
 Les trois scripts peuvent être relancés sans risque : ils n'ajoutent que des colonnes et des fonctions.
 
@@ -110,8 +110,8 @@ Pour le jour de la démo, deux solutions :
 | Échec au démarrage, `database_url Field required` | `DATABASE_URL` absente ou mal nommée |
 | `password authentication failed` | mot de passe faux, ou caractère spécial non encodé (étape 2) |
 | `Network is unreachable` vers Supabase | chaîne de connexion directe au lieu du Session pooler |
-| `function demo_envoyer does not exist` | `06_demo_envoi.sql` n'a pas été passé |
-| `column "wa_message_id" does not exist` | `05_whatsapp.sql` n'a pas été passé |
+| `function demo_envoyer does not exist` | `06b_demo_envoi.sql` n'a pas été passé |
+| `column "wa_message_id" does not exist` | `05b_whatsapp.sql` n'a pas été passé |
 | Messages en `failed` avec `pas d'audio pour le prénom` | l'enfant n'a pas un des 10 prénoms enregistrés par Jérôme |
 
 Les journaux sont dans l'onglet **Logs** du service.

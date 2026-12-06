@@ -1,45 +1,103 @@
 "use client";
 
-import { CheckCircle2, History, Megaphone, Send, Users } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Ban, CheckCircle2, History, Info, Megaphone, Save, Send, ShieldCheck, Users } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { LecteurAudio } from "@/components/lecteur-audio";
-import { Bouton, Carte, CarteEntete, Champ, EntetePage, Pagination, Selecteur, Tableau, Vide, usePagination } from "@/components/ui";
+import { Bouton, Carte, CarteEntete, Champ, EntetePage, Pagination, Pastille, Selecteur, Tableau, Vide, usePagination } from "@/components/ui";
+import { annulerAnnonce, cibleAnnonce, enregistrerAnnonce, journalAnnonces, validerAnnonce, type Cible, type LigneAnnonce } from "@/lib/annonces";
 import { dateCourte, heure } from "@/lib/dates";
-import { QUARTIERS } from "@/lib/seed";
-import { useStore } from "@/lib/store";
+import { chargerVuesPilotage } from "@/lib/pilotage";
 import { cn } from "@/lib/utils";
-import { CATALOGUE, CENTRES, audioPour } from "@/lib/voix";
+import { CATALOGUE, audioPour } from "@/lib/voix";
 
-const ANNONCES = CATALOGUE.filter((m) => m.categorie === "Annonce");
+// Seulement les annonces sans prénom ni centre : aucune donnée d'enfant dans un message de masse
+// (le backend le revérifie).
+const ANNONCES = CATALOGUE.filter((m) => m.categorie === "Annonce" && !m.variables.length);
+const STATUTS: Record<LigneAnnonce["statut"], { l: string; t: "ok" | "warn" | "neutre" }> = {
+  brouillon: { l: "À valider", t: "warn" },
+  envoyee: { l: "Envoyée", t: "ok" },
+  annulee: { l: "Annulée", t: "neutre" },
+};
 
 export default function Annonces() {
-  const enfants = useStore((s) => s.enfants);
-  const messages = useStore((s) => s.messages);
-  const envoyer = useStore((s) => s.envoyerAnnonce);
   const [choix, setChoix] = useState(ANNONCES[0]?.id ?? "");
-  const [cible, setCible] = useState("Tout le district");
-  const [envoye, setEnvoye] = useState<string | null>(null);
+  const [zoneId, setZoneId] = useState<number | null>(null);
+  const [zones, setZones] = useState<{ id: number; nom: string }[]>([]);
+  const [cible, setCible] = useState<Cible | null>(null);
+  const [journal, setJournal] = useState<LigneAnnonce[]>([]);
+  const [message, setMessage] = useState<{ ok: boolean; texte: string } | null>(null);
+  const [enCours, setEnCours] = useState(false);
 
-  const familles = useMemo(() => {
-    if (cible === "Tout le district") return enfants.length;
-    if (cible === CENTRES.be_kpota) return enfants.filter((e) => e.centre === "be_kpota").length;
-    if (cible === CENTRES.sylvanus_olympio) return enfants.filter((e) => e.centre === "sylvanus_olympio").length;
-    return enfants.filter((e) => e.quartier === cible).length;
-  }, [enfants, cible]);
-  const historique = messages.filter((m) => m.enfantId === null);
-  const pag = usePagination(historique, 10);
+  // Le pilotage ne lit pas les dossiers des enfants : seulement la liste des zones (vue agrégée).
+  useEffect(() => {
+    let actif = true;
+    chargerVuesPilotage()
+      .then((v) => actif && setZones(v.zones.map((z) => ({ id: Number(z.zone_id), nom: z.zone })).sort((a, b) => a.nom.localeCompare(b.nom))))
+      .catch(() => undefined);
+    return () => {
+      actif = false;
+    };
+  }, []);
+
+  // Familles ciblées : toujours calculées par le serveur (une par numéro, sans les désabonnés).
+  useEffect(() => {
+    let actif = true;
+    cibleAnnonce(zoneId)
+      .then((c) => actif && setCible(c))
+      .catch((e: Error) => actif && setMessage({ ok: false, texte: e.message }));
+    return () => {
+      actif = false;
+    };
+  }, [zoneId]);
+
+  const chargerJournal = useCallback(async () => {
+    try {
+      setJournal(await journalAnnonces());
+    } catch (e) {
+      setMessage({ ok: false, texte: (e as Error).message });
+    }
+  }, []);
+  useEffect(() => {
+    const t = window.setTimeout(() => void chargerJournal(), 0);
+    return () => window.clearTimeout(t);
+  }, [chargerJournal]);
+
+  const agir = async (action: () => Promise<string>) => {
+    setEnCours(true);
+    setMessage(null);
+    try {
+      setMessage({ ok: true, texte: await action() });
+      await chargerJournal();
+      setCible(await cibleAnnonce(zoneId));
+    } catch (e) {
+      setMessage({ ok: false, texte: (e as Error).message.replace(/^Backend \(\d+\) : /, "") });
+    } finally {
+      setEnCours(false);
+    }
+  };
+
+  const titre = (modele: string) => ANNONCES.find((x) => x.id === modele)?.texte_fr ?? modele;
+  const aValider = journal.filter((a) => a.statut === "brouillon");
+  const pag = usePagination(journal, 10);
+  const limiteAtteinte = !!cible && cible.envoyees_7j >= cible.par_semaine;
 
   return (
     <>
       <EntetePage
         titre="Annonces vocales"
-        description="Un message validé, une zone : chaque famille l'entend en éwé sur WhatsApp."
+        description="Un message validé, une zone : chaque famille l'entend en éwé sur WhatsApp. Une personne enregistre l'annonce, une autre la valide."
         ariane={[{ libelle: "Familles" }, { libelle: "Annonces vocales" }]}
       />
 
+      {message && (
+        <p className={cn("mb-4 flex items-start gap-2 rounded-md px-3 py-2 text-[0.9rem]", message.ok ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger")}>
+          {message.ok ? <CheckCircle2 size={16} className="mt-0.5 shrink-0" /> : <Info size={16} className="mt-0.5 shrink-0" />} {message.texte}
+        </p>
+      )}
+
       <div className="grid gap-4 xl:grid-cols-3">
         <Carte className="xl:col-span-2">
-          <CarteEntete titre="1. Choisir le message" description="Messages validés par le référent médical et enregistrés en éwé" icone={Megaphone} />
+          <CarteEntete titre="1. Choisir le message" description="Messages validés par le référent médical, sans prénom ni centre" icone={Megaphone} />
           <ul className="divide-y divide-line">
             {ANNONCES.map((a) => {
               const au = audioPour(a.id);
@@ -70,74 +128,145 @@ export default function Annonces() {
           <CarteEntete titre="2. Choisir la zone" icone={Users} />
           <div className="space-y-4 p-4">
             <Champ label="Zone">
-              <Selecteur value={cible} onChange={(e) => setCible(e.target.value)}>
-                <option>Tout le district</option>
-                <optgroup label="Aires de santé">
-                  <option>{CENTRES.be_kpota}</option>
-                  <option>{CENTRES.sylvanus_olympio}</option>
-                </optgroup>
-                <optgroup label="Quartiers">
-                  {[...QUARTIERS.be_kpota, ...QUARTIERS.sylvanus_olympio].map((q) => (
-                    <option key={q}>{q}</option>
+              <Selecteur
+                value={zoneId ?? ""}
+                onChange={(e) => {
+                  setCible(null);
+                  setZoneId(e.target.value ? Number(e.target.value) : null);
+                }}
+              >
+                <option value="">Tout le district</option>
+                <optgroup label="Zones">
+                  {zones.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {z.nom}
+                    </option>
                   ))}
                 </optgroup>
               </Selecteur>
             </Champ>
             <div className="rounded-md bg-card-muted px-3 py-2.5">
-              <p className="tnum text-[1.65rem] font-semibold leading-none">{familles}</p>
-              <p className="mt-1 text-[0.85rem] text-muted">familles recevront le vocal</p>
+              <p className="tnum text-[1.65rem] font-semibold leading-none">{cible ? cible.familles : "…"}</p>
+              <p className="mt-1 text-[0.85rem] text-muted">familles recevront le vocal (calcul du serveur, une par numéro, sans les familles désabonnées)</p>
             </div>
-            <Bouton
-              className="w-full"
-              icone={Send}
-              disabled={!familles}
-              onClick={() => {
-                envoyer(choix, cible, familles);
-                setEnvoye(`Annonce envoyée à ${familles} familles (${cible}).`);
-                setTimeout(() => setEnvoye(null), 3500);
-              }}
-            >
-              Envoyer l&apos;annonce
-            </Bouton>
-            {envoye && (
-              <p className="flex animate-fade-in items-start gap-2 rounded-md bg-ok-soft px-3 py-2 text-[0.88rem] text-ok">
-                <CheckCircle2 size={16} className="mt-0.5 shrink-0" /> {envoye}
+            {cible && !cible.assez_de_familles && (
+              <p className="text-[0.85rem] text-danger">Moins de {cible.familles_min} familles : choisissez une zone plus large, pour qu&apos;on ne puisse reconnaître personne.</p>
+            )}
+            {limiteAtteinte && (
+              <p className="text-[0.85rem] text-warn">
+                Déjà {cible!.envoyees_7j} annonces envoyées ces 7 derniers jours (au plus {cible!.par_semaine} par semaine).
               </p>
             )}
+            <Bouton
+              className="w-full"
+              icone={Save}
+              disabled={!cible?.assez_de_familles || !choix || enCours}
+              onClick={() =>
+                void agir(async () => {
+                  const r = await enregistrerAnnonce(choix, zoneId);
+                  return `Annonce enregistrée pour ${r.familles} familles. Une autre personne du pilotage doit la valider pour l'envoyer.`;
+                })
+              }
+            >
+              Enregistrer l&apos;annonce
+            </Bouton>
+            <ul className="space-y-1 text-[0.8rem] text-muted">
+              <li className="flex gap-1.5">
+                <ShieldCheck size={14} className="mt-0.5 shrink-0" /> Au moins {cible?.familles_min ?? 20} familles par envoi, {cible?.par_semaine ?? 2} annonces par semaine au plus.
+              </li>
+              <li className="flex gap-1.5">
+                <ShieldCheck size={14} className="mt-0.5 shrink-0" /> Une famille qui répond « 0 » ne reçoit plus d&apos;annonces.
+              </li>
+            </ul>
           </div>
         </Carte>
       </div>
 
       <Carte className="mt-4">
-        <CarteEntete titre="Annonces envoyées" icone={History} />
-        {historique.length ? (
+        <CarteEntete titre="3. Annonces à valider" description="Validées par une autre personne que celle qui les a enregistrées" icone={Send} />
+        {aValider.length ? (
+          <ul className="divide-y divide-line">
+            {aValider.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{titre(a.modele)}</p>
+                  <p className="text-[0.85rem] text-muted">
+                    {a.zone ?? "Tout le district"} · {a.familles_prevues} familles · enregistrée par {a.cree_par_nom} le {dateCourte(a.cree_le.slice(0, 10))} à {heure(a.cree_le)}
+                  </p>
+                </div>
+                <Bouton
+                  taille="sm"
+                  icone={Send}
+                  disabled={enCours || limiteAtteinte || (a.cree_par_moi && !!cible?.validation_par_un_autre)}
+                  title={a.cree_par_moi && cible?.validation_par_un_autre ? "Une autre personne du pilotage doit valider" : undefined}
+                  onClick={() => void agir(async () => `Annonce envoyée à ${(await validerAnnonce(a.id)).familles} familles.`)}
+                >
+                  Valider et envoyer
+                </Bouton>
+                <Bouton taille="sm" variante="secondaire" icone={Ban} disabled={enCours} onClick={() => void agir(async () => (await annulerAnnonce(a.id), "Annonce annulée."))}>
+                  Annuler
+                </Bouton>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Vide icone={Send} titre="Aucune annonce à valider" className="py-8" />
+        )}
+      </Carte>
+
+      <Carte className="mt-4">
+        <CarteEntete titre="Journal des annonces" description="Qui a enregistré, qui a validé, quand, combien de familles" icone={History} />
+        {journal.length ? (
           <Tableau>
             <thead>
               <tr>
-                <th>Date</th>
+                <th>Enregistrée</th>
                 <th>Message</th>
                 <th>Zone</th>
+                <th>Validée</th>
                 <th className="text-right">Familles</th>
+                <th className="text-right">Écoutes</th>
+                <th>État</th>
               </tr>
             </thead>
             <tbody>
-              {pag.elements.map((m) => (
-                <tr key={m.id}>
-                  <td className="tnum whitespace-nowrap">
-                    {dateCourte(m.date)}
-                    <span className="block text-[0.82rem] text-muted">{heure(m.date)}</span>
+              {pag.elements.map((a) => (
+                <tr key={a.id}>
+                  <td className="whitespace-nowrap">
+                    <span className="tnum block">{dateCourte(a.cree_le.slice(0, 10))}</span>
+                    <span className="block text-[0.82rem] text-muted">{a.cree_par_nom}</span>
                   </td>
-                  <td className="min-w-64">{ANNONCES.find((x) => x.id === m.messageId)?.texte_fr}</td>
-                  <td className="whitespace-nowrap text-fg-soft">{m.cible}</td>
-                  <td className="tnum text-right">{m.nbFamilles}</td>
+                  <td className="min-w-56">{titre(a.modele)}</td>
+                  <td className="whitespace-nowrap text-fg-soft">{a.zone ?? "Tout le district"}</td>
+                  <td className="whitespace-nowrap">
+                    {a.valide_le ? (
+                      <>
+                        <span className="tnum block">
+                          {dateCourte(a.valide_le.slice(0, 10))}, {heure(a.valide_le)}
+                        </span>
+                        <span className="block text-[0.82rem] text-muted">{a.valide_par_nom}</span>
+                      </>
+                    ) : a.annule_le ? (
+                      <span className="text-[0.85rem] text-muted">Annulée par {a.annule_par_nom}</span>
+                    ) : (
+                      <span className="text-muted">-</span>
+                    )}
+                  </td>
+                  <td className="tnum text-right">{a.familles ?? a.familles_prevues}</td>
+                  <td className="tnum text-right">{a.statut === "envoyee" ? a.ecoutes : "-"}</td>
+                  <td>
+                    <Pastille ton={STATUTS[a.statut].t} taille="sm" point>
+                      {STATUTS[a.statut].l}
+                    </Pastille>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </Tableau>
         ) : (
-          <Vide icone={Megaphone} titre="Aucune annonce envoyée" />
+          <Vide icone={Megaphone} titre="Aucune annonce" />
         )}
-        {historique.length > 0 && <Pagination page={pag.page} pages={pag.pages} onChange={pag.setPage} total={historique.length} parPage={10} libelle="annonces" />}
+        {journal.length > 0 && <Pagination page={pag.page} pages={pag.pages} onChange={pag.setPage} total={journal.length} parPage={10} libelle="annonces" />}
       </Carte>
     </>
   );

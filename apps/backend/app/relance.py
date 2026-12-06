@@ -138,7 +138,7 @@ set call_permission = excluded.call_permission, call_permission_expires_at = exc
 async def demander_permissions(pool: AsyncConnectionPool, telephonie: Telephonie, settings: Settings) -> int:
     async with pool.connection() as conn:
         lignes = await (
-            await conn.execute(SQL_PERMISSIONS_A_DEMANDER, {"autorises": settings.liste_autorises})
+            await conn.execute(SQL_PERMISSIONS_A_DEMANDER, {"autorises": settings.filtre_destinataires})
         ).fetchall()
     demandes = 0
     for ligne in lignes:
@@ -251,7 +251,7 @@ async def relancer_lot(
     params = {
         "exclus": SANS_RELANCE,
         "delai_h": settings.relance_appel_delai_h if delai_h is None else delai_h,
-        "autorises": settings.liste_autorises,
+        "autorises": settings.filtre_destinataires,
     }
     deja_vus: list = []
     for _ in range(maximum):
