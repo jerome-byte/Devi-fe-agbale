@@ -11,6 +11,7 @@ import {
   FastForward,
   FileCheck2,
   FileX2,
+  GraduationCap,
   History,
   Info,
   LayoutGrid,
@@ -39,6 +40,8 @@ import { cn } from "@/lib/utils";
 import { audioPour, messageCatalogue, nomCentreEnfant, texteMessage } from "@/lib/voix";
 import { AideLectureOMS, CourbeOMS, LectureCourbe } from "./courbe-oms";
 import { HistoriqueDossier, useNoterConsultation } from "./historique-dossier";
+import { BandeauHorsCentre } from "./hors-centre";
+import { BoutonLienFamille } from "./lien-famille";
 import { PastilleAlerte } from "./enfant-ui";
 import { LecteurAudio } from "./lecteur-audio";
 import { TelephoneWhatsApp } from "./telephone-whatsapp";
@@ -135,6 +138,13 @@ export function Carnet({ id }: { id: string }) {
             <LienBouton href={`/carte/${enfant.id}`} variante="secondaire" icone={Printer}>
               Carte QR
             </LienBouton>
+            {!educ && <BoutonLienFamille enfantId={enfant.id} />}
+            {/* Récapitulatif pour l'entrée à l'école, à partir de 5 ans. */}
+            {!educ && ageMois(enfant.naissance, auJour) >= 60 && (
+              <LienBouton href={`/recapitulatif/${enfant.id}`} variante="secondaire" icone={GraduationCap}>
+                Récapitulatif 6 ans
+              </LienBouton>
+            )}
             {/* L'éducatrice voit le numéro des parents pour les appeler (décision du 2 décembre). */}
             {enfant.mere.telephone && (
               <a href={`tel:${enfant.mere.telephone.replaceAll(" ", "")}`} className="inline-flex h-10 items-center gap-2 rounded-md bg-primary-600 px-3.5 text-[0.92rem] font-medium text-white hover:bg-primary-700 dark:bg-primary-500">
@@ -156,6 +166,7 @@ export function Carnet({ id }: { id: string }) {
 
       <Onglets valeur={onglet} onChange={setOnglet} onglets={onglets} className="mb-4" />
 
+      <BandeauHorsCentre enfant={enfant} />
       {!educ && <DemandesOuvertes enfant={enfant} auJour={auJour} />}
       {onglet === "apercu" && <Apercu enfant={enfant} auJour={auJour} educ={educ} scanne={scanne} versOnglet={setOnglet} />}
       {onglet === "vaccins" && <Vaccins enfant={enfant} auJour={auJour} />}

@@ -9,7 +9,7 @@
 // Le mot de passe n'est jamais gardé ni envoyé au backend.
 import { NextResponse, type NextRequest } from "next/server";
 
-type Etat = { bloque: boolean; attendre_s: number; essais_restants: number };
+type Etat = { bloque: boolean; attendre_s: number; essais_restants: number; provisoire_expire?: boolean };
 
 async function backend(chemin: string, corps: unknown): Promise<Etat | null> {
   const url = process.env.BACKEND_URL;
@@ -80,6 +80,13 @@ export async function POST(req: NextRequest) {
     }
     const reste = apres && apres.essais_restants <= 2 ? ` Encore ${apres.essais_restants} essai${apres.essais_restants > 1 ? "s" : ""} avant un blocage de 15 minutes.` : "";
     return NextResponse.json({ detail: `E-mail ou mot de passe incorrect.${reste}` }, { status: 401 });
+  }
+  // Mot de passe provisoire non changé dans le délai (sql/30_premier_acces_double_auth.sql).
+  if (apres?.provisoire_expire) {
+    return NextResponse.json(
+      { detail: "Votre mot de passe provisoire a expiré. Demandez-en un nouveau au pilotage." },
+      { status: 403 },
+    );
   }
   // Le navigateur ouvre sa session Supabase avec ces deux jetons (supabase.auth.setSession).
   return NextResponse.json(

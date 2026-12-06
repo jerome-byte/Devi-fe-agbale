@@ -23,6 +23,11 @@ const ACTIONS: Record<string, { libelle: string; icone: LucideIcon }> = {
   demo: { libelle: "Démonstration", icone: History },
   alerte: { libelle: "Alerte traitée", icone: History },
   demande: { libelle: "Demande de la mère traitée", icone: History },
+  acces_hors_centre: { libelle: "Carnet ouvert par un autre centre", icone: Eye },
+  transfert: { libelle: "Suivi transféré", icone: History },
+  reimpression: { libelle: "Carte imprimée", icone: History },
+  lien_famille: { libelle: "Lien de l'espace famille envoyé", icone: History },
+  recapitulatif: { libelle: "Récapitulatif 6 ans imprimé", icone: FileCheck2 },
 };
 
 const ROLES: Record<string, string> = {
@@ -42,6 +47,12 @@ function detail(l: LigneJournal): string {
       return [d.poids_kg ? `${String(d.poids_kg).replace(".", ",")} kg` : null, d.taille_cm ? `${String(d.taille_cm).replace(".", ",")} cm` : null].filter(Boolean).join(" · ");
     case "acte_naissance":
       return d.obtenu ? "obtenu" : "pas encore";
+    case "acces_hors_centre":
+      return [d.centre_agent, d.motif].filter(Boolean).join(" · ");
+    case "transfert":
+      return d.de && d.vers ? `${d.de} → ${d.vers}` : "";
+    case "lien_famille":
+      return d.demande === "famille" ? "demandé par la famille (« carnet »)" : "";
     case "demande":
       return d.type === "aide" ? "besoin d'aide" : "question";
     case "depistage":

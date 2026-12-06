@@ -11,6 +11,12 @@ import { prioriser, type TypeAlerte } from "@/lib/regles";
 import { useAuJour, useStore } from "@/lib/store";
 import { cn, codeCarte } from "@/lib/utils";
 
+/** Recherche par numéro : au moins 6 chiffres, comparés sans espaces ni indicatif. */
+function memeTelephone(telephone: string, recherche: string) {
+  const cherche = recherche.replace(/\D/g, "");
+  return cherche.length >= 6 && telephone.replace(/\D/g, "").endsWith(cherche.slice(-8));
+}
+
 type Filtre = "tous" | "urgent" | "demandes" | "vaccin" | "croissance" | "acte" | "jour" | "presents";
 
 const TYPES: Partial<Record<Filtre, TypeAlerte[]>> = {
@@ -62,7 +68,7 @@ export default function Enfants() {
       if (quartier && x.enfant.quartier !== quartier) return false;
       const m = ageMois(x.enfant.naissance, auJour);
       if (m < min || m >= max) return false;
-      if (t && !`${x.enfant.prenom} ${x.enfant.nom} ${x.enfant.mere.nom} ${x.enfant.id}`.toLowerCase().includes(t)) return false;
+      if (t && !`${x.enfant.prenom} ${x.enfant.nom} ${x.enfant.mere.nom} ${x.enfant.id}`.toLowerCase().includes(t) && !memeTelephone(x.enfant.mere.telephone, t)) return false;
       return true;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,7 +138,7 @@ export default function Enfants() {
         </div>
         <div className="space-y-2 border-b border-line p-3">
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-            <Recherche valeur={q} onChange={setQ} placeholder="Prénom, nom de la mère ou code de la carte" className="lg:max-w-md lg:flex-1" />
+            <Recherche valeur={q} onChange={setQ} placeholder="Prénom, mère, téléphone ou code de la carte" className="lg:max-w-md lg:flex-1" />
             <div className="grid gap-2 sm:grid-cols-2 lg:ml-auto lg:w-[26rem]">
               <Selecteur value={quartier} onChange={(e) => setQuartier(e.target.value)} aria-label="Filtrer par quartier">
                 <option value="">Tous les quartiers</option>

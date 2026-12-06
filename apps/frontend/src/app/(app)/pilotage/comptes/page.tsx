@@ -18,6 +18,7 @@ import {
   supprimerCompte,
   useChargement,
   type Compte,
+  type Invitation,
   type RoleGere,
 } from "@/lib/administration";
 import { dateCourte, heure } from "@/lib/dates";
@@ -25,8 +26,14 @@ import { cn } from "@/lib/utils";
 
 type Filtre = "actifs" | "desactives" | "tout";
 
-/** Mot de passe provisoire : affiché une seule fois, à transmettre à la personne. */
-function MotDePasseUnique({ email, nom, motDePasse, fermer }: { email: string; nom: string; motDePasse: string; fermer: () => void }) {
+const TEXTE_INVITATION: Record<Invitation, string> = {
+  envoyee: "Envoyé par e-mail avec le lien de connexion. Valable 72 heures, à changer à la première connexion.",
+  non_configuree: "E-mail non configuré sur le serveur : transmettez-le en main propre. Valable 72 heures, à changer à la première connexion.",
+  echec: "L'e-mail n'a pas pu partir : transmettez-le en main propre. Valable 72 heures, à changer à la première connexion.",
+};
+
+/** Mot de passe provisoire : affiché une seule fois, envoyé par e-mail quand le serveur le peut. */
+function MotDePasseUnique({ email, nom, motDePasse, invitation, fermer }: { email: string; nom: string; motDePasse: string; invitation: Invitation; fermer: () => void }) {
   const [copie, setCopie] = useState(false);
   return (
     <div className="animate-fade-in rounded-md border border-ok/30 bg-ok-soft p-3 text-[0.88rem]">
@@ -54,7 +61,7 @@ function MotDePasseUnique({ email, nom, motDePasse, fermer }: { email: string; n
           </dd>
         </div>
       </dl>
-      <p className="mt-2 pl-6 text-[0.82rem] text-fg-soft">Notez-le maintenant : il ne sera plus affiché. Transmettez-le en main propre.</p>
+      <p className="mt-2 pl-6 text-[0.82rem] text-fg-soft">{TEXTE_INVITATION[invitation]} Il ne sera plus affiché ici.</p>
       <div className="mt-2 pl-6">
         <Bouton taille="sm" variante="secondaire" onClick={fermer}>
           C&apos;est noté
@@ -84,7 +91,7 @@ function PageComptes() {
   const [email, setEmail] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [erreurForm, setErreurForm] = useState<string | null>(null);
-  const [acces, setAcces] = useState<{ email: string; nom: string; motDePasse: string } | null>(null);
+  const [acces, setAcces] = useState<{ email: string; nom: string; motDePasse: string; invitation: Invitation } | null>(null);
 
   // Actions sur un compte (confirmation dans la page, pas de fenêtre du navigateur).
   const [aConfirmer, setAConfirmer] = useState<{ compte: Compte; action: "desactiver" | "reinitialiser" | "supprimer" } | null>(null);
@@ -109,7 +116,7 @@ function PageComptes() {
         role,
         structure_id: role === "agent" || role === "educatrice" ? Number(structure) : null,
       });
-      setAcces({ email: r.email, nom: r.nom, motDePasse: r.mot_de_passe });
+      setAcces({ email: r.email, nom: r.nom, motDePasse: r.mot_de_passe, invitation: r.invitation });
       setNom("");
       setEmail("");
       comptes.recharger();
@@ -127,7 +134,7 @@ function PageComptes() {
     try {
       if (action === "reinitialiser") {
         const r = await reinitialiserMotDePasse(compte.id);
-        setAcces({ email: compte.email ?? "", nom: compte.nom ?? "", motDePasse: r.mot_de_passe });
+        setAcces({ email: compte.email ?? "", nom: compte.nom ?? "", motDePasse: r.mot_de_passe, invitation: r.invitation });
       } else if (action === "supprimer") {
         await supprimerCompte(compte.id);
         setRetourAction({ ok: true, texte: `Le compte de ${compte.nom ?? compte.email} est supprimé.` });

@@ -60,8 +60,23 @@ export const SEXE_PRENOM: Record<string, "F" | "M"> = {
   Mawuli: "M",
 };
 
+/** Annonce enregistrée au micro par le pilotage (sql/33_annonces_enregistrees.sql) : hors catalogue. */
+const ANNONCE_ENREGISTREE: MessageCatalogue = {
+  id: "annonce_vocale",
+  categorie: "Annonce",
+  priorite: 1,
+  declencheur: "Annonce enregistrée et validée par le pilotage",
+  destinataire: "Familles de la zone",
+  canal: "WhatsApp vocal",
+  texte_fr: "Annonce enregistrée par le pilotage",
+  modele_ewe: "",
+  variables: [],
+  boutons: [],
+  audios: [],
+};
+
 export function messageCatalogue(id: string): MessageCatalogue | undefined {
-  return CATALOGUE.find((m) => m.id === id);
+  return id === ANNONCE_ENREGISTREE.id ? ANNONCE_ENREGISTREE : CATALOGUE.find((m) => m.id === id);
 }
 
 export function prenomCanonique(prenom: string): string | null {

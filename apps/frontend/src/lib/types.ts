@@ -81,6 +81,8 @@ export type Enfant = {
   specialistes?: Record<string, string | null>;
   /** Identifiants des dossiers réunis dans celui-ci (anti-doublon) : leur carte QR mène ici. */
   anciensIds?: string[];
+  /** Enfant d'un autre centre : carnet ouvert par le scan de sa carte jusqu'à cette date-heure (sql/31). */
+  accesHorsCentre?: string;
 };
 
 export type MessageEnvoye = {

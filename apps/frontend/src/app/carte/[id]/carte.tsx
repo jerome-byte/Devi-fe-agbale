@@ -7,6 +7,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { LogoMarque } from "@/components/logo";
 import { Bouton, Squelette } from "@/components/ui";
+import { backend } from "@/lib/base";
 import { dateCourte } from "@/lib/dates";
 import { calendrierEnfant } from "@/lib/pev";
 import { useEnfant, useStore } from "@/lib/store";
@@ -22,6 +23,12 @@ export function CarteImprimable({ id }: { id: string }) {
   if (!hydrate) return <Squelette className="m-10 h-80" />;
   if (!e) return <p className="p-10 text-center">Carte introuvable.</p>;
   const cal = calendrierEnfant(e, e.naissance);
+
+  const imprimer = () => {
+    // Noté au journal (carte perdue ou abîmée) ; l'impression ne dépend pas du réseau.
+    backend(`app/enfants/${e.id}/reimpression`, "POST").catch(() => undefined);
+    window.print();
+  };
 
   return (
     <div className="min-h-dvh bg-app px-4 py-8 print:bg-white print:p-0">
@@ -71,7 +78,7 @@ export function CarteImprimable({ id }: { id: string }) {
               <span className="hidden sm:inline">Recto-verso (format carte)</span>
             </Bouton>
           </div>
-          <Bouton onClick={() => window.print()} icone={Printer}>
+          <Bouton onClick={imprimer} icone={Printer}>
             Imprimer
           </Bouton>
         </div>

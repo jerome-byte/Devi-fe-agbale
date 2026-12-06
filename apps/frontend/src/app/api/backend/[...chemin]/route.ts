@@ -5,6 +5,9 @@
 // et seulement les routes permises par leur rôle (table profiles). Il transmet au backend
 // l'identifiant de l'utilisateur (en-tête x-devi-utilisateur), vérifié ici.
 // Zones, structures et comptes : pilotage seulement.
+// Premier accès et double authentification (sql/30_premier_acces_double_auth.sql) : aucune action
+// tant que le mot de passe provisoire n'est pas changé, ou que la session n'a pas passé la double
+// authentification exigée pour son rôle.
 import { NextResponse, type NextRequest } from "next/server";
 
 type Role = "agent" | "educatrice" | "pilotage";
@@ -24,8 +27,14 @@ const AUTORISEES: { motif: RegExp; roles: Role[] }[] = [
   { motif: /^admin\/(structures|comptes|zones|districts)(\/|$)/, roles: ["pilotage"] },
 ];
 
-/** Vérifie le jeton de session auprès de Supabase et lit le rôle de l'utilisateur (compte actif seulement). */
-async function utilisateurDe(req: NextRequest): Promise<{ id: string; role: Role } | null> {
+type EtatSession = { role: Role; actif: boolean; autorisee: boolean; doit_changer_mot_de_passe: boolean };
+type Refus = { refus: string };
+
+/**
+ * Vérifie le jeton de session auprès de Supabase et lit le rôle de l'utilisateur (compte actif
+ * seulement). Renvoie un refus si le premier accès ou la double authentification ne sont pas faits.
+ */
+async function utilisateurDe(req: NextRequest): Promise<{ id: string; role: Role } | Refus | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const cle = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const auth = req.headers.get("authorization");
@@ -36,6 +45,15 @@ async function utilisateurDe(req: NextRequest): Promise<{ id: string; role: Role
     if (!u.ok) return null;
     const { id } = (await u.json()) as { id?: string };
     if (!id) return null;
+    const etat = await fetch(`${url}/rest/v1/rpc/etat_session`, { method: "POST", headers: entetes, cache: "no-store" });
+    if (etat.ok) {
+      const e = (await etat.json()) as EtatSession | null;
+      if (!e?.role || !e.actif) return null;
+      if (e.doit_changer_mot_de_passe) return { refus: "Choisissez d'abord votre propre mot de passe." };
+      if (!e.autorisee) return { refus: "Double authentification requise : reconnectez-vous avec votre code." };
+      return { id, role: e.role };
+    }
+    // Avant sql/30 : lecture directe du profil.
     const p = await fetch(`${url}/rest/v1/profiles?select=*&id=eq.${encodeURIComponent(id)}`, { headers: entetes, cache: "no-store" });
     if (!p.ok) return null;
     const lignes = (await p.json()) as { role?: Role; active?: boolean }[];
@@ -68,6 +86,9 @@ async function relayer(req: NextRequest, { params }: { params: Promise<{ chemin:
   if (!utilisateur) {
     return NextResponse.json({ detail: "connexion requise" }, { status: 401 });
   }
+  if ("refus" in utilisateur) {
+    return NextResponse.json({ detail: utilisateur.refus }, { status: 403 });
+  }
   if (!regle.roles.includes(utilisateur.role)) {
     return NextResponse.json({ detail: "action non permise pour ce compte" }, { status: 403 });
   }
@@ -78,7 +99,8 @@ async function relayer(req: NextRequest, { params }: { params: Promise<{ chemin:
       body: req.method === "GET" ? undefined : await req.text(),
       cache: "no-store",
     });
-    return new NextResponse(await r.text(), {
+    // Corps transmis tel quel : JSON, ou audio d'une annonce enregistrée.
+    return new NextResponse(await r.arrayBuffer(), {
       status: r.status,
       headers: { "content-type": r.headers.get("content-type") ?? "application/json" },
     });

@@ -57,7 +57,11 @@ export function LecteurAudio({
     a.preload = "none";
     a.src = src;
     ref.current = a;
-    const maj = () => setProgres(a.duration ? a.currentTime / a.duration : 0);
+    // Un enregistrement WebM du navigateur n'annonce pas sa durée (Infinity) : on prend celle connue.
+    const maj = () => {
+      const total = Number.isFinite(a.duration) && a.duration ? a.duration : duree;
+      setProgres(total ? Math.min(1, a.currentTime / total) : 0);
+    };
     const fin = () => {
       setLecture(false);
       setProgres(0);
@@ -79,7 +83,7 @@ export function LecteurAudio({
       a.removeEventListener("error", err);
       if (audioCourant === a) audioCourant = null;
     };
-  }, [src]);
+  }, [src, duree]);
 
   const basculer = async () => {
     const a = ref.current;

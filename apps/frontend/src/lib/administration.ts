@@ -67,14 +67,17 @@ export const creerDistrict = (corps: { nom: string; region: string | null }) => 
 export const creerStructure = (corps: { type: TypeStructure; nom: string; zone_id: number; centre_id: number | null }) =>
   backend<{ type: TypeStructure; id: number; nom: string }>("admin/structures", "POST", corps);
 
+/** E-mail d'accès (apps/backend/app/courriel.py) : envoyé, SMTP non configuré, ou échec de l'envoi. */
+export type Invitation = "envoyee" | "non_configuree" | "echec";
+
 export const creerCompte = (corps: { nom: string; email: string; role: RoleGere; structure_id?: number | null }) =>
-  backend<{ id: string; email: string; nom: string; structure: string; mot_de_passe: string }>("admin/comptes", "POST", corps);
+  backend<{ id: string; email: string; nom: string; structure: string; mot_de_passe: string; invitation: Invitation }>("admin/comptes", "POST", corps);
 
 export const changerEtat = (id: string, actif: boolean) => backend(`admin/comptes/${id}`, "PATCH", { actif });
 
 export const supprimerCompte = (id: string) => backend<{ id: string; supprime: boolean }>(`admin/comptes/${id}/supprimer`, "POST");
 
-export const reinitialiserMotDePasse = (id: string) => backend<{ mot_de_passe: string }>(`admin/comptes/${id}/mot-de-passe`, "POST");
+export const reinitialiserMotDePasse = (id: string) => backend<{ mot_de_passe: string; invitation: Invitation }>(`admin/comptes/${id}/mot-de-passe`, "POST");
 
 /** Message lisible à partir d'une erreur du backend (« Backend (409) : ... »). */
 export function messageErreur(e: unknown) {

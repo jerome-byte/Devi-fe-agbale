@@ -125,6 +125,81 @@ export async function seConnecter(email: string, motDePasse: string): Promise<Se
   }
 }
 
+/**
+ * Étapes à finir avant d'ouvrir l'application (sql/30_premier_acces_double_auth.sql), dans cet ordre :
+ * le code de l'application d'authentification si le compte en a une, le choix d'un mot de passe
+ * personnel à la place du provisoire, puis l'ajout d'une application d'authentification si la
+ * double authentification est exigée pour ce rôle.
+ */
+export type EtapesConnexion = {
+  /** Identifiant du facteur TOTP dont il faut saisir le code ; null si la session est déjà au niveau aal2. */
+  code: string | null;
+  motDePasse: boolean;
+  enrolement: boolean;
+};
+
+type EtatSession = { doit_changer_mot_de_passe: boolean; double_auth_requise: boolean };
+
+export async function etapesConnexion(): Promise<EtapesConnexion> {
+  const sb = supabase();
+  const [niveau, facteurs, etat] = await Promise.all([
+    sb.auth.mfa.getAuthenticatorAssuranceLevel(),
+    sb.auth.mfa.listFactors(),
+    sb.rpc("etat_session"),
+  ]);
+  if (niveau.error) throw new Error(niveau.error.message);
+  const totp = facteurs.data?.totp ?? [];
+  const e = etat.error ? null : (etat.data as EtatSession | null); // avant sql/30 : aucune étape
+  const code = niveau.data.nextLevel === "aal2" && niveau.data.currentLevel !== "aal2" ? (totp[0]?.id ?? null) : null;
+  return {
+    code,
+    motDePasse: !!e?.doit_changer_mot_de_passe,
+    enrolement: !!e?.double_auth_requise && totp.length === 0,
+  };
+}
+
+export const etapesFinies = (e: EtapesConnexion) => !e.code && !e.motDePasse && !e.enrolement;
+
+/** Code à 6 chiffres de l'application d'authentification : la session passe au niveau aal2. */
+export async function verifierCode(facteurId: string, code: string) {
+  const { error } = await supabase().auth.mfa.challengeAndVerify({ factorId: facteurId, code });
+  if (error) throw new Error(/invalid|expired/i.test(error.message) ? "Code incorrect ou expiré." : error.message);
+}
+
+/** Nouvelle application d'authentification : renvoie le lien à scanner (QR code) et la clé à saisir à la main. */
+export async function commencerEnrolement(): Promise<{ facteurId: string; uri: string; cle: string }> {
+  const sb = supabase();
+  // Un essai abandonné laisse un facteur non vérifié qui bloquerait le suivant.
+  const { data: liste } = await sb.auth.mfa.listFactors();
+  for (const f of liste?.all ?? []) {
+    if (f.status === "unverified") await sb.auth.mfa.unenroll({ factorId: f.id });
+  }
+  const { data, error } = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: `ɖevi ƒe agbalẽ ${new Date().toISOString().slice(0, 10)}` });
+  if (error || !data) throw new Error(error?.message ?? "Double authentification indisponible.");
+  return { facteurId: data.id, uri: data.totp.uri, cle: data.totp.secret };
+}
+
+/** Premier accès : remplace le mot de passe provisoire (route serveur /api/mot-de-passe). */
+export async function changerMotDePasse(motDePasse: string) {
+  const { data } = await supabase().auth.getSession();
+  const jeton = data.session?.access_token;
+  if (!jeton) throw new Error("Session expirée : reconnectez-vous.");
+  let r: Response;
+  try {
+    r = await fetch("/api/mot-de-passe", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${jeton}` },
+      body: JSON.stringify({ motDePasse }),
+    });
+  } catch {
+    throw new ErreurReseau();
+  }
+  if (!r.ok) {
+    const corps = (await r.json().catch(() => ({}))) as { detail?: string };
+    throw new Error(corps.detail || "Le mot de passe n'a pas pu être changé.");
+  }
+}
+
 /** Pas de réseau (ou backend endormi) : l'action peut être rejouée plus tard. */
 export class ErreurReseau extends Error {
   constructor(message = "Pas de connexion au réseau.") {
@@ -153,7 +228,14 @@ export async function sessionActuelle(): Promise<Session | null> {
     return null;
   }
   try {
-    return await profilDe(u.id, u.email);
+    const session = await profilDe(u.id, u.email);
+    // Connexion interrompue avant la fin (code, mot de passe, double authentification) : on la reprend
+    // depuis le début plutôt que d'ouvrir une application dont la base refuserait tout.
+    if (!etapesFinies(await etapesConnexion())) {
+      await seDeconnecter();
+      return null;
+    }
+    return session;
   } catch (e) {
     if (horsLigne() || estErreurReseau(e)) throw new ErreurReseau();
     return null;
@@ -204,7 +286,7 @@ export function doseVersBase(doseId: string) {
   return { code: d.code, dose: numeroDose(doseId.slice(d.code.length + 1)) };
 }
 
-function doseDepuisBase(code: string, dose: number): string | undefined {
+export function doseDepuisBase(code: string, dose: number): string | undefined {
   return TOUTES_DOSES.find((d) => d.code === code && numeroDose(d.id.slice(d.code.length + 1)) === dose)?.id;
 }
 
@@ -335,7 +417,7 @@ export async function chargerDepuisBase(): Promise<{
   const sb = supabase();
   // Présences des 120 derniers jours : assez pour l'écran du jour et l'historique récent.
   const depuis = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
-  const [enf, msg, demandes, presences, depistages, signalements, alertes, risques, fusionnes] = await Promise.all([
+  const [enf, msg, demandes, presences, depistages, signalements, alertes, risques, fusionnes, horsCentre] = await Promise.all([
     sb
       .from("children")
       .select(
@@ -379,6 +461,11 @@ export async function chargerDepuisBase(): Promise<{
     lireGarderie<{ child_id: string; risk_score: number }>(sb.from("v_risque_enfants").select("child_id, risk_score"), "scores de risque"),
     // Dossiers réunis (anti-doublon, sql/18_doublons.sql) : l'ancienne carte QR mène au dossier gardé.
     lireGarderie<{ ancien_id: string; nouveau_id: string }>(sb.from("enfants_fusionnes").select("ancien_id, nouveau_id"), "dossiers réunis"),
+    // Carnets d'autres centres ouverts par le scan de leur carte (sql/31_acces_hors_centre.sql).
+    lireGarderie<{ child_id: string; expire_le: string }>(
+      sb.from("acces_hors_centre").select("child_id, expire_le").gt("expire_le", new Date().toISOString()),
+      "accès hors centre",
+    ),
   ]);
   if (enf.error) throw new Error(`Lecture des enfants : ${enf.error.message}`);
   if (msg.error) throw new Error(`Lecture des messages : ${msg.error.message}`);
@@ -434,6 +521,10 @@ export async function chargerDepuisBase(): Promise<{
   const risqueParEnfant = new Map(risques.map((r) => [r.child_id, Number(r.risk_score)]));
   const anciensParEnfant = new Map<string, string[]>();
   for (const f of fusionnes) anciensParEnfant.set(f.nouveau_id, [...(anciensParEnfant.get(f.nouveau_id) ?? []), f.ancien_id]);
+  const horsCentreParEnfant = new Map<string, string>();
+  for (const a of horsCentre) {
+    if ((horsCentreParEnfant.get(a.child_id) ?? "") < a.expire_le) horsCentreParEnfant.set(a.child_id, a.expire_le);
+  }
 
   const enfants: Enfant[] = [];
   for (const l of (enf.data ?? []) as unknown as LigneEnfant[]) {
@@ -480,6 +571,7 @@ export async function chargerDepuisBase(): Promise<{
       alertesBase: alertesParEnfant.get(l.id) ?? [],
       risque: risqueParEnfant.get(l.id) ?? null,
       anciensIds: anciensParEnfant.get(l.id) ?? [],
+      ...(horsCentreParEnfant.has(l.id) ? { accesHorsCentre: horsCentreParEnfant.get(l.id) } : {}),
       croissanceBase: derniere
         ? { statut: derniere.status ?? null, indicateur: derniere.status_indicator ?? null, tendance: derniere.trend ?? null, date: derniere.measured_at }
         : null,
@@ -561,7 +653,7 @@ export async function lireJournal(enfantId: string, anciensIds: string[] = []): 
 
 // ---------- Écriture (backend) ----------
 
-export async function backend<T = unknown>(chemin: string, methode: "GET" | "POST" | "PATCH" = "GET", corps?: unknown): Promise<T> {
+async function appelBackend(chemin: string, methode: "GET" | "POST" | "PATCH", corps?: unknown): Promise<Response> {
   // La route serveur vérifie la session : on lui passe le jeton de l'utilisateur connecté.
   const envoyer = (jeton: string) =>
     fetch(`/api/backend/${chemin}`, {
@@ -593,12 +685,22 @@ export async function backend<T = unknown>(chemin: string, methode: "GET" | "POS
     r = await tenter(neuf.session.access_token);
     if (r.status === 401) throw expiree();
   }
-  const json = await r.json().catch(() => ({}));
   // Render (offre gratuite) endort le backend : le relais répond 502 « backend injoignable ».
   if (r.status === 502) throw new ErreurReseau("Le serveur ne répond pas pour l'instant.");
   if (!r.ok) {
+    const json = await r.json().catch(() => ({}));
     const detail = typeof json.detail === "string" ? json.detail : JSON.stringify(json.detail ?? json);
     throw new Error(`Backend (${r.status}) : ${detail}`);
   }
-  return json as T;
+  return r;
+}
+
+export async function backend<T = unknown>(chemin: string, methode: "GET" | "POST" | "PATCH" = "GET", corps?: unknown): Promise<T> {
+  const r = await appelBackend(chemin, methode, corps);
+  return (await r.json().catch(() => ({}))) as T;
+}
+
+/** Fichier renvoyé par le backend (vocal d'une annonce enregistrée). */
+export async function backendFichier(chemin: string): Promise<Blob> {
+  return (await appelBackend(chemin, "GET")).blob();
 }

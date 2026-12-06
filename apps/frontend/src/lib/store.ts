@@ -61,6 +61,10 @@ export type ActionEnAttente = {
   creeLe: string;
 };
 
+export type MotifHorsCentre = "vaccination" | "pesee" | "consultation" | "autre";
+
+export type OuvertureHorsCentre = { id: string; prenom: string; centre: string | null; deja_suivi: boolean };
+
 export type ResultatInscription = {
   id: string;
   /** Vrai si l'enfant était déjà inscrit (garderie ou centre) : son dossier a été complété. */
@@ -88,6 +92,10 @@ type Actions = {
   repondre: (messageId: string, choix: "1" | "2") => void;
   retourner: (messageId: string, retour: Retour) => void;
   traiterDemande: (enfantId: string, demandeId: string) => void;
+  /** Agent : ouvre pour la journée le carnet d'un enfant suivi dans un autre centre (scan de sa carte). */
+  ouvrirHorsCentre: (code: string, motif: MotifHorsCentre) => Promise<OuvertureHorsCentre>;
+  /** Agent : la famille s'installe, le suivi passe dans son centre. */
+  transferer: (enfantId: string) => Promise<void>;
   ecouter: (messageId: string) => void;
   traiterEmpechement: (id: string) => void;
   /** Dépistage « à orienter » : l'agent note le passage chez le spécialiste. */
@@ -304,6 +312,17 @@ export const useStore = create<Etat & Actions>()(
           // Comme si la maman touchait le bouton : le backend crée la demande pour l'agent.
           const tel = get().enfants.find((e) => e.id === enfantId)?.mere.telephone ?? "";
           ecrire(() => backend("simulation/retour", "POST", { telephone: tel, retour }));
+        },
+
+        ouvrirHorsCentre: async (code, motif) => {
+          const r = await backend<OuvertureHorsCentre>("app/hors-centre", "POST", { code, motif });
+          await get().rafraichir();
+          return r;
+        },
+
+        transferer: async (enfantId) => {
+          await backend(`app/enfants/${enfantId}/transfert`, "POST");
+          await get().rafraichir();
         },
 
         traiterDemande: (enfantId, demandeId) => {

@@ -7,9 +7,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { LogoMarque } from "@/components/logo";
 import { ACCUEIL, LIBELLE_ROLE } from "@/components/shell/nav";
-import { EMAILS_DEMO, seConnecter, seDeconnecter } from "@/lib/base";
+import { EtapesSecurite } from "@/components/etapes-connexion";
+import { EMAILS_DEMO, etapesConnexion, etapesFinies, seConnecter, seDeconnecter, type EtapesConnexion } from "@/lib/base";
 import { COMPTES_DEMO, useStore } from "@/lib/store";
-import type { Role } from "@/lib/types";
+import type { Role, Session } from "@/lib/types";
 
 const ROLES: { role: Role; icone: typeof HeartPulse; texte: string }[] = [
   { role: "agent", icone: HeartPulse, texte: "Inscrire, scanner une carte, voir qui appeler en premier." },
@@ -37,6 +38,20 @@ function ConnexionParEspace() {
   const [visible, setVisible] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
+  // Mot de passe accepté, mais code, nouveau mot de passe ou double authentification à faire.
+  const [enCours, setEnCours] = useState<{ session: Session; etapes: EtapesConnexion } | null>(null);
+
+  const ouvrir = (session: Session) => {
+    ouvrirSession(session);
+    router.push(suite && suite.startsWith("/") ? suite : ACCUEIL[session.role]);
+  };
+
+  const suivant = async () => {
+    if (!enCours) return;
+    const etapes = await etapesConnexion();
+    if (etapesFinies(etapes)) ouvrir(enCours.session);
+    else setEnCours({ ...enCours, etapes });
+  };
 
   const choisir = (r: Role | null) => {
     setChoisi(r);
@@ -58,13 +73,32 @@ function ConnexionParEspace() {
         await seDeconnecter();
         throw new Error(`Ce compte n'est pas un compte « ${LIBELLE_ROLE[choisi]} ».`);
       }
-      ouvrirSession(session);
-      router.push(suite && suite.startsWith("/") ? suite : ACCUEIL[session.role]);
+      const etapes = await etapesConnexion();
+      if (etapesFinies(etapes)) {
+        ouvrir(session);
+        return;
+      }
+      setEnCours({ session, etapes });
+      setEnvoi(false);
     } catch (err) {
       setErreur(err instanceof Error ? err.message : String(err));
       setEnvoi(false);
     }
   };
+
+  if (enCours) {
+    return (
+      <EtapesSecurite
+        etapes={enCours.etapes}
+        onSuivant={suivant}
+        onAnnuler={() => {
+          setEnCours(null);
+          void seDeconnecter();
+          choisir(null);
+        }}
+      />
+    );
+  }
 
   if (!choisi) {
     return (
