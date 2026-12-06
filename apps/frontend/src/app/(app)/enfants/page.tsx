@@ -11,9 +11,10 @@ import { prioriser, type TypeAlerte } from "@/lib/regles";
 import { useAuJour, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-type Filtre = "tous" | "urgent" | "vaccin" | "croissance" | "acte" | "jour" | "presents";
+type Filtre = "tous" | "urgent" | "demandes" | "vaccin" | "croissance" | "acte" | "jour" | "presents";
 
 const TYPES: Partial<Record<Filtre, TypeAlerte[]>> = {
+  demandes: ["aide", "question"],
   vaccin: ["retard", "retard_grave", "empechement", "perdu"],
   croissance: ["croissance", "pesee"],
   acte: ["acte"],
@@ -70,9 +71,9 @@ export default function Enfants() {
   const quartiers = [...new Set(base.map((e) => e.quartier))].sort();
   const aDesFiltres = !!(q || quartier || tranche);
 
-  const onglets = (educ ? (["tous", "presents", "croissance", "acte"] as Filtre[]) : (["tous", "urgent", "jour", "vaccin", "croissance", "acte"] as Filtre[])).map((f) => ({
+  const onglets = (educ ? (["tous", "presents", "croissance", "acte"] as Filtre[]) : (["tous", "urgent", "demandes", "jour", "vaccin", "croissance", "acte"] as Filtre[])).map((f) => ({
     valeur: f,
-    libelle: { tous: "Tous", urgent: "À appeler", jour: "Vaccin aujourd'hui", vaccin: "Vaccins en retard", croissance: "Croissance", acte: "Sans acte", presents: "Présents aujourd'hui" }[f],
+    libelle: { tous: "Tous", urgent: "À appeler", demandes: "Demandes des mères", jour: "Vaccin aujourd'hui", vaccin: "Vaccins en retard", croissance: "Croissance", acte: "Sans acte", presents: "Présents aujourd'hui" }[f],
     compte: liste.filter((x) => correspond(f, x)).length,
   }));
 

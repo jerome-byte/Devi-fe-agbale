@@ -9,7 +9,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { TOUTES_DOSES } from "./pev";
-import type { CentreId, Enfant, Langue, MessageEnvoye, Reponse, Sexe } from "./types";
+import type { AppelRelance, CentreId, Demande, Enfant, Langue, MessageEnvoye, Reponse, Retour, Sexe } from "./types";
 import { CENTRES } from "./voix";
 
 const URL_SUPABASE = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -86,6 +86,26 @@ type LigneMessage = {
   sent_at: string | null;
   response_key: number | null;
   responded_at: string | null;
+  feedback: Retour | null;
+  call_status: string | null;
+};
+
+const APPELS: Record<string, AppelRelance> = {
+  initiated: "en_cours",
+  ringing: "en_cours",
+  accepted: "en_cours",
+  completed: "decroche",
+  unanswered: "sans_reponse",
+  rejected: "refuse",
+  failed: "echec",
+};
+
+type LigneDemande = {
+  id: string;
+  child_id: string;
+  kind: Demande["type"];
+  created_at: string;
+  handled_at: string | null;
 };
 
 /** Date-heure locale sans fuseau (format utilisé par les écrans). */
@@ -97,7 +117,7 @@ function dateLocale(horodatage: string) {
 
 export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages: MessageEnvoye[] }> {
   const sb = supabase();
-  const [enf, msg] = await Promise.all([
+  const [enf, msg, dem] = await Promise.all([
     sb
       .from("children")
       .select(
@@ -110,13 +130,21 @@ export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages
       .order("created_at", { ascending: false }),
     sb
       .from("messages")
-      .select("id, child_id, template_code, status, sent_at, response_key, responded_at")
+      .select("id, child_id, template_code, status, sent_at, response_key, responded_at, feedback, call_status")
       .in("status", ["sent", "delivered", "listened"])
       .order("sent_at", { ascending: false })
+      .limit(1000),
+    // Demandes ouvertes, et celles traitées dans les 30 derniers jours (historique du carnet).
+    sb
+      .from("family_requests")
+      .select("id, child_id, kind, created_at, handled_at")
+      .or(`handled_at.is.null,handled_at.gte.${new Date(Date.now() - 30 * 86_400_000).toISOString()}`)
+      .order("created_at", { ascending: true })
       .limit(1000),
   ]);
   if (enf.error) throw new Error(`Lecture des enfants : ${enf.error.message}`);
   if (msg.error) throw new Error(`Lecture des messages : ${msg.error.message}`);
+  if (dem.error) throw new Error(`Lecture des demandes des familles : ${dem.error.message}`);
 
   const lignesMessages = (msg.data ?? []) as LigneMessage[];
   const messages: MessageEnvoye[] = lignesMessages
@@ -126,8 +154,10 @@ export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages
       messageId: CODES_BASE[m.template_code] ?? m.template_code,
       enfantId: m.child_id,
       date: dateLocale(m.sent_at!),
-      statut: m.response_key ? "repondu" : m.status === "listened" ? "ecoute" : "envoye",
+      statut: m.response_key || m.feedback ? "repondu" : m.status === "listened" ? "ecoute" : "envoye",
       ...(m.response_key === 1 || m.response_key === 2 ? { reponse: String(m.response_key) as "1" | "2" } : {}),
+      ...(m.feedback ? { retour: m.feedback } : {}),
+      ...(m.call_status && APPELS[m.call_status] ? { appel: APPELS[m.call_status] } : {}),
       origine: "systeme",
     }));
 
@@ -137,6 +167,13 @@ export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages
     const liste = reponsesParEnfant.get(m.child_id) ?? [];
     liste.push({ date: dateLocale(m.responded_at).slice(0, 10), choix: m.response_key === 1 ? "vient" : "empechement" });
     reponsesParEnfant.set(m.child_id, liste);
+  }
+
+  const demandesParEnfant = new Map<string, Demande[]>();
+  for (const d of (dem.data ?? []) as LigneDemande[]) {
+    const liste = demandesParEnfant.get(d.child_id) ?? [];
+    liste.push({ id: d.id, type: d.kind, date: dateLocale(d.created_at), ...(d.handled_at ? { traitee: true } : {}) });
+    demandesParEnfant.set(d.child_id, liste);
   }
 
   const enfants: Enfant[] = [];
@@ -173,6 +210,7 @@ export async function chargerDepuisBase(): Promise<{ enfants: Enfant[]; messages
         }))
         .sort((a, b) => a.date.localeCompare(b.date)),
       reponses: (reponsesParEnfant.get(l.id) ?? []).sort((a, b) => a.date.localeCompare(b.date)),
+      demandes: demandesParEnfant.get(l.id) ?? [],
       presences: [],
       depistages: {},
       demo: !l.is_demo, // enfants inscrits pendant la démo, pas ceux du seed

@@ -19,6 +19,20 @@ export type Reponse = {
   traitee?: boolean;
 };
 
+/** Bouton de retour touché par la mère après un vocal d'information. */
+export type Retour = "compris" | "question" | "aide";
+
+/** Relance par appel WhatsApp d'un vocal resté sans écoute. */
+export type AppelRelance = "en_cours" | "decroche" | "sans_reponse" | "refuse" | "echec";
+
+/** Question ou demande d'aide, à traiter par l'agent du centre de l'enfant. Jamais montrée au pilotage. */
+export type Demande = {
+  id: string;
+  type: "question" | "aide";
+  date: string; // ISO date-heure
+  traitee?: boolean;
+};
+
 export type Enfant = {
   id: string; // identifiant porté par le QR, sans donnée personnelle
   prenom: string;
@@ -35,6 +49,7 @@ export type Enfant = {
   vaccins: Record<string, string>; // doseId -> date d'administration
   pesees: Pesee[];
   reponses: Reponse[];
+  demandes: Demande[];
   presences: string[]; // dates de présence à la garderie
   depistages: Record<string, "ok" | "a_orienter">; // age clé -> résultat
   demo?: boolean; // enfant mis en avant pour le parcours de démonstration
@@ -47,6 +62,8 @@ export type MessageEnvoye = {
   date: string; // ISO date-heure
   statut: "envoye" | "ecoute" | "repondu";
   reponse?: "1" | "2";
+  retour?: Retour;
+  appel?: AppelRelance;
   cible?: string; // pour les annonces
   nbFamilles?: number;
   origine: "famille" | "systeme";

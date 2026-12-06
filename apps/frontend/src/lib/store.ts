@@ -6,7 +6,7 @@ import { ajouterJours, ecartJours, iso } from "./dates";
 import { MODE_BASE, backend, chargerDepuisBase, doseVersBase, fusionnerLocal } from "./base";
 import { prochainRdv } from "./pev";
 import { genererDonnees, nouvelId } from "./seed";
-import type { Enfant, MessageEnvoye, Pesee, Role, Session } from "./types";
+import type { Enfant, MessageEnvoye, Pesee, Retour, Role, Session } from "./types";
 
 export const COMPTES_DEMO: Record<Role, Session> = {
   agent: { role: "agent", nom: "Akouvi Lawson", fonction: "Infirmière, agente de santé", lieu: "USP Bè-Kpota" },
@@ -16,7 +16,7 @@ export const COMPTES_DEMO: Record<Role, Session> = {
 
 export type EtapeSimulation = "j2" | "veille" | "jour_j" | "manque_3j" | "manque_7j";
 
-export type NouvelEnfant = Omit<Enfant, "id" | "inscritLe" | "vaccins" | "pesees" | "reponses" | "presences" | "depistages"> & {
+export type NouvelEnfant = Omit<Enfant, "id" | "inscritLe" | "vaccins" | "pesees" | "reponses" | "demandes" | "presences" | "depistages"> & {
   /** Doses déjà faites, avec leur date (carnet papier ou vaccins du jour). */
   vaccinsFaits: Record<string, string>;
   poidsNaissance?: number;
@@ -50,6 +50,8 @@ type Actions = {
   basculerActe: (id: string, valeur: boolean) => void;
   simuler: (id: string, etape: EtapeSimulation) => void;
   repondre: (messageId: string, choix: "1" | "2") => void;
+  retourner: (messageId: string, retour: Retour) => void;
+  traiterDemande: (enfantId: string, demandeId: string) => void;
   ecouter: (messageId: string) => void;
   traiterEmpechement: (id: string) => void;
   pointer: (id: string) => void;
@@ -157,6 +159,7 @@ export const useStore = create<Etat & Actions>()(
             vaccins,
             pesees: poidsNaissance ? [{ date: auJour, poidsKg: poidsNaissance, lieu: "centre" }] : [],
             reponses: [],
+            demandes: [],
             presences: [],
             depistages: {},
             demo: true,
@@ -240,6 +243,34 @@ export const useStore = create<Etat & Actions>()(
           }));
         },
 
+        retourner: (messageId, retour) => {
+          const m = get().messages.find((x) => x.id === messageId);
+          if (!m || !m.enfantId || m.retour) return;
+          const enfantId = m.enfantId;
+          set((s) => ({
+            messages: s.messages.map((x) => (x.id === messageId ? { ...x, statut: "repondu", retour } : x)),
+          }));
+          if (MODE_BASE) {
+            // Comme si la maman touchait le bouton : le backend crée la demande pour l'agent.
+            const tel = get().enfants.find((e) => e.id === enfantId)?.mere.telephone ?? "";
+            ecrire(() => backend("simulation/retour", "POST", { telephone: tel, retour }));
+            return;
+          }
+          if (retour === "compris") return;
+          const date = horodatage(get().decalageJours);
+          majEnfant(enfantId, (e) => ({ ...e, demandes: [...e.demandes, { id: idMessage(), type: retour, date }] }));
+        },
+
+        traiterDemande: (enfantId, demandeId) => {
+          majEnfant(enfantId, (e) => ({
+            ...e,
+            demandes: e.demandes.map((d) => (d.id === demandeId ? { ...d, traitee: true } : d)),
+          }));
+          const par = get().session?.nom ?? "";
+          // Les demandes créées hors base (démo locale) ont un id local, commençant par « n ».
+          if (!demandeId.startsWith("n")) ecrire(() => backend(`app/demandes/${demandeId}/traitee`, "POST", { par }));
+        },
+
         ecouter: (messageId) => {
           const m = get().messages.find((x) => x.id === messageId);
           if (!m || m.statut !== "envoye") return;
@@ -301,6 +332,13 @@ export const useStore = create<Etat & Actions>()(
     {
       name: MODE_BASE ? "devi-fe-agbale-base-v1" : "devi-fe-agbale-demo-v3",
       storage: createJSONStorage(() => localStorage),
+      // v1 : demandes des familles sur chaque enfant.
+      version: 1,
+      migrate: (etat, version) => {
+        const s = etat as Etat;
+        if (version < 1) s.enfants = (s.enfants ?? []).map((e) => ({ ...e, demandes: e.demandes ?? [] }));
+        return s;
+      },
       skipHydration: true,
       partialize: (s) => {
         const { hydrate, erreur, ...reste } = s;

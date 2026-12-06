@@ -1,5 +1,5 @@
 import index from "@/data/index_messages.json";
-import type { CentreId, Enfant } from "./types";
+import type { CentreId, Enfant, MessageEnvoye, Retour } from "./types";
 
 export type AudioCatalogue = {
   prenom: string | null;
@@ -76,6 +76,35 @@ export function texteMessage(messageId: string, enfant?: Pick<Enfant, "prenom" |
       .replaceAll("{prenom}", enfant?.prenom ?? "votre enfant")
       .replaceAll("{centre}", enfant ? CENTRES[enfant.centre] : "votre quartier");
   return { fr: remplir(m.texte_fr), ewe: remplir(m.modele_ewe) };
+}
+
+/** Boutons de retour envoyés après chaque vocal d'information (apps/backend/app/catalogue.py). */
+export const RETOURS: { id: Retour; libelle: string }[] = [
+  { id: "compris", libelle: "J'ai compris" },
+  { id: "question", libelle: "J'ai une question" },
+  { id: "aide", libelle: "J'ai besoin d'aide" },
+];
+
+const SANS_RETOUR = new Set(["reponse_vient", "reponse_empechement"]);
+
+export function aDesRetours(m: MessageCatalogue) {
+  return !m.boutons.length && !SANS_RETOUR.has(m.id) && m.destinataire.startsWith("Famille");
+}
+
+type CleReponse = NonNullable<MessageEnvoye["reponse"]> | Retour;
+
+/** Réponse de la famille à un message (boutons 1 / 2 ou bouton de retour), pour les listes et notifications. */
+export const REPONSE_FAMILLE: Record<CleReponse, { marque: string; texte: string; ton: "ok" | "warn" | "danger" }> = {
+  "1": { marque: "1", texte: "Viendra au centre", ton: "ok" },
+  "2": { marque: "2", texte: "A un empêchement", ton: "danger" },
+  compris: { marque: "✓", texte: "A compris le message", ton: "ok" },
+  question: { marque: "?", texte: "A une question", ton: "warn" },
+  aide: { marque: "!", texte: "Demande de l'aide", ton: "danger" },
+};
+
+export function reponseFamille(m: MessageEnvoye) {
+  const cle = m.reponse ?? m.retour;
+  return cle ? REPONSE_FAMILLE[cle] : null;
 }
 
 export const CATEGORIE_COULEUR: Record<string, string> = {

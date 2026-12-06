@@ -17,6 +17,7 @@ export function useEnfantsDuPerimetre() {
 }
 
 export function useCompteurs() {
+  const agent = useStore((s) => s.session?.role === "agent");
   const perimetre = useEnfantsDuPerimetre();
   const messages = useStore((s) => s.messages);
   const auJour = useAuJour();
@@ -25,7 +26,12 @@ export function useCompteurs() {
     const urgents = liste.filter((x) => x.alertes.some((a) => a.ton === "rouge" || a.ton === "orange")).length;
     const ids = new Set(perimetre.map((e) => e.id));
     const reponses = perimetre.filter((e) => e.reponses.some((r) => r.choix === "empechement" && !r.traitee)).length;
-    const recentes = messages.filter((m) => m.reponse && m.enfantId && ids.has(m.enfantId)).slice(0, 8);
-    return { urgents, reponses, liste, recentes };
-  }, [perimetre, messages, auJour]);
+    // Questions et demandes d'aide : pour l'agent du centre seulement.
+    const demandes = agent ? perimetre.filter((e) => e.demandes.some((d) => !d.traitee)).length : 0;
+    // « J'ai compris » ne demande rien à l'agent : pas de notification.
+    const recentes = messages
+      .filter((m) => (m.reponse || (agent && m.retour && m.retour !== "compris")) && m.enfantId && ids.has(m.enfantId))
+      .slice(0, 8);
+    return { urgents, reponses, demandes, liste, recentes };
+  }, [perimetre, messages, auJour, agent]);
 }

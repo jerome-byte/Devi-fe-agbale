@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Eye,
   FileX2,
+  LifeBuoy,
   ListChecks,
   MessageCircle,
   Phone,
@@ -21,13 +22,14 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
-import { Alertes, Personne } from "@/components/enfant-ui";
+import { Alertes, CLASSES_REPONSE, Personne } from "@/components/enfant-ui";
 import { useCompteurs, useEnfantsDuPerimetre } from "@/components/shell/compteurs";
 import { Carte, CarteEntete, Indicateur, LienBouton, MenuActions, Tableau, Vide } from "@/components/ui";
 import { ajouterJours, dateLongue, dateSansAnnee, ecartJours, heure, libelleAge, parse, relatif } from "@/lib/dates";
 import { calendrierEnfant } from "@/lib/pev";
 import { useAuJour, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { reponseFamille } from "@/lib/voix";
 
 const JOURS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
 
@@ -36,7 +38,7 @@ export default function EspaceAgent() {
   const auJour = useAuJour();
   const router = useRouter();
   const perimetre = useEnfantsDuPerimetre();
-  const { liste, urgents, reponses, recentes } = useCompteurs();
+  const { liste, urgents, reponses, demandes, recentes } = useCompteurs();
   const enfants = useStore((s) => s.enfants);
 
   const aujourdhui = useMemo(() => liste.filter((x) => x.alertes.some((a) => a.type === "aujourdhui")), [liste]);
@@ -53,6 +55,7 @@ export default function EspaceAgent() {
   const max7 = Math.max(1, ...semaine.map((s) => s.n));
 
   const aFaire = [
+    { libelle: "Mères qui demandent de l'aide ou ont une question", n: demandes, href: "/enfants?filtre=demandes", icone: LifeBuoy },
     { libelle: "Familles à rappeler (empêchement)", n: reponses, href: "/enfants?filtre=vaccin", icone: PhoneCall },
     { libelle: "Enfants sans acte de naissance", n: liste.filter((x) => x.alertes.some((a) => a.type === "acte")).length, href: "/enfants?filtre=acte", icone: FileX2 },
     { libelle: "Mesures de poids et taille dues", n: liste.filter((x) => x.alertes.some((a) => a.type === "pesee")).length, href: "/enfants?filtre=croissance", icone: Ruler },
@@ -91,7 +94,7 @@ export default function EspaceAgent() {
           <Carte>
             <CarteEntete
               titre="À appeler en priorité"
-              description="Classés par urgence : retard de vaccin, empêchement, croissance"
+              description="Classés par urgence : demande d'aide, retard de vaccin, empêchement, croissance"
               icone={PhoneCall}
               lien={{ href: "/enfants?filtre=urgent", libelle: `Tout voir (${prioritaires.length})` }}
             />
@@ -197,20 +200,21 @@ export default function EspaceAgent() {
           </Carte>
 
           <Carte>
-            <CarteEntete titre="Réponses des familles" description="Boutons 1 et 2 sur WhatsApp" icone={ClipboardList} lien={{ href: "/messages?filtre=reponses", libelle: "Journal" }} />
+            <CarteEntete titre="Réponses des familles" description="Boutons de réponse sur WhatsApp" icone={ClipboardList} lien={{ href: "/messages?filtre=reponses", libelle: "Journal" }} />
             {recentes.length ? (
               <ul className="divide-y divide-line">
                 {recentes.slice(0, 5).map((m) => {
                   const e = enfants.find((x) => x.id === m.enfantId)!;
+                  const r = reponseFamille(m)!;
                   return (
                     <li key={m.id}>
                       <Link href={`/enfant/${e.id}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-card-muted">
-                        <span className={cn("tnum grid size-7 shrink-0 place-items-center rounded font-semibold", m.reponse === "1" ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger")}>{m.reponse}</span>
+                        <span className={cn("tnum grid size-7 shrink-0 place-items-center rounded font-semibold", CLASSES_REPONSE[r.ton])}>{r.marque}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">
                             {e.prenom} {e.nom}
                           </span>
-                          <span className="block text-[0.82rem] text-muted">{m.reponse === "1" ? "Viendra au centre" : "A un empêchement"}</span>
+                          <span className="block text-[0.82rem] text-muted">{r.texte}</span>
                         </span>
                         <span className="text-xs text-muted">
                           {ecartJours(m.date.slice(0, 10), auJour) === 0 ? heure(m.date) : relatif(m.date.slice(0, 10), auJour)}

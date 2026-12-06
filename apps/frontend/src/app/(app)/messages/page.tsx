@@ -1,14 +1,15 @@
 "use client";
 
-import { CheckCheck, Headphones, Megaphone, MessageCircle, Reply, SearchX } from "lucide-react";
+import { CheckCheck, Headphones, Megaphone, MessageCircle, PhoneCall, Reply, SearchX } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { LecteurAudio } from "@/components/lecteur-audio";
 import { Carte, EntetePage, Indicateur, Onglets, Pagination, Pastille, Recherche, Selecteur, Tableau, Vide, usePagination, type Ton } from "@/components/ui";
 import { dateCourte, heure } from "@/lib/dates";
 import { useStore } from "@/lib/store";
+import type { MessageEnvoye } from "@/lib/types";
 import { pourcent } from "@/lib/utils";
-import { audioPour, messageCatalogue, texteMessage } from "@/lib/voix";
+import { audioPour, messageCatalogue, reponseFamille, texteMessage } from "@/lib/voix";
 
 type Filtre = "tous" | "Vaccination" | "reponses" | "Protection" | "Croissance" | "Annonce";
 
@@ -20,6 +21,14 @@ const TON_CATEGORIE: Record<string, Ton> = {
   Nutrition: "ok",
   Dépistage: "violet",
   Annonce: "neutre",
+};
+
+const APPEL: Record<NonNullable<MessageEnvoye["appel"]>, { texte: string; ton: Ton }> = {
+  en_cours: { texte: "Appel en cours", ton: "info" },
+  decroche: { texte: "Appel : décroché", ton: "ok" },
+  sans_reponse: { texte: "Appel : sans réponse", ton: "warn" },
+  refuse: { texte: "Appel : refusé", ton: "warn" },
+  echec: { texte: "Appel : échec", ton: "danger" },
 };
 
 const PAR_PAGE = 25;
@@ -38,12 +47,16 @@ export default function Messages() {
 
   const parId = useMemo(() => new Map(enfants.map((e) => [e.id, e])), [enfants]);
   const perimetre = useMemo(
-    () => messages.filter((m) => anonyme || m.enfantId === null || parId.get(m.enfantId)?.centre === "be_kpota"),
+    () =>
+      messages
+        .filter((m) => anonyme || m.enfantId === null || parId.get(m.enfantId)?.centre === "be_kpota")
+        // Les retours des mères (question, demande d'aide) ne vont qu'à l'agent de leur centre.
+        .map((m) => (anonyme && m.retour ? { ...m, retour: undefined, statut: "ecoute" as const } : m)),
     [messages, anonyme, parId],
   );
 
   const garde = (f: Filtre, m: (typeof perimetre)[number]) =>
-    f === "tous" ? true : f === "reponses" ? !!m.reponse : messageCatalogue(m.messageId)?.categorie === f;
+    f === "tous" ? true : f === "reponses" ? !!(m.reponse || m.retour) : messageCatalogue(m.messageId)?.categorie === f;
 
   const filtres = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -63,7 +76,7 @@ export default function Messages() {
 
   const individuels = perimetre.filter((m) => m.enfantId);
   const ecoutes = individuels.filter((m) => m.statut !== "envoye").length;
-  const reponses = individuels.filter((m) => m.reponse).length;
+  const reponses = individuels.filter((m) => m.reponse || m.retour).length;
 
   return (
     <>
@@ -76,7 +89,7 @@ export default function Messages() {
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Indicateur libelle="Vocaux envoyés" valeur={individuels.length} icone={MessageCircle} />
         <Indicateur libelle="Écoutés" valeur={`${pourcent(ecoutes, individuels.length)} %`} sous={`${ecoutes} messages`} icone={Headphones} ton="ok" />
-        <Indicateur libelle="Réponses 1 ou 2" valeur={reponses} icone={Reply} onClick={() => setFiltre("reponses")} />
+        <Indicateur libelle="Réponses des familles" valeur={reponses} icone={Reply} onClick={() => setFiltre("reponses")} />
         <Indicateur libelle="Annonces" valeur={perimetre.filter((m) => !m.enfantId).length} icone={Megaphone} onClick={() => setFiltre("Annonce")} />
       </div>
 
@@ -164,6 +177,10 @@ export default function Messages() {
                         <Pastille ton={m.reponse === "1" ? "ok" : "danger"} point>
                           Réponse {m.reponse}
                         </Pastille>
+                      ) : m.retour ? (
+                        <Pastille ton={reponseFamille(m)!.ton} point>
+                          {reponseFamille(m)!.texte}
+                        </Pastille>
                       ) : m.enfantId === null ? (
                         <Pastille ton="neutre">Annonce</Pastille>
                       ) : m.statut === "ecoute" ? (
@@ -172,6 +189,13 @@ export default function Messages() {
                         </Pastille>
                       ) : (
                         <Pastille ton="neutre">Envoyé</Pastille>
+                      )}
+                      {m.appel && (
+                        <span className="mt-1 block">
+                          <Pastille ton={APPEL[m.appel].ton} icone={PhoneCall}>
+                            {APPEL[m.appel].texte}
+                          </Pastille>
+                        </span>
                       )}
                     </td>
                   </tr>

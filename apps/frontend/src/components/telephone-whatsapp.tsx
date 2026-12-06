@@ -6,14 +6,15 @@ import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { heure } from "@/lib/dates";
 import { useStore } from "@/lib/store";
-import type { Enfant, MessageEnvoye } from "@/lib/types";
+import type { Enfant, MessageEnvoye, Retour } from "@/lib/types";
 import { cn, masquerTelephone } from "@/lib/utils";
-import { audioPour, messageCatalogue, texteMessage } from "@/lib/voix";
+import { RETOURS, aDesRetours, audioPour, messageCatalogue, texteMessage } from "@/lib/voix";
 import { LecteurAudio } from "./lecteur-audio";
 
 export function TelephoneWhatsApp({ enfant, className }: { enfant: Enfant; className?: string }) {
   const tous = useStore((s) => s.messages);
   const repondre = useStore((s) => s.repondre);
+  const retourner = useStore((s) => s.retourner);
   const ecouter = useStore((s) => s.ecouter);
   const fil = useMemo(
     () => tous.filter((m) => m.enfantId === enfant.id).sort((a, b) => a.date.localeCompare(b.date)),
@@ -67,7 +68,14 @@ export function TelephoneWhatsApp({ enfant, className }: { enfant: Enfant; class
             )}
             <AnimatePresence initial={false}>
               {fil.map((m) => (
-                <Bulle key={m.id} m={m} enfant={enfant} onRepondre={(c) => repondre(m.id, c)} onEcoute={() => ecouter(m.id)} />
+                <Bulle
+                  key={m.id}
+                  m={m}
+                  enfant={enfant}
+                  onRepondre={(c) => repondre(m.id, c)}
+                  onRetour={(r) => retourner(m.id, r)}
+                  onEcoute={() => ecouter(m.id)}
+                />
               ))}
             </AnimatePresence>
             <div ref={bas} />
@@ -82,11 +90,13 @@ function Bulle({
   m,
   enfant,
   onRepondre,
+  onRetour,
   onEcoute,
 }: {
   m: MessageEnvoye;
   enfant: Enfant;
   onRepondre: (c: "1" | "2") => void;
+  onRetour: (r: Retour) => void;
   onEcoute: () => void;
 }) {
   const cat = messageCatalogue(m.messageId);
@@ -95,6 +105,7 @@ function Bulle({
   const [voirTexte, setVoirTexte] = useState(false);
   if (!cat) return null;
   const attendReponse = cat.boutons.length > 0 && !m.reponse;
+  const retours = aDesRetours(cat);
 
   return (
     <motion.div
@@ -172,6 +183,25 @@ function Bulle({
         </motion.p>
       )}
 
+      {retours && (
+        <div className="mt-1 flex max-w-[86%] flex-col gap-1">
+          {RETOURS.map(({ id, libelle }) => (
+            <button
+              key={id}
+              disabled={!!m.retour}
+              onClick={() => onRetour(id)}
+              className={cn(
+                "rounded-xl bg-white py-2 text-center text-[13px] font-semibold text-[#128c7e] shadow-sm transition",
+                m.retour ? "opacity-50" : "hover:bg-[#f0fdf4] active:scale-95",
+                m.retour === id && "opacity-100 ring-2 ring-[#25d366]",
+              )}
+            >
+              {libelle}
+            </button>
+          ))}
+        </div>
+      )}
+
       {m.reponse && (
         <motion.div
           initial={{ opacity: 0, x: 20 }}
@@ -180,6 +210,15 @@ function Bulle({
         >
           <p className="text-[15px] font-bold text-[#111b21]">{m.reponse}</p>
           <p className="text-right text-[10px] text-[#667781]">{m.reponse === "1" ? "Je viendrai" : "J'ai un empêchement"}</p>
+        </motion.div>
+      )}
+      {m.retour && (
+        <motion.div
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="ml-auto mt-2 w-fit rounded-2xl rounded-tr-sm bg-[#d9fdd3] px-3 py-1.5 shadow-sm"
+        >
+          <p className="text-[13px] font-medium text-[#111b21]">{RETOURS.find((r) => r.id === m.retour)?.libelle}</p>
         </motion.div>
       )}
     </motion.div>

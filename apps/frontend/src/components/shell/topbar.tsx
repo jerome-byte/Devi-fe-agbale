@@ -23,6 +23,8 @@ import { usePrefs, type Theme } from "@/lib/prefs";
 import { COMPTES_DEMO, useStore } from "@/lib/store";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { reponseFamille } from "@/lib/voix";
+import { CLASSES_REPONSE } from "../enfant-ui";
 import { LogoMarque } from "../logo";
 import { Avatar, useFermetureExterieure } from "../ui";
 import { useCompteurs } from "./compteurs";
@@ -76,9 +78,9 @@ function Notifications() {
   const ref = useFermetureExterieure<HTMLDivElement>(ouvert, () => setOuvert(false));
   const session = useStore((s) => s.session)!;
   const enfants = useStore((s) => s.enfants);
-  const { recentes, urgents, reponses } = useCompteurs();
+  const { recentes, urgents, reponses, demandes } = useCompteurs();
   const router = useRouter();
-  const total = reponses + (urgents ? 1 : 0);
+  const total = reponses + demandes + (urgents ? 1 : 0);
   if (session.role === "pilotage") return null;
 
   return (
@@ -116,7 +118,8 @@ function Notifications() {
           )}
           {recentes.map((m) => {
             const e = enfants.find((x) => x.id === m.enfantId);
-            if (!e) return null;
+            const r = reponseFamille(m);
+            if (!e || !r) return null;
             return (
               <li key={m.id}>
                 <button
@@ -126,13 +129,13 @@ function Notifications() {
                   }}
                   className="flex w-full gap-3 px-4 py-2.5 text-left hover:bg-card-muted"
                 >
-                  <span className={cn("tnum grid size-7 shrink-0 place-items-center rounded font-semibold", m.reponse === "1" ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger")}>{m.reponse}</span>
+                  <span className={cn("tnum grid size-7 shrink-0 place-items-center rounded font-semibold", CLASSES_REPONSE[r.ton])}>{r.marque}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[0.92rem] font-medium">
                       {e.prenom} {e.nom}
                     </span>
                     <span className="block text-sm text-muted">
-                      {m.reponse === "1" ? "La mère viendra au centre" : "La mère a un empêchement"} · {heure(m.date)}
+                      {r.texte} · {heure(m.date)}
                     </span>
                   </span>
                 </button>

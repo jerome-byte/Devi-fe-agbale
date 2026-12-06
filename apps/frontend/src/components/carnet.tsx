@@ -13,6 +13,7 @@ import {
   FileX2,
   Info,
   LayoutGrid,
+  LifeBuoy,
   Lock,
   MessageCircle,
   Phone,
@@ -143,6 +144,7 @@ export function Carnet({ id }: { id: string }) {
 
       <Onglets valeur={onglet} onChange={setOnglet} onglets={onglets} className="mb-4" />
 
+      {!educ && <DemandesOuvertes enfant={enfant} auJour={auJour} />}
       {onglet === "apercu" && <Apercu enfant={enfant} auJour={auJour} educ={educ} scanne={scanne} versOnglet={setOnglet} />}
       {onglet === "vaccins" && <Vaccins enfant={enfant} auJour={auJour} />}
       {onglet === "croissance" && <Croissance enfant={enfant} auJour={auJour} educ={educ} />}
@@ -155,6 +157,40 @@ export function Carnet({ id }: { id: string }) {
         </div>
       )}
     </>
+  );
+}
+
+/* ------------------------------------------------------------ demandes de la mère */
+
+/** Questions et demandes d'aide envoyées par la mère avec les boutons WhatsApp. Agent seulement. */
+function DemandesOuvertes({ enfant, auJour }: { enfant: Enfant; auJour: string }) {
+  const traiterDemande = useStore((s) => s.traiterDemande);
+  const ouvertes = enfant.demandes.filter((d) => !d.traitee).sort((a, b) => b.date.localeCompare(a.date));
+  if (!ouvertes.length) return null;
+
+  return (
+    <Carte className="mb-4 border-danger/30">
+      <CarteEntete
+        titre="Demandes de la mère"
+        description="Envoyées avec les boutons WhatsApp. Appeler la mère, puis marquer la demande comme traitée."
+        icone={LifeBuoy}
+      />
+      <ul className="divide-y divide-line">
+        {ouvertes.map((d) => (
+          <li key={d.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+            <Pastille ton={d.type === "aide" ? "danger" : "warn"} point>
+              {d.type === "aide" ? "Besoin d'aide" : "Question"}
+            </Pastille>
+            <span className="text-[0.88rem] text-muted">
+              {ecartJours(d.date.slice(0, 10), auJour) === 0 ? `Aujourd'hui à ${heure(d.date)}` : relatif(d.date.slice(0, 10), auJour)}
+            </span>
+            <Bouton variante="secondaire" taille="sm" icone={Check} className="ml-auto" onClick={() => traiterDemande(enfant.id, d.id)}>
+              Traitée
+            </Bouton>
+          </li>
+        ))}
+      </ul>
+    </Carte>
   );
 }
 

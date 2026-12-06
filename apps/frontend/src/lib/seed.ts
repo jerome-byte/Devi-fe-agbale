@@ -92,6 +92,7 @@ export function genererDonnees(aujourdhui: string = iso(new Date())) {
       vaccins: {},
       pesees: [],
       reponses: [],
+      demandes: [],
       presences: [],
       depistages: {},
     };

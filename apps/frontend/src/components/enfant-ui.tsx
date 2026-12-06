@@ -13,6 +13,13 @@ export const TON_ALERTE: Record<Alerte["ton"], Ton> = {
   vert: "ok",
 };
 
+/** Marque d'une réponse de la famille (voir REPONSE_FAMILLE dans lib/voix). */
+export const CLASSES_REPONSE: Record<"ok" | "warn" | "danger", string> = {
+  ok: "bg-ok-soft text-ok",
+  warn: "bg-warn-soft text-warn",
+  danger: "bg-danger-soft text-danger",
+};
+
 export function PastilleAlerte({ a, taille = "sm" }: { a: Alerte; taille?: "sm" | "md" }) {
   return (
     <Pastille ton={TON_ALERTE[a.ton]} point taille={taille}>

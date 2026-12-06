@@ -8,6 +8,8 @@ export type TypeAlerte =
   | "retard"
   | "perdu"
   | "empechement"
+  | "aide"
+  | "question"
   | "croissance"
   | "aujourdhui"
   | "acte"
@@ -65,6 +67,25 @@ export function alertesEnfant(e: Enfant, auJour: string): Alerte[] {
       detail: "Rappeler la mère pour choisir un autre jour",
       poids: 88,
       ton: "rouge",
+    });
+  }
+  const demandes = e.demandes.filter((d) => !d.traitee);
+  if (demandes.some((d) => d.type === "aide")) {
+    out.push({
+      type: "aide",
+      titre: "La mère demande de l'aide",
+      detail: "Elle a touché « J'ai besoin d'aide » sur WhatsApp. L'appeler.",
+      poids: 96,
+      ton: "rouge",
+    });
+  }
+  if (demandes.some((d) => d.type === "question")) {
+    out.push({
+      type: "question",
+      titre: "La mère a une question",
+      detail: "Elle a touché « J'ai une question » sur WhatsApp. La rappeler.",
+      poids: 82,
+      ton: "orange",
     });
   }
   const crois = etatCroissance(e);
