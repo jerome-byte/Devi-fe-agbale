@@ -40,7 +40,8 @@ function SqueletteCarnet() {
   );
 }
 
-async function ContenuCarnet({ jeton }: { jeton: string }) {
+async function ContenuCarnet({ params }: { params: PageProps<"/famille/[jeton]">["params"] }) {
+  const { jeton } = await params;
   const carnet = await lire(jeton);
 
   if (carnet === null || carnet === "indisponible") {
@@ -62,9 +63,7 @@ async function ContenuCarnet({ jeton }: { jeton: string }) {
   return <EspaceFamille carnet={carnet} />;
 }
 
-export default async function Page({ params }: PageProps<"/famille/[jeton]">) {
-  const { jeton } = await params;
-
+export default function Page({ params }: PageProps<"/famille/[jeton]">) {
   return (
     <div className="min-h-screen bg-app">
       <header className="border-b border-line bg-card">
@@ -75,7 +74,7 @@ export default async function Page({ params }: PageProps<"/famille/[jeton]">) {
       </header>
       <main className="mx-auto max-w-3xl px-4 py-6">
         <Suspense fallback={<SqueletteCarnet />}>
-          <ContenuCarnet jeton={jeton} />
+          <ContenuCarnet params={params} />
         </Suspense>
       </main>
     </div>

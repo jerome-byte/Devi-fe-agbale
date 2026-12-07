@@ -2,8 +2,7 @@ import { Suspense } from "react";
 import { Carnet } from "@/components/carnet";
 import { Squelette } from "@/components/ui";
 
-export default async function Page({ params }: PageProps<"/enfant/[id]">) {
-  const { id } = await params;
+export default function Page({ params }: PageProps<"/enfant/[id]">) {
   return (
     <Suspense
       fallback={
@@ -13,7 +12,9 @@ export default async function Page({ params }: PageProps<"/enfant/[id]">) {
         </div>
       }
     >
-      <Carnet id={decodeURIComponent(id)} />
+      {params.then(({ id }) => (
+        <Carnet id={decodeURIComponent(id)} />
+      ))}
     </Suspense>
   );
 }

@@ -4,11 +4,12 @@ import { CarteImprimable } from "./carte";
 
 export const metadata: Metadata = { title: "Carte de suivi" };
 
-export default async function Page({ params }: PageProps<"/carte/[id]">) {
-  const { id } = await params;
+export default function Page({ params }: PageProps<"/carte/[id]">) {
   return (
     <Suspense fallback={null}>
-      <CarteImprimable id={decodeURIComponent(id)} />
+      {params.then(({ id }) => (
+        <CarteImprimable id={decodeURIComponent(id)} />
+      ))}
     </Suspense>
   );
 }
