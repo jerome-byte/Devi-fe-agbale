@@ -16,7 +16,7 @@ Suivre les étapes **dans l'ordre** : la base d'abord, puis le backend, puis le 
 
 ## 0. Avant tout : vérifier la base qui contient la démo
 
-`db:6dec` ne crée **aucune donnée de démonstration** : il ajoute seulement les tables et fonctions des scripts 30 à 34. Une base neuve, ou une base différente de celle utilisée avant, reste vide.
+`db:6dec` ne crée **aucune donnée de démonstration** : il ajoute seulement les tables et fonctions des scripts 30 à 35. Une base neuve, ou une base différente de celle utilisée avant, reste vide.
 
 Dans le **même projet Supabase** que `NEXT_PUBLIC_SUPABASE_URL` (Vercel), exécuter :
 
@@ -43,7 +43,7 @@ npm install
 npm run db:demo
 ```
 
-`db:demo` recharge le seed des 300 enfants, remet l'enfant du pitch dans sa situation, réinstalle les référentiels, les profils de démo (si les trois utilisateurs existent dans Supabase Auth) et rejoue 30 à 34. Le seed supprime uniquement les enfants `is_demo` avant de les recréer.
+`db:demo` recharge le seed des 300 enfants, remet l'enfant du pitch dans sa situation, réinstalle les référentiels, les profils de démo (si les trois utilisateurs existent dans Supabase Auth) et rejoue 30 à 35. Le seed supprime uniquement les enfants `is_demo` avant de les recréer.
 
 Si la base n'a même pas le schéma (base neuve), utiliser plutôt :
 
@@ -51,15 +51,15 @@ Si la base n'a même pas le schéma (base neuve), utiliser plutôt :
 npm run db:init
 ```
 
-`db:init` installe tout, du schéma au seed et aux scripts 30 à 34.
+`db:init` installe tout, du schéma au seed et aux scripts 30 à 35.
 
 **Vérifier avant de lancer** que `scripts/.env.local` pointe bien vers le même projet Supabase que Vercel (`NEXT_PUBLIC_SUPABASE_URL`) et que Render (`SUPABASE_URL`, `DATABASE_URL`). Sinon, les scripts restaurent une base que l'application ne lit pas.
 
 ---
 
-## 1. Base Supabase : scripts 27 à 34
+## 1. Base Supabase : scripts 27 à 35
 
-Les scripts `27` à `29` (WhatsApp, retours des familles, relance par appel) sont maintenant rejoués par `db:6dec` **avant** les scripts `30` à `34`. Ils sont tous rejouables : on peut les relancer sans risque. C'est ce qu'il faut faire si l'application affiche `column messages.feedback does not exist` ou si « Annonces vocales » n'a pas ses tables.
+Les scripts `27` à `29` (WhatsApp, retours des familles, relance par appel) sont maintenant rejoués par `db:6dec` **avant** les scripts `30` à `35`. Ils sont tous rejouables : on peut les relancer sans risque. C'est ce qu'il faut faire si l'application affiche `column messages.feedback does not exist` ou si « Annonces vocales » n'a pas ses tables.
 
 | Script | Ce qu'il ajoute |
 |---|---|
@@ -71,6 +71,7 @@ Les scripts `27` à `29` (WhatsApp, retours des familles, relance par appel) son
 | `sql/32_espace_famille.sql` | Table `liens_famille` (liens de l'espace famille) |
 | `sql/33_annonces_enregistrees.sql` | Table `annonces_audio`, tranche d'âge des annonces, nouvelle fonction `familles_cibles` |
 | `sql/34_double_auth_tous.sql` | Double authentification pour pilotage, agent et éducatrice ; retrait de l'exemption des comptes de démo |
+| `sql/35_code_email_2fa.sql` | Code à 6 chiffres par e-mail comme alternative au QR code : table `sessions_2fa`, `session_autorisee()` accepte une session vérifiée par e-mail |
 
 ### Option A : avec Node (recommandé)
 
@@ -93,7 +94,7 @@ SUPABASE_DB_URL="postgresql://postgres.<ref>:<mot-de-passe>@<hote-pooler>:5432/p
 
 ### Option B : dans le SQL Editor de Supabase
 
-Ouvrir chaque fichier, copier tout son contenu dans le SQL Editor, puis cliquer sur « Run ». Respecter l'ordre : `27`, `28`, `29`, `30`, `31`, `32`, `33`, `34`.
+Ouvrir chaque fichier, copier tout son contenu dans le SQL Editor, puis cliquer sur « Run ». Respecter l'ordre : `27`, `28`, `29`, `30`, `31`, `32`, `33`, `34`, `35`.
 
 ### Vérifier
 
@@ -119,11 +120,14 @@ select to_regclass('public.family_requests') as family_requests,
 select column_name from information_schema.columns
  where table_schema = 'public' and table_name = 'annonces'
    and column_name in ('age_min_mois', 'age_max_mois');
+
+-- Code e-mail (script 35) : la table existe ; elle se remplit à la connexion.
+select to_regclass('public.sessions_2fa') as sessions_2fa;
 ```
 
 ### Si les données existent mais ne s'affichent pas
 
-Les scripts 30 et 34 font passer toutes les lectures par `mon_role()`. Si la session n'est pas autorisée (`must_change_password` encore vrai, ou double authentification non terminée), la base renvoie zéro ligne : on croit que les données ont disparu, alors qu'elles sont encore là.
+Les scripts 30, 34 et 35 font passer toutes les lectures par `mon_role()`. Si la session n'est pas autorisée (`must_change_password` encore vrai, ou double authentification non terminée), la base renvoie zéro ligne : on croit que les données ont disparu, alors qu'elles sont encore là.
 
 ```sql
 select email, role, active, must_change_password, sans_double_auth
@@ -157,13 +161,13 @@ update parametres set valeur = 'false' where cle = 'annonces_validation_par_un_a
 
 ### Authentification Supabase
 
-Dans Supabase, ouvrir Authentication > Multi-Factor (ou Sign In / Providers, selon la version de la console) et vérifier que **TOTP** est activé. C'est le réglage par défaut. Sans lui, aucun compte ne pourra enregistrer son application d'authentification.
+Dans Supabase, ouvrir Authentication > Multi-Factor (ou Sign In / Providers, selon la version de la console) et vérifier que **TOTP** est activé. C'est le réglage par défaut. Sans lui, aucun compte ne pourra enregistrer son application d'authentification. L'option « code par e-mail » utilise le SMTP Gmail de la section 2 ; elle ne dépend pas de TOTP.
 
 ---
 
 ## 2. Gmail : mot de passe d'application
 
-Il sert aux e-mails d'invitation et de nouveau mot de passe provisoire. Utiliser une adresse Gmail dédiée au projet plutôt qu'une adresse personnelle.
+Il sert aux e-mails d'invitation, de nouveau mot de passe provisoire et de code à 6 chiffres pour la double authentification par e-mail. Utiliser une adresse Gmail dédiée au projet plutôt qu'une adresse personnelle.
 
 1. Se connecter au compte Google qui enverra les e-mails.
 2. Ouvrir Compte Google > Sécurité, puis activer la **validation en deux étapes**. Le mot de passe d'application n'existe pas sans elle.
@@ -262,9 +266,10 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
    - se connecter avec ce compte : l'application demande de choisir un nouveau mot de passe (10 caractères au moins, des lettres et des chiffres).
 3. **Double authentification** :
    - pour **chaque rôle** (pilotage, agent de santé, éducatrice), se connecter avec un compte ;
-   - un compte neuf : après le changement du mot de passe, l'application affiche un QR code à scanner avec Google Authenticator, Microsoft Authenticator ou une application équivalente ;
-   - un compte existant, y compris les trois comptes de démo : l'application affiche directement le QR code à la prochaine connexion (le mot de passe actuel est conservé) ;
-   - aux connexions suivantes, elle demande le code à 6 chiffres.
+   - un compte neuf : après le changement du mot de passe, l'application propose deux choix : QR code à scanner avec Google Authenticator, Microsoft Authenticator ou une application équivalente, **ou** code à 6 chiffres reçu par e-mail ;
+   - un compte existant, y compris les trois comptes de démo : l'application propose directement ces deux choix à la prochaine connexion (le mot de passe actuel est conservé) ;
+   - pour le choix e-mail : cliquer sur « Je préfère recevoir un code par e-mail », attendre le message, saisir le code ;
+   - aux connexions suivantes, elle demande le code à 6 chiffres (application ou e-mail selon le choix).
 4. **Enfant d'un autre centre** :
    - avec un agent d'un autre centre, ouvrir la page Scanner et saisir le code d'une carte ;
    - choisir le motif, puis ouvrir le carnet ;
@@ -300,11 +305,15 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
 | Lien de l'espace famille vers `localhost` | `APP_URL` non renseignée sur Render. |
 | Espace famille : « momentanément indisponible » | Backend Render endormi (offre gratuite). Recharger la page au bout d'une minute. |
 | Annonces : `function familles_cibles(...) does not exist` | Script `33` pas passé. |
-| `Lecture des messages : column messages.feedback does not exist` | Script `28` pas passé sur cette base. Relancer `npm run db:6dec` (il rejoue 27 à 34). |
+| `Lecture des messages : column messages.feedback does not exist` | Script `28` pas passé sur cette base. Relancer `npm run db:6dec` (il rejoue 27 à 35). |
 | « Annonces vocales » n'affiche pas « Enregistrer votre message » | Ancien bundle/PWA en cache, ou mauvais déploiement. Recharger sans cache / désinstaller la PWA, puis vérifier que l'URL est bien `/pilotage/annonces` et que le commit déployé contient `components/enregistreur.tsx`. |
 | Annonce enregistrée : route `/app/annonces/enregistrement` introuvable (404) | Backend Render pas redéployé avec le code du 6 décembre. Redéployer le backend. |
 | Annonce enregistrée : `annonces_audio does not exist` | Script `33` pas passé. Relancer `npm run db:6dec`. |
 | Le QR code 2FA ne s'affiche pas pour un agent/éducatrice | Script `34` pas passé, ou `double_auth_roles` encore à `pilotage`. Exécuter `npm run db:6dec`. |
+| Le code 2FA par e-mail n'arrive pas | Vérifier `SMTP_*` sur Render et les spams ; le code expire en 10 minutes, utiliser « Renvoyer » (60 s entre deux envois). |
+| « envoi d'e-mail non configuré sur le serveur » | `SMTP_UTILISATEUR` ou `SMTP_MOT_DE_PASSE` absent sur Render. Le QR code reste disponible. |
+| « Session sans identifiant de connexion » | Ancien jeton ouvert avant le déploiement : se déconnecter et se reconnecter. |
+| « code expiré » ou « trop de tentatives » | Demander un nouveau code par e-mail ; 5 essais maximum par code. |
 | Annonce enregistrée : « Micro refusé » | Autoriser le micro dans le navigateur (icône du cadenas dans la barre d'adresse). |
 | Annonce enregistrée : « enregistrement illisible » | Navigateur trop ancien. Utiliser Chrome, Firefox ou Safari à jour. |
 

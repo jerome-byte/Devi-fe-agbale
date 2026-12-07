@@ -3,6 +3,8 @@
 -- À exécuter après 29 (et après 06, 07, 16, 26). Rejouable.
 -- Si l'on rejoue 06 ou 07 plus tard, rejouer ce script ensuite : il redéfinit
 -- mon_role(), mon_centre() et ma_garderie().
+-- Si l'option « code par e-mail » est utilisée, rejouer 35 après ce script : il redéfinit
+-- session_autorisee() pour accepter une session vérifiée par e-mail.
 --
 -- Premier accès :
 -- - le pilotage crée le compte avec un mot de passe provisoire, valable 72 h, envoyé par

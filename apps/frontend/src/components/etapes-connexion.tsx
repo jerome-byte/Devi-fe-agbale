@@ -3,7 +3,7 @@
 import { Eye, EyeOff, KeyRound, Loader2, ShieldCheck, Smartphone } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState, type FormEvent } from "react";
-import { changerMotDePasse, commencerEnrolement, verifierCode, type EtapesConnexion } from "@/lib/base";
+import { changerMotDePasse, commencerEnrolement, envoyerCodeEmail, verifierCode, verifierCodeEmail, type EtapesConnexion } from "@/lib/base";
 
 function Erreur({ texte }: { texte: string | null }) {
   if (!texte) return null;
@@ -136,6 +136,8 @@ function EtapeMotDePasse({ onFait }: { onFait: () => Promise<void> }) {
 function EtapeEnrolement({ onFait }: { onFait: () => Promise<void> }) {
   const [facteur, setFacteur] = useState<{ facteurId: string; uri: string; cle: string } | null>(null);
   const [code, setCode] = useState("");
+  const [parEmail, setParEmail] = useState(false);
+  const [emailEnvoye, setEmailEnvoye] = useState(false);
   const { envoi, erreur, lancer } = useEnvoi();
   const [erreurDepart, setErreurDepart] = useState<string | null>(null);
 
@@ -149,11 +151,19 @@ function EtapeEnrolement({ onFait }: { onFait: () => Promise<void> }) {
     };
   }, []);
 
+  const envoyer = () =>
+    void lancer(async () => {
+      await envoyerCodeEmail();
+      setParEmail(true);
+      setEmailEnvoye(true);
+    });
+
   const valider = (e: FormEvent) => {
     e.preventDefault();
-    if (!facteur) return;
+    if (!parEmail && !facteur) return;
     void lancer(async () => {
-      await verifierCode(facteur.facteurId, code);
+      if (parEmail) await verifierCodeEmail(code);
+      else await verifierCode(facteur!.facteurId, code);
       await onFait();
     });
   };
@@ -164,25 +174,45 @@ function EtapeEnrolement({ onFait }: { onFait: () => Promise<void> }) {
         <ShieldCheck size={22} /> Double authentification
       </h1>
       <p className="text-muted">
-        Obligatoire pour ce compte. Installez une application d&apos;authentification (Google Authenticator, Microsoft Authenticator…), scannez ce code, puis entrez le code à 6
-        chiffres qu&apos;elle affiche. Il vous sera demandé à chaque connexion.
+        Obligatoire pour ce compte. Choisissez une application d&apos;authentification (Google Authenticator, Microsoft Authenticator…){" "}
+        <strong>ou</strong> recevez un code à 6 chiffres par e-mail. Le code sera demandé à chaque connexion.
       </p>
-      {facteur ? (
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-line p-4">
-          <QRCodeSVG value={facteur.uri} size={168} />
-          <p className="text-center text-[0.82rem] text-muted">
-            Sans appareil photo, saisissez cette clé dans l&apos;application :
-            <code className="mt-1 block break-all font-mono text-[0.85rem] text-fg">{facteur.cle.match(/.{1,4}/g)?.join(" ")}</code>
-          </p>
-        </div>
-      ) : (
-        <p className="flex items-center gap-2 text-muted">
-          {erreurDepart ? null : <Loader2 size={16} className="animate-spin" />} {erreurDepart ?? "Préparation…"}
+
+      {!parEmail && (
+        <>
+          {facteur ? (
+            <div className="flex flex-col items-center gap-3 rounded-lg border border-line p-4">
+              <QRCodeSVG value={facteur.uri} size={168} />
+              <p className="text-center text-[0.82rem] text-muted">
+                Sans appareil photo, saisissez cette clé dans l&apos;application :
+                <code className="mt-1 block break-all font-mono text-[0.85rem] text-fg">{facteur.cle.match(/.{1,4}/g)?.join(" ")}</code>
+              </p>
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 text-muted">
+              {erreurDepart ? null : <Loader2 size={16} className="animate-spin" />} {erreurDepart ?? "Préparation…"}
+            </p>
+          )}
+          <button type="button" onClick={envoyer} disabled={envoi} className="text-[0.9rem] font-medium text-brand-fg hover:underline disabled:opacity-50">
+            Je préfère recevoir un code par e-mail
+          </button>
+        </>
+      )}
+
+      {parEmail && (
+        <p className="rounded-md bg-brand-soft px-3 py-2 text-[0.88rem] text-brand-fg">
+          {emailEnvoye
+            ? "Un code à 6 chiffres a été envoyé à l'adresse e-mail de votre compte. Il est valable 10 minutes."
+            : "Envoi du code…"}
+          <button type="button" onClick={envoyer} disabled={envoi} className="ml-2 font-semibold underline disabled:opacity-50">
+            Renvoyer
+          </button>
         </p>
       )}
+
       <ChampCode valeur={code} onChange={setCode} />
       <Erreur texte={erreur} />
-      <Valider envoi={envoi || !facteur}>Activer</Valider>
+      <Valider envoi={envoi || (!parEmail && !facteur)}>{parEmail ? "Vérifier" : "Activer"}</Valider>
     </form>
   );
 }

@@ -138,7 +138,7 @@ export type EtapesConnexion = {
   enrolement: boolean;
 };
 
-type EtatSession = { doit_changer_mot_de_passe: boolean; double_auth_requise: boolean };
+type EtatSession = { doit_changer_mot_de_passe: boolean; double_auth_requise: boolean; autorisee?: boolean };
 
 export async function etapesConnexion(): Promise<EtapesConnexion> {
   const sb = supabase();
@@ -148,13 +148,15 @@ export async function etapesConnexion(): Promise<EtapesConnexion> {
     sb.rpc("etat_session"),
   ]);
   if (niveau.error) throw new Error(niveau.error.message);
-  const totp = facteurs.data?.totp ?? [];
+  // Seuls les facteurs vérifiés comptent : un essai d'enrolement abandonné ne doit pas
+  // empêcher de choisir le code par e-mail.
+  const totp = (facteurs.data?.totp ?? []).filter((f) => f.status === "verified");
   const e = etat.error ? null : (etat.data as EtatSession | null); // avant sql/30 : aucune étape
   const code = niveau.data.nextLevel === "aal2" && niveau.data.currentLevel !== "aal2" ? (totp[0]?.id ?? null) : null;
   return {
     code,
     motDePasse: !!e?.doit_changer_mot_de_passe,
-    enrolement: !!e?.double_auth_requise && totp.length === 0,
+    enrolement: !!e?.double_auth_requise && !e?.autorisee && totp.length === 0,
   };
 }
 
@@ -164,6 +166,36 @@ export const etapesFinies = (e: EtapesConnexion) => !e.code && !e.motDePasse && 
 export async function verifierCode(facteurId: string, code: string) {
   const { error } = await supabase().auth.mfa.challengeAndVerify({ factorId: facteurId, code });
   if (error) throw new Error(/invalid|expired/i.test(error.message) ? "Code incorrect ou expiré." : error.message);
+}
+
+/** Envoie un code à 6 chiffres sur l'adresse e-mail du profil, pour cette session. */
+export async function envoyerCodeEmail(): Promise<void> {
+  await appelCodeEmail("envoyer");
+}
+
+/** Valide le code reçu par e-mail ; la session est ensuite reconnue par la base. */
+export async function verifierCodeEmail(code: string): Promise<void> {
+  await appelCodeEmail("verifier", code);
+}
+
+async function appelCodeEmail(action: "envoyer" | "verifier", code?: string): Promise<void> {
+  const { data } = await supabase().auth.getSession();
+  const jeton = data.session?.access_token;
+  if (!jeton) throw new Error("Session expirée : reconnectez-vous.");
+  let r: Response;
+  try {
+    r = await fetch("/api/code-email", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${jeton}` },
+      body: JSON.stringify({ action, code }),
+    });
+  } catch {
+    throw new ErreurReseau();
+  }
+  if (!r.ok) {
+    const corps = (await r.json().catch(() => ({}))) as { detail?: string };
+    throw new Error(corps.detail || "La vérification par e-mail a échoué.");
+  }
 }
 
 /** Nouvelle application d'authentification : renvoie le lien à scanner (QR code) et la clé à saisir à la main. */

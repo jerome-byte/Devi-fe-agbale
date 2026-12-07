@@ -96,3 +96,38 @@ async def envoyer_acces(settings: Settings, acces: Acces, nouveau_compte: bool) 
     sujet, texte, html = _corps(acces, settings, nouveau_compte)
     await asyncio.to_thread(_envoyer, settings, acces.email, sujet, texte, html)
     log.info("e-mail d'accès envoyé à %s", acces.email)
+
+
+async def envoyer_code_2fa(settings: Settings, destinataire: str, nom: str, code: str, minutes: int = 10) -> None:
+    """Code à 6 chiffres pour la double authentification par e-mail.
+
+    Lève CourrielNonConfigure si le SMTP n'est pas réglé, ou smtplib.SMTPException / OSError.
+    """
+    if not settings.courriel_configure:
+        raise CourrielNonConfigure("SMTP_UTILISATEUR ou SMTP_MOT_DE_PASSE non configuré")
+
+    sujet = "Votre code de connexion ɖevi ƒe agbalẽ"
+    lignes = [
+        f"Bonjour {nom},",
+        "",
+        "Voici votre code de connexion :",
+        "",
+        code,
+        "",
+        f"Il est valable {minutes} minutes et ne peut servir qu'une fois.",
+        "Si vous n'êtes pas à l'origine de cette connexion, changez votre mot de passe.",
+        "",
+        "Ne transmettez ce code à personne.",
+    ]
+    texte = "\n".join(lignes)
+    html = f"""<!doctype html>
+<html lang="fr"><body style="font-family:Arial,sans-serif;color:#14211b;line-height:1.5">
+<p>Bonjour {escape(nom)},</p>
+<p>Voici votre code de connexion :</p>
+<p style="font-size:30px;font-weight:bold;letter-spacing:6px;background:#f1f5f2;padding:12px 18px;border-radius:8px;display:inline-block">{escape(code)}</p>
+<p>Il est valable <strong>{minutes} minutes</strong> et ne peut servir qu'une fois.</p>
+<p>Si vous n'êtes pas à l'origine de cette connexion, changez votre mot de passe.</p>
+<p style="color:#5b6b63;font-size:13px">Ne transmettez ce code à personne.</p>
+</body></html>"""
+    await asyncio.to_thread(_envoyer, settings, destinataire, sujet, texte, html)
+    log.info("code 2FA envoyé à %s", destinataire)

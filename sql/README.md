@@ -226,8 +226,8 @@ Rejouables. À exécuter avant le déploiement du backend.
 ### Premier accès, double authentification, autre centre, espace famille, annonces enregistrées (6 déc.)
 
 `30_premier_acces_double_auth.sql`, `31_acces_hors_centre.sql`, `32_espace_famille.sql`,
-`33_annonces_enregistrees.sql`, puis `34_double_auth_tous.sql`, après `29` (avec Node :
-`cd scripts && npm run db:6dec`) :
+`33_annonces_enregistrees.sql`, puis `34_double_auth_tous.sql` et `35_code_email_2fa.sql`,
+après `29` (avec Node : `cd scripts && npm run db:6dec`) :
 
 - `30` : mot de passe provisoire à changer à la première connexion (valable 72 heures),
   double authentification exigée pour les trois rôles (`pilotage,agent,educatrice`).
@@ -243,6 +243,9 @@ Rejouables. À exécuter avant le déploiement du backend.
 - `34` : applique la double authentification aux agents et aux éducatrices, et retire
   l'exemption des comptes de démonstration. Chaque compte existant voit le QR code à sa
   prochaine connexion ; les nouveaux comptes le voient après le changement du mot de passe.
+- `35` : alternative au QR code par e-mail. Le backend envoie un code à 6 chiffres à l'adresse
+  du profil (10 minutes, 5 essais) et la session Supabase vérifiée est reconnue par
+  `session_autorisee()` (table `sessions_2fa`). Le code e-mail ne remplace pas le mot de passe.
 
 Rejouables. À exécuter **avant** le déploiement du backend et de l'application.
 

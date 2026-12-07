@@ -151,6 +151,8 @@ Garde-fous :
 | `POST /app/annonces/{id}/annuler` | Pilotage : brouillon annulé |
 | `POST /connexion/verifier` `{"email", "ip"}` | Connexion bloquée ? (5 échecs par e-mail en 15 min, 20 par IP) ; appelé par `/api/connexion` de l'application |
 | `POST /connexion/resultat` `{"email", "ip", "reussi"}` | Note un essai de connexion |
+| `POST /connexion/code-email` `{"utilisateur", "session_id"}` | Code 2FA à 6 chiffres envoyé à l'adresse du profil (10 min, 60 s entre deux envois) ; appelé par `/api/code-email` |
+| `POST /connexion/code-email/verifier` `{"utilisateur", "session_id", "code"}` | Vérifie le code e-mail et marque la session Supabase comme vérifiée (12 h) |
 
 ### Structures et comptes (pilotage)
 
