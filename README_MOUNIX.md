@@ -300,7 +300,7 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
 | Un compte ne voit plus rien après la connexion | Session ouverte sans le code à 6 chiffres. Se déconnecter, puis se reconnecter. |
 | Création de compte : « E-mail non configuré sur le serveur » | `SMTP_UTILISATEUR` ou `SMTP_MOT_DE_PASSE` absent sur Render. Le compte est quand même créé : transmettre le mot de passe affiché. |
 | Création de compte : « L'e-mail n'a pas pu partir » | Mot de passe d'application faux, ou validation en deux étapes désactivée sur le compte Google. Voir les journaux Render (`devi.courriel`). |
-| Gmail répond `535-5.7.8 Username and Password not accepted` | Le mot de passe d'application n'appartient pas au compte de `SMTP_UTILISATEUR`, ou il a été révoqué. Se connecter au bon compte Google, recréer un mot de passe d'application, puis redéployer Render. |
+| Gmail répond `535-5.7.8 Username and Password not accepted` | Le mot de passe d'application n'appartient pas au compte de `SMTP_UTILISATEUR`, ou il a été révoqué. Vérifier l'adresse du compte affichée en haut à droite de la page Google : recréer le mot de passe sous le bon compte, puis redéployer Render. |
 | Gmail refuse l'expéditeur (`From`) | `SMTP_EXPEDITEUR` doit être la même adresse que `SMTP_UTILISATEUR` (ou une adresse autorisée dans « Envoyer en tant que »). Le laisser vide utilise `SMTP_UTILISATEUR`. |
 | « Mot de passe provisoire expiré » | Plus de 72 heures écoulées. En pilotage, ouvrir Comptes et cliquer sur « Nouveau mot de passe ». |
 | Changement du mot de passe refusé par Supabase | Mot de passe trop faible pour la politique Supabase (Authentication > Policies), ou identique à l'ancien. |
