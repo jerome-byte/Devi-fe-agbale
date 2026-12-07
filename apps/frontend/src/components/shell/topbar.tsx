@@ -191,9 +191,8 @@ function MenuCompte() {
           <Avatar prenom={session.nom} taille="sm" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[0.9rem] font-medium">{session.nom}</span>
-            <span className="block text-xs text-muted">{LIBELLE_ROLE[session.role]}</span>
             <span className="block truncate text-xs text-muted">
-              {session.fonction} · {session.lieu}
+              {LIBELLE_ROLE[session.role]} · {session.lieu}
             </span>
           </span>
           <Check size={16} />
