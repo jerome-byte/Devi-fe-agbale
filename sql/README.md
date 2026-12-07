@@ -225,26 +225,29 @@ Rejouables. À exécuter avant le déploiement du backend.
 
 ### Premier accès, double authentification, autre centre, espace famille, annonces enregistrées (6 déc.)
 
-`30_premier_acces_double_auth.sql`, `31_acces_hors_centre.sql`, `32_espace_famille.sql`, puis
-`33_annonces_enregistrees.sql`, après `29` (avec Node : `cd scripts && npm run db:6dec`) :
+`30_premier_acces_double_auth.sql`, `31_acces_hors_centre.sql`, `32_espace_famille.sql`,
+`33_annonces_enregistrees.sql`, puis `34_double_auth_tous.sql`, après `29` (avec Node :
+`cd scripts && npm run db:6dec`) :
 
 - `30` : mot de passe provisoire à changer à la première connexion (valable 72 heures),
-  double authentification exigée pour les rôles de `parametres.double_auth_roles` (`pilotage`
-  par défaut). `mon_role()`, `mon_centre()` et `ma_garderie()` ne renvoient plus rien tant que
-  la session n'a pas fait ces deux étapes : aucune lecture possible. Les trois comptes de
-  démonstration sont dispensés de double authentification (`profiles.sans_double_auth`) ;
+  double authentification exigée pour les trois rôles (`pilotage,agent,educatrice`).
+  `mon_role()`, `mon_centre()` et `ma_garderie()` ne renvoient plus rien tant que
+  la session n'a pas fait ces deux étapes : aucune lecture possible ;
 - `31` : enfant reçu dans un autre centre. L'agent scanne la carte et choisit un motif : il lit
   le carnet pendant 12 heures (`parametres.acces_hors_centre_h`) ; l'ouverture et le transfert
   du suivi sont notés au journal ;
 - `32` : liens de l'espace famille. Seule l'empreinte du lien est gardée ; table réservée au
   backend ;
 - `33` : annonces enregistrées au micro (table `annonces_audio`, réservée au backend) et
-  ciblage par tranche d'âge (`familles_cibles` prend deux paramètres de plus).
+  ciblage par tranche d'âge (`familles_cibles` prend deux paramètres de plus) ;
+- `34` : applique la double authentification aux agents et aux éducatrices, et retire
+  l'exemption des comptes de démonstration. Chaque compte existant voit le QR code à sa
+  prochaine connexion ; les nouveaux comptes le voient après le changement du mot de passe.
 
 Rejouables. À exécuter **avant** le déploiement du backend et de l'application.
 
-Pour exiger aussi la double authentification des agents et des éducatrices :
-`update parametres set valeur = 'pilotage,agent,educatrice' where cle = 'double_auth_roles';`
+Dépannage exceptionnel : `update parametres set valeur = 'pilotage' where cle = 'double_auth_roles';`
+ou `update profiles set sans_double_auth = true where lower(email) = '...';`.
 
 ### Rendez-vous chez le spécialiste après un dépistage « à orienter » (3 déc.)
 

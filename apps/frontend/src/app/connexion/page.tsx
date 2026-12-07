@@ -22,7 +22,7 @@ const ROLES: { role: Role; icone: typeof HeartPulse; texte: string }[] = [
 const LIEUX_BASE: Record<Role, string> = {
   agent: "Centre de santé de Bè-Kpota",
   educatrice: "Garderie du marché de Hanoukopé",
-  pilotage: "District sanitaire du Golfe",
+  pilotage: "Pilotage national (UNICEF)",
 };
 
 /** Choix de l'espace, puis connexion par e-mail et mot de passe (Supabase Auth). */

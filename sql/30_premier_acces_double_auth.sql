@@ -11,12 +11,11 @@
 --   (sauf son profil) et le relais de l'application refuse ses actions.
 --
 -- Double authentification (TOTP de Supabase Auth, application d'authentification) :
--- - obligatoire pour les rôles listés dans parametres.double_auth_roles ('pilotage' au départ ;
---   'pilotage,agent,educatrice' ensuite) ;
+-- - obligatoire pour les trois rôles : pilotage, agent de santé et éducatrice ;
 -- - la base vérifie que la session l'a passée (jeton de niveau aal2) avant de montrer quoi
 --   que ce soit ;
--- - les trois comptes de démonstration partagés avec le jury en sont dispensés
---   (profiles.sans_double_auth) : un code à 6 chiffres ne se partage pas.
+-- - les comptes de démonstration suivent le même processus : ils ne sont plus exemptés
+--   (profiles.sans_double_auth reste false ; la colonne existe pour un dépannage explicite).
 -- =====================================================================
 
 set search_path = public, extensions;
@@ -28,11 +27,11 @@ alter table public.profiles add column if not exists password_changed_at timesta
 alter table public.profiles add column if not exists invitation_sent_at timestamptz;
 alter table public.profiles add column if not exists sans_double_auth boolean not null default false;
 
-update public.profiles set sans_double_auth = true
- where lower(email) in ('agent@example.com', 'educatrice@example.com', 'pilotage@example.com');
+-- Plus aucune exemption : même les comptes de démonstration passent par le QR code.
+update public.profiles set sans_double_auth = false where sans_double_auth;
 
-insert into public.parametres (cle, valeur) values ('double_auth_roles', 'pilotage')
-on conflict (cle) do nothing;
+insert into public.parametres (cle, valeur) values ('double_auth_roles', 'pilotage,agent,educatrice')
+on conflict (cle) do update set valeur = excluded.valeur;
 
 -- ---------- 2. État de la session ----------------------------------------
 create or replace function public.double_auth_requise() returns boolean
@@ -105,7 +104,8 @@ alter table public.journal_actions add constraint journal_actions_action_check c
 notify pgrst, 'reload schema';
 
 -- ---------- 5. Réglages ----------------------------------------------------
--- Double authentification pour tout le monde :
+-- Par défaut, les trois rôles sont soumis à la double authentification
+-- (parametres.double_auth_roles = 'pilotage,agent,educatrice').
+-- Dépannage exceptionnel : retirer un rôle de la liste, ou dispenser un compte :
 --   update parametres set valeur = 'pilotage,agent,educatrice' where cle = 'double_auth_roles';
--- Dispenser un compte (démonstration seulement) :
 --   update profiles set sans_double_auth = true where lower(email) = '...';

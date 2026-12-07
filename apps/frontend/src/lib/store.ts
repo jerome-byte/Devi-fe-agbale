@@ -11,7 +11,7 @@ import type { Enfant, MessageEnvoye, Pesee, Retour, Role, Session, Signalement, 
 export const COMPTES_DEMO: Record<Role, Pick<Session, "role" | "nom" | "fonction">> = {
   agent: { role: "agent", nom: "Akouvi Lawson", fonction: "Infirmière, agente de santé" },
   educatrice: { role: "educatrice", nom: "Delali Agbo", fonction: "Éducatrice" },
-  pilotage: { role: "pilotage", nom: "Équipe de pilotage", fonction: "District sanitaire du Golfe" },
+  pilotage: { role: "pilotage", nom: "Équipe de pilotage", fonction: "Pilotage national (UNICEF)" },
 };
 
 export type EtapeSimulation = "j2" | "veille" | "jour_j" | "manque_3j" | "manque_7j";

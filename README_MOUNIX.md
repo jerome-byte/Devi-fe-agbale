@@ -3,7 +3,7 @@
 Cette mise à jour ajoute :
 
 - le premier accès (mot de passe provisoire à changer, invitation par e-mail) ;
-- la double authentification du pilotage ;
+- la double authentification des trois rôles (pilotage, agent de santé, éducatrice) ;
 - l'enfant reçu dans un autre centre ;
 - l'espace famille ;
 - la réimpression de la carte ;
@@ -16,7 +16,7 @@ Suivre les étapes **dans l'ordre** : la base d'abord, puis le backend, puis le 
 
 ## 0. Avant tout : vérifier la base qui contient la démo
 
-`db:6dec` ne crée **aucune donnée de démonstration** : il ajoute seulement les tables et fonctions des scripts 30 à 33. Une base neuve, ou une base différente de celle utilisée avant, reste vide.
+`db:6dec` ne crée **aucune donnée de démonstration** : il ajoute seulement les tables et fonctions des scripts 30 à 34. Une base neuve, ou une base différente de celle utilisée avant, reste vide.
 
 Dans le **même projet Supabase** que `NEXT_PUBLIC_SUPABASE_URL` (Vercel), exécuter :
 
@@ -43,7 +43,7 @@ npm install
 npm run db:demo
 ```
 
-`db:demo` recharge le seed des 300 enfants, remet l'enfant du pitch dans sa situation, réinstalle les référentiels, les profils de démo (si les trois utilisateurs existent dans Supabase Auth) et rejoue 30 à 33. Le seed supprime uniquement les enfants `is_demo` avant de les recréer.
+`db:demo` recharge le seed des 300 enfants, remet l'enfant du pitch dans sa situation, réinstalle les référentiels, les profils de démo (si les trois utilisateurs existent dans Supabase Auth) et rejoue 30 à 34. Le seed supprime uniquement les enfants `is_demo` avant de les recréer.
 
 Si la base n'a même pas le schéma (base neuve), utiliser plutôt :
 
@@ -51,15 +51,15 @@ Si la base n'a même pas le schéma (base neuve), utiliser plutôt :
 npm run db:init
 ```
 
-`db:init` installe tout, du schéma au seed et aux scripts 30 à 33.
+`db:init` installe tout, du schéma au seed et aux scripts 30 à 34.
 
 **Vérifier avant de lancer** que `scripts/.env.local` pointe bien vers le même projet Supabase que Vercel (`NEXT_PUBLIC_SUPABASE_URL`) et que Render (`SUPABASE_URL`, `DATABASE_URL`). Sinon, les scripts restaurent une base que l'application ne lit pas.
 
 ---
 
-## 1. Base Supabase : scripts 27 à 33
+## 1. Base Supabase : scripts 27 à 34
 
-Les scripts `27` à `29` (WhatsApp, retours des familles, relance par appel) sont maintenant rejoués par `db:6dec` **avant** les scripts `30` à `33`. Ils sont tous rejouables : on peut les relancer sans risque. C'est ce qu'il faut faire si l'application affiche `column messages.feedback does not exist` ou si « Annonces vocales » n'a pas ses tables.
+Les scripts `27` à `29` (WhatsApp, retours des familles, relance par appel) sont maintenant rejoués par `db:6dec` **avant** les scripts `30` à `34`. Ils sont tous rejouables : on peut les relancer sans risque. C'est ce qu'il faut faire si l'application affiche `column messages.feedback does not exist` ou si « Annonces vocales » n'a pas ses tables.
 
 | Script | Ce qu'il ajoute |
 |---|---|
@@ -70,6 +70,7 @@ Les scripts `27` à `29` (WhatsApp, retours des familles, relance par appel) son
 | `sql/31_acces_hors_centre.sql` | Table `acces_hors_centre` (enfant reçu en visite dans un autre centre) |
 | `sql/32_espace_famille.sql` | Table `liens_famille` (liens de l'espace famille) |
 | `sql/33_annonces_enregistrees.sql` | Table `annonces_audio`, tranche d'âge des annonces, nouvelle fonction `familles_cibles` |
+| `sql/34_double_auth_tous.sql` | Double authentification pour pilotage, agent et éducatrice ; retrait de l'exemption des comptes de démo |
 
 ### Option A : avec Node (recommandé)
 
@@ -92,21 +93,21 @@ SUPABASE_DB_URL="postgresql://postgres.<ref>:<mot-de-passe>@<hote-pooler>:5432/p
 
 ### Option B : dans le SQL Editor de Supabase
 
-Ouvrir chaque fichier, copier tout son contenu dans le SQL Editor, puis cliquer sur « Run ». Respecter l'ordre : `27`, `28`, `29`, `30`, `31`, `32`, `33`.
+Ouvrir chaque fichier, copier tout son contenu dans le SQL Editor, puis cliquer sur « Run ». Respecter l'ordre : `27`, `28`, `29`, `30`, `31`, `32`, `33`, `34`.
 
 ### Vérifier
 
 Dans le SQL Editor :
 
 ```sql
--- Les trois comptes de démo sont dispensés de double authentification (doit afficher 3 lignes à true).
+-- Les trois comptes de démo ne sont plus exemptés : 3 lignes avec sans_double_auth = false.
 select email, role, sans_double_auth from profiles
  where email in ('agent@example.com', 'educatrice@example.com', 'pilotage@example.com');
 
 -- Familles d'un enfant de moins d'un an (doit afficher un nombre, pas une erreur).
 select count(*) from familles_cibles(null, null, 0, 11);
 
--- Rôles soumis à la double authentification (doit afficher « pilotage »).
+-- Rôles soumis à la double authentification (doit afficher « pilotage,agent,educatrice »).
 select valeur from parametres where cle = 'double_auth_roles';
 
 -- Retours des familles et annonces enregistrées (scripts 28 et 33).
@@ -122,7 +123,7 @@ select column_name from information_schema.columns
 
 ### Si les données existent mais ne s'affichent pas
 
-Le script 30 fait passer toutes les lectures par `mon_role()`. Si la session n'est pas autorisée (`must_change_password` encore vrai, ou double authentification non terminée), la base renvoie zéro ligne : on croit que les données ont disparu, alors qu'elles sont encore là.
+Les scripts 30 et 34 font passer toutes les lectures par `mon_role()`. Si la session n'est pas autorisée (`must_change_password` encore vrai, ou double authentification non terminée), la base renvoie zéro ligne : on croit que les données ont disparu, alors qu'elles sont encore là.
 
 ```sql
 select email, role, active, must_change_password, sans_double_auth
@@ -130,11 +131,11 @@ select email, role, active, must_change_password, sans_double_auth
  where lower(email) in ('agent@example.com', 'educatrice@example.com', 'pilotage@example.com');
 ```
 
-Attendu pour les trois comptes de démo : `active = true`, `must_change_password = false`, `sans_double_auth = true`. Sinon :
+Attendu pour les trois comptes de démo : `active = true`, `must_change_password = false`, `sans_double_auth = false`. Sinon :
 
 ```sql
 update public.profiles
-   set active = true, must_change_password = false, sans_double_auth = true
+   set active = true, must_change_password = false, sans_double_auth = false
  where lower(email) in ('agent@example.com', 'educatrice@example.com', 'pilotage@example.com');
 ```
 
@@ -143,8 +144,9 @@ Puis se déconnecter complètement et se reconnecter. Si le pilotage a déjà en
 ### Réglages possibles
 
 ```sql
--- Exiger aussi la double authentification des agents et des éducatrices :
-update parametres set valeur = 'pilotage,agent,educatrice' where cle = 'double_auth_roles';
+-- Dépannage exceptionnel : retirer un rôle de la double authentification
+-- (ne pas laisser ainsi en production).
+update parametres set valeur = 'pilotage' where cle = 'double_auth_roles';
 
 -- Durée d'ouverture du carnet d'un enfant reçu dans un autre centre (12 heures par défaut) :
 update parametres set valeur = '24' where cle = 'acces_hors_centre_h';
@@ -155,7 +157,7 @@ update parametres set valeur = 'false' where cle = 'annonces_validation_par_un_a
 
 ### Authentification Supabase
 
-Dans Supabase, ouvrir Authentication > Multi-Factor (ou Sign In / Providers, selon la version de la console) et vérifier que **TOTP** est activé. C'est le réglage par défaut. Sans lui, le pilotage ne pourra pas enregistrer son application d'authentification.
+Dans Supabase, ouvrir Authentication > Multi-Factor (ou Sign In / Providers, selon la version de la console) et vérifier que **TOTP** est activé. C'est le réglage par défaut. Sans lui, aucun compte ne pourra enregistrer son application d'authentification.
 
 ---
 
@@ -259,8 +261,9 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
    - l'e-mail d'invitation doit arriver avec le mot de passe provisoire (regarder aussi dans les spams) ;
    - se connecter avec ce compte : l'application demande de choisir un nouveau mot de passe (10 caractères au moins, des lettres et des chiffres).
 3. **Double authentification** :
-   - créer un compte pilotage, puis s'y connecter ;
-   - après le changement du mot de passe, l'application affiche un QR code à scanner avec Google Authenticator, Microsoft Authenticator ou une application équivalente ;
+   - pour **chaque rôle** (pilotage, agent de santé, éducatrice), se connecter avec un compte ;
+   - un compte neuf : après le changement du mot de passe, l'application affiche un QR code à scanner avec Google Authenticator, Microsoft Authenticator ou une application équivalente ;
+   - un compte existant, y compris les trois comptes de démo : l'application affiche directement le QR code à la prochaine connexion (le mot de passe actuel est conservé) ;
    - aux connexions suivantes, elle demande le code à 6 chiffres.
 4. **Enfant d'un autre centre** :
    - avec un agent d'un autre centre, ouvrir la page Scanner et saisir le code d'une carte ;
@@ -288,8 +291,8 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
 
 | Symptôme | Cause probable |
 |---|---|
-| Plus personne ne peut se connecter, ou « Double authentification requise » partout | Script `30` pas passé, ou passé après le déploiement du frontend. Exécuter `npm run db:6dec`. |
-| Le pilotage ne voit plus rien après la connexion | Session ouverte sans le code à 6 chiffres. Se déconnecter, puis se reconnecter. |
+| Plus personne ne peut se connecter, ou « Double authentification requise » partout | Scripts `30`/`34` pas passés, ou frontend déployé avant. Exécuter `npm run db:6dec`. |
+| Un compte ne voit plus rien après la connexion | Session ouverte sans le code à 6 chiffres. Se déconnecter, puis se reconnecter. |
 | Création de compte : « E-mail non configuré sur le serveur » | `SMTP_UTILISATEUR` ou `SMTP_MOT_DE_PASSE` absent sur Render. Le compte est quand même créé : transmettre le mot de passe affiché. |
 | Création de compte : « L'e-mail n'a pas pu partir » | Mot de passe d'application faux, ou validation en deux étapes désactivée sur le compte Google. Voir les journaux Render (`devi.courriel`). |
 | « Mot de passe provisoire expiré » | Plus de 72 heures écoulées. En pilotage, ouvrir Comptes et cliquer sur « Nouveau mot de passe ». |
@@ -297,10 +300,11 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
 | Lien de l'espace famille vers `localhost` | `APP_URL` non renseignée sur Render. |
 | Espace famille : « momentanément indisponible » | Backend Render endormi (offre gratuite). Recharger la page au bout d'une minute. |
 | Annonces : `function familles_cibles(...) does not exist` | Script `33` pas passé. |
-| `Lecture des messages : column messages.feedback does not exist` | Script `28` pas passé sur cette base. Relancer `npm run db:6dec` (il rejoue 27 à 33). |
+| `Lecture des messages : column messages.feedback does not exist` | Script `28` pas passé sur cette base. Relancer `npm run db:6dec` (il rejoue 27 à 34). |
 | « Annonces vocales » n'affiche pas « Enregistrer votre message » | Ancien bundle/PWA en cache, ou mauvais déploiement. Recharger sans cache / désinstaller la PWA, puis vérifier que l'URL est bien `/pilotage/annonces` et que le commit déployé contient `components/enregistreur.tsx`. |
 | Annonce enregistrée : route `/app/annonces/enregistrement` introuvable (404) | Backend Render pas redéployé avec le code du 6 décembre. Redéployer le backend. |
 | Annonce enregistrée : `annonces_audio does not exist` | Script `33` pas passé. Relancer `npm run db:6dec`. |
+| Le QR code 2FA ne s'affiche pas pour un agent/éducatrice | Script `34` pas passé, ou `double_auth_roles` encore à `pilotage`. Exécuter `npm run db:6dec`. |
 | Annonce enregistrée : « Micro refusé » | Autoriser le micro dans le navigateur (icône du cadenas dans la barre d'adresse). |
 | Annonce enregistrée : « enregistrement illisible » | Navigateur trop ancien. Utiliser Chrome, Firefox ou Safari à jour. |
 
