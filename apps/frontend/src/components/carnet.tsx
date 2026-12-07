@@ -76,7 +76,13 @@ export function Carnet({ id }: { id: string }) {
   const params = useSearchParams();
   const scanne = params.get("scan") === "1";
   const educ = session.role === "educatrice";
-  const [onglet, setOnglet] = useState<Onglet>((params.get("onglet") as Onglet) ?? "apercu");
+  const [onglet, setOnglet] = useState<Onglet>(() => {
+    const demande = params.get("onglet") as Onglet | null;
+    // La croissance est réservée à l'agent : une vieille URL ?onglet=croissance
+    // ouvre la vue d'ensemble côté garderie.
+    if (educ && demande === "croissance") return "apercu";
+    return demande ?? "apercu";
+  });
   const nbMessages = useStore((s) => s.messages.filter((m) => m.enfantId === id).length);
   // Journal des actions : chaque ouverture du dossier est notée (qui a consulté, et quand).
   useNoterConsultation(id, !!enfant && session.role !== "pilotage");
@@ -103,7 +109,6 @@ export function Carnet({ id }: { id: string }) {
   const onglets: { valeur: Onglet; libelle: string; icone: typeof LayoutGrid; compte?: number }[] = educ
     ? [
         { valeur: "apercu", libelle: "Vue d'ensemble", icone: LayoutGrid },
-        { valeur: "croissance", libelle: "Croissance", icone: Activity },
         { valeur: "developpement", libelle: "Développement", icone: Sparkles },
       ]
     : [
@@ -170,7 +175,7 @@ export function Carnet({ id }: { id: string }) {
       {!educ && <DemandesOuvertes enfant={enfant} auJour={auJour} />}
       {onglet === "apercu" && <Apercu enfant={enfant} auJour={auJour} educ={educ} scanne={scanne} versOnglet={setOnglet} />}
       {onglet === "vaccins" && <Vaccins enfant={enfant} auJour={auJour} />}
-      {onglet === "croissance" && <Croissance enfant={enfant} auJour={auJour} educ={educ} />}
+      {onglet === "croissance" && !educ && <Croissance enfant={enfant} auJour={auJour} educ={educ} />}
       {onglet === "messages" && <Journal enfant={enfant} />}
       {onglet === "developpement" && <Developpement enfant={enfant} auJour={auJour} educ={educ} />}
       {onglet === "historique" && !educ && <HistoriqueDossier enfantId={enfant.id} anciensIds={enfant.anciensIds} />}
@@ -296,20 +301,22 @@ function Apercu({ enfant, auJour, educ, scanne, versOnglet }: { enfant: Enfant; 
               </CarteCorps>
             </Carte>
           )}
-          <Carte>
-            <CarteEntete titre="Croissance" icone={Activity} action={<button onClick={() => versOnglet("croissance")} className="text-[0.85rem] font-medium text-brand-fg hover:underline">Courbe</button>} />
-            <CarteCorps>
-              <div className="flex items-center gap-2">
-                <Pastille ton={TON_NIVEAU[etat.niveau]} point>
-                  {LIBELLE_NIVEAU[etat.niveau]}
-                </Pastille>
-                {etat.dernierZ !== null && <span className="tnum text-[0.85rem] text-muted">z-score {etat.dernierZ.toLocaleString("fr-FR")}</span>}
-              </div>
-              <p className="mt-2 text-[0.9rem] text-muted">
-                {der ? `Dernière mesure le ${dateSansAnnee(der.date)} : ${der.poidsKg.toLocaleString("fr-FR")} kg${der.tailleCm ? `, ${der.tailleCm.toLocaleString("fr-FR")} cm` : ""}.` : "Aucune mesure enregistrée."} {etat.niveau !== "normal" && etat.niveau !== "inconnu" ? etat.detail + "." : ""}
-              </p>
-            </CarteCorps>
-          </Carte>
+          {!educ && (
+            <Carte>
+              <CarteEntete titre="Croissance" icone={Activity} action={<button onClick={() => versOnglet("croissance")} className="text-[0.85rem] font-medium text-brand-fg hover:underline">Courbe</button>} />
+              <CarteCorps>
+                <div className="flex items-center gap-2">
+                  <Pastille ton={TON_NIVEAU[etat.niveau]} point>
+                    {LIBELLE_NIVEAU[etat.niveau]}
+                  </Pastille>
+                  {etat.dernierZ !== null && <span className="tnum text-[0.85rem] text-muted">z-score {etat.dernierZ.toLocaleString("fr-FR")}</span>}
+                </div>
+                <p className="mt-2 text-[0.9rem] text-muted">
+                  {der ? `Dernière mesure le ${dateSansAnnee(der.date)} : ${der.poidsKg.toLocaleString("fr-FR")} kg${der.tailleCm ? `, ${der.tailleCm.toLocaleString("fr-FR")} cm` : ""}.` : "Aucune mesure enregistrée."} {etat.niveau !== "normal" && etat.niveau !== "inconnu" ? etat.detail + "." : ""}
+                </p>
+              </CarteCorps>
+            </Carte>
+          )}
         </div>
 
         {!educ && prochains.length > 0 && (

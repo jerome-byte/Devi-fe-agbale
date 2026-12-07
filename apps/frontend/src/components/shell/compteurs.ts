@@ -23,7 +23,12 @@ export function useCompteurs() {
   const messages = useStore((s) => s.messages);
   const auJour = useAuJour();
   return useMemo(() => {
-    const role = session?.role === "educatrice" ? "educatrice" : "agent";
+    // Notifications et compteurs de la cloche : agent de santé seulement.
+    // L'éducatrice n'a ni cloche ni notifications ; le pilotage suit ses vues agrégées.
+    if (session?.role !== "agent") {
+      return { urgents: 0, reponses: 0, demandes: 0, liste: [], recentes: [] };
+    }
+    const role = "agent";
     const liste = prioriser(perimetre, auJour, role);
     const urgents = liste.filter((x) => x.alertes.some((a) => a.ton === "rouge" || a.ton === "orange")).length;
     const ids = new Set(perimetre.map((e) => e.id));

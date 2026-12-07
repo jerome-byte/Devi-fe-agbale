@@ -48,7 +48,7 @@ export default function Enfants() {
   const liste = useMemo(() => prioriser(base, auJour, educ ? "educatrice" : "agent"), [base, auJour, educ]);
 
   const initial = (params.get("filtre") as Filtre) ?? "tous";
-  const [filtre, setFiltre] = useState<Filtre>(initial);
+  const [filtre, setFiltre] = useState<Filtre>(educ && !["tous", "presents"].includes(initial) ? "tous" : initial);
   const [q, setQ] = useState("");
   const [quartier, setQuartier] = useState("");
   const [tranche, setTranche] = useState("");
@@ -79,7 +79,7 @@ export default function Enfants() {
   const aDesFiltres = !!(q || quartier || tranche);
 
   // L'acte de naissance reste du ressort de l'agent de santé : pas d'onglet ni de colonne pour la garderie.
-  const onglets = (educ ? (["tous", "presents", "croissance"] as Filtre[]) : (["tous", "urgent", "demandes", "jour", "vaccin", "croissance", "acte"] as Filtre[])).map((f) => ({
+  const onglets = (educ ? (["tous", "presents"] as Filtre[]) : (["tous", "urgent", "demandes", "jour", "vaccin", "croissance", "acte"] as Filtre[])).map((f) => ({
     valeur: f,
     libelle: { tous: "Tous", urgent: "À appeler", demandes: "Demandes des mères", jour: "Vaccin aujourd'hui", vaccin: "Vaccins en retard", croissance: "Croissance", acte: "Sans acte", presents: "Présents aujourd'hui" }[f],
     compte: liste.filter((x) => correspond(f, x)).length,

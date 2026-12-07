@@ -72,14 +72,20 @@ function ChoixTheme() {
 }
 
 function Notifications() {
+  const role = useStore((s) => s.session?.role);
+  // La cloche et tout le calcul des notifications sont réservés à l'agent de santé.
+  // L'éducatrice et le pilotage n'ont ni cloche ni compteurs de notifications.
+  if (role !== "agent") return null;
+  return <NotificationsAgent />;
+}
+
+function NotificationsAgent() {
   const [ouvert, setOuvert] = useState(false);
   const ref = useFermetureExterieure<HTMLDivElement>(ouvert, () => setOuvert(false));
-  const session = useStore((s) => s.session)!;
   const enfants = useStore((s) => s.enfants);
   const { recentes, urgents, reponses, demandes } = useCompteurs();
   const router = useRouter();
   const total = reponses + demandes + (urgents ? 1 : 0);
-  if (session.role === "pilotage") return null;
 
   return (
     <div ref={ref} className="relative">
