@@ -57,12 +57,15 @@ npm run db:init
 
 ---
 
-## 1. Base Supabase : scripts 30 à 33
+## 1. Base Supabase : scripts 27 à 33
 
-Les scripts `27` à `29` (WhatsApp) doivent déjà être passés. Les quatre nouveaux scripts sont rejouables : on peut les relancer sans risque.
+Les scripts `27` à `29` (WhatsApp, retours des familles, relance par appel) sont maintenant rejoués par `db:6dec` **avant** les scripts `30` à `33`. Ils sont tous rejouables : on peut les relancer sans risque. C'est ce qu'il faut faire si l'application affiche `column messages.feedback does not exist` ou si « Annonces vocales » n'a pas ses tables.
 
 | Script | Ce qu'il ajoute |
 |---|---|
+| `sql/27_fenetre_whatsapp.sql` | Fenêtre de 24 h WhatsApp, `whatsapp_contacts` |
+| `sql/28_retours_familles.sql` | Colonnes `messages.feedback`, `feedback_at`, `buttons_wa_id` ; table `family_requests` |
+| `sql/29_relance_appel.sql` | Colonnes d'appel WhatsApp (`call_status`, etc.) |
 | `sql/30_premier_acces_double_auth.sql` | Mot de passe provisoire, double authentification, fonction `etat_session`, nouvelles actions du journal |
 | `sql/31_acces_hors_centre.sql` | Table `acces_hors_centre` (enfant reçu en visite dans un autre centre) |
 | `sql/32_espace_famille.sql` | Table `liens_famille` (liens de l'espace famille) |
@@ -89,7 +92,7 @@ SUPABASE_DB_URL="postgresql://postgres.<ref>:<mot-de-passe>@<hote-pooler>:5432/p
 
 ### Option B : dans le SQL Editor de Supabase
 
-Ouvrir chaque fichier, copier tout son contenu dans le SQL Editor, puis cliquer sur « Run ». Respecter l'ordre : `30`, `31`, `32`, `33`.
+Ouvrir chaque fichier, copier tout son contenu dans le SQL Editor, puis cliquer sur « Run ». Respecter l'ordre : `27`, `28`, `29`, `30`, `31`, `32`, `33`.
 
 ### Vérifier
 
@@ -105,6 +108,16 @@ select count(*) from familles_cibles(null, null, 0, 11);
 
 -- Rôles soumis à la double authentification (doit afficher « pilotage »).
 select valeur from parametres where cle = 'double_auth_roles';
+
+-- Retours des familles et annonces enregistrées (scripts 28 et 33).
+select column_name from information_schema.columns
+ where table_schema = 'public' and table_name = 'messages'
+   and column_name in ('feedback', 'feedback_at', 'buttons_wa_id', 'call_status');
+select to_regclass('public.family_requests') as family_requests,
+       to_regclass('public.annonces_audio') as annonces_audio;
+select column_name from information_schema.columns
+ where table_schema = 'public' and table_name = 'annonces'
+   and column_name in ('age_min_mois', 'age_max_mois');
 ```
 
 ### Si les données existent mais ne s'affichent pas
@@ -284,6 +297,10 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
 | Lien de l'espace famille vers `localhost` | `APP_URL` non renseignée sur Render. |
 | Espace famille : « momentanément indisponible » | Backend Render endormi (offre gratuite). Recharger la page au bout d'une minute. |
 | Annonces : `function familles_cibles(...) does not exist` | Script `33` pas passé. |
+| `Lecture des messages : column messages.feedback does not exist` | Script `28` pas passé sur cette base. Relancer `npm run db:6dec` (il rejoue 27 à 33). |
+| « Annonces vocales » n'affiche pas « Enregistrer votre message » | Ancien bundle/PWA en cache, ou mauvais déploiement. Recharger sans cache / désinstaller la PWA, puis vérifier que l'URL est bien `/pilotage/annonces` et que le commit déployé contient `components/enregistreur.tsx`. |
+| Annonce enregistrée : route `/app/annonces/enregistrement` introuvable (404) | Backend Render pas redéployé avec le code du 6 décembre. Redéployer le backend. |
+| Annonce enregistrée : `annonces_audio does not exist` | Script `33` pas passé. Relancer `npm run db:6dec`. |
 | Annonce enregistrée : « Micro refusé » | Autoriser le micro dans le navigateur (icône du cadenas dans la barre d'adresse). |
 | Annonce enregistrée : « enregistrement illisible » | Navigateur trop ancien. Utiliser Chrome, Firefox ou Safari à jour. |
 
