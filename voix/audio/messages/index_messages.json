@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-04",
+  "version": "2026-12-07",
   "langue": "ewe",
   "format_whatsapp": "audio/ogg; codecs=opus",
   "prenoms_disponibles": {
@@ -2315,7 +2315,7 @@
       "destinataire": "Famille",
       "canal": "WhatsApp vocal",
       "texte_fr": "Votre enfant {prenom} doit recevoir sa dose de vitamine A ce mois-ci. Passez au centre de santé. La vitamine A est gratuite et aide votre enfant à se défendre contre les maladies.",
-      "modele_ewe": "Ne èdi be viwò {prenom} naxɔ vitamin A le ɣleti sia me la, yi ɖɔktaƒe. Vitamin A la mele ga home aɖeke me o, eye wòakpe ɖe viwòa ŋu be wòakpɔ eɖokui ta tso dɔlélewo si me.",
+      "modele_ewe": "Ne èdi be viwò {prenom} naxɔ vitamin A le ɣleti sia me la, yi ɖɔdaƒe. Vitamin A la mele ga home aɖeke me o, eye wòakpe ɖe viwòa ŋu be wòakpɔ eɖokui ta tso dɔlélewo si me.",
       "variables": [
         "prenom"
       ],
@@ -2330,7 +2330,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_vitamine_a__Kosi.ogg",
           "wav": "voix/audio/messages/rappel_vitamine_a__Kosi.wav",
-          "duree_s": 18.5
+          "duree_s": 17.7
         },
         {
           "prenom": "Ama",
@@ -2340,7 +2340,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_vitamine_a__Ama.ogg",
           "wav": "voix/audio/messages/rappel_vitamine_a__Ama.wav",
-          "duree_s": 18.5
+          "duree_s": 17.6
         },
         {
           "prenom": "Yao",
@@ -2350,7 +2350,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_vitamine_a__Yao.ogg",
           "wav": "voix/audio/messages/rappel_vitamine_a__Yao.wav",
-          "duree_s": 19.5
+          "duree_s": 18.7
         },
         {
           "prenom": "Afi",
@@ -2360,7 +2360,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_vitamine_a__Afi.ogg",
           "wav": "voix/audio/messages/rappel_vitamine_a__Afi.wav",
-          "duree_s": 19.2
+          "duree_s": 18.3
         },
         {
           "prenom": "Kodzo",
@@ -2371,7 +2371,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_vitamine_a__Kodzo.ogg",
           "wav": "voix/audio/messages/rappel_vitamine_a__Kodzo.wav",
-          "duree_s": 19.1
+          "duree_s": 18.2
         },
         {
           "prenom": "Akosiwa",
@@ -2382,7 +2382,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_vitamine_a__Akosiwa.ogg",
           "wav": "voix/audio/messages/rappel_vitamine_a__Akosiwa.wav",
-          "duree_s": 19.5
+          "duree_s": 18.6
         },
         {
           "prenom": "Komi",
@@ -2392,7 +2392,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_vitamine_a__Komi.ogg",
           "wav": "voix/audio/messages/rappel_vitamine_a__Komi.wav",
-          "duree_s": 18.3
+          "duree_s": 17.4
         },
         {
           "prenom": "Sena",
@@ -2402,7 +2402,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_vitamine_a__Sena.ogg",
           "wav": "voix/audio/messages/rappel_vitamine_a__Sena.wav",
-          "duree_s": 18.3
+          "duree_s": 17.5
         },
         {
           "prenom": "Abla",
@@ -2412,7 +2412,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_vitamine_a__Abla.ogg",
           "wav": "voix/audio/messages/rappel_vitamine_a__Abla.wav",
-          "duree_s": 18.4
+          "duree_s": 17.5
         },
         {
           "prenom": "Mawuli",
@@ -2422,7 +2422,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_vitamine_a__Mawuli.ogg",
           "wav": "voix/audio/messages/rappel_vitamine_a__Mawuli.wav",
-          "duree_s": 18.8
+          "duree_s": 17.9
         }
       ]
     },
@@ -2434,7 +2434,7 @@
       "destinataire": "Famille",
       "canal": "WhatsApp vocal",
       "texte_fr": "Votre enfant {prenom} doit recevoir son médicament contre les vers ce mois-ci. Passez au centre de santé. Ce médicament est gratuit. Les vers empêchent l'enfant de bien grandir.",
-      "modele_ewe": "Ele be viwò {prenom} naxɔ dɔlékuiwo ƒe atike le ɣleti sia me. Eya ta yi kɔdzi. Atiku sia mexe fe aɖeke o. Dɔkuiwo nana ɖevi la menɔa tsitsim nyuie o.",
+      "modele_ewe": "Ele be viwò {prenom} naxɔ dɔlékuiwo ƒe atike le ɣleti sia me. Eya ta yi kɔdzi. Atike sia mele ga home aɖeke me o. Dɔkuiwo nana ɖevi la menɔa tsitsim nyuie o.",
       "variables": [
         "prenom"
       ],
@@ -2449,7 +2449,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_deparasitage__Kosi.ogg",
           "wav": "voix/audio/messages/rappel_deparasitage__Kosi.wav",
-          "duree_s": 15.8
+          "duree_s": 16.4
         },
         {
           "prenom": "Ama",
@@ -2459,7 +2459,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_deparasitage__Ama.ogg",
           "wav": "voix/audio/messages/rappel_deparasitage__Ama.wav",
-          "duree_s": 15.7
+          "duree_s": 16.2
         },
         {
           "prenom": "Yao",
@@ -2469,7 +2469,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_deparasitage__Yao.ogg",
           "wav": "voix/audio/messages/rappel_deparasitage__Yao.wav",
-          "duree_s": 15.9
+          "duree_s": 16.4
         },
         {
           "prenom": "Afi",
@@ -2479,7 +2479,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_deparasitage__Afi.ogg",
           "wav": "voix/audio/messages/rappel_deparasitage__Afi.wav",
-          "duree_s": 16.8
+          "duree_s": 17.4
         },
         {
           "prenom": "Kodzo",
@@ -2490,7 +2490,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_deparasitage__Kodzo.ogg",
           "wav": "voix/audio/messages/rappel_deparasitage__Kodzo.wav",
-          "duree_s": 16.0
+          "duree_s": 16.5
         },
         {
           "prenom": "Akosiwa",
@@ -2501,7 +2501,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_deparasitage__Akosiwa.ogg",
           "wav": "voix/audio/messages/rappel_deparasitage__Akosiwa.wav",
-          "duree_s": 16.7
+          "duree_s": 17.3
         },
         {
           "prenom": "Komi",
@@ -2511,7 +2511,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_deparasitage__Komi.ogg",
           "wav": "voix/audio/messages/rappel_deparasitage__Komi.wav",
-          "duree_s": 15.6
+          "duree_s": 16.1
         },
         {
           "prenom": "Sena",
@@ -2521,7 +2521,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_deparasitage__Sena.ogg",
           "wav": "voix/audio/messages/rappel_deparasitage__Sena.wav",
-          "duree_s": 15.6
+          "duree_s": 16.2
         },
         {
           "prenom": "Abla",
@@ -2531,7 +2531,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_deparasitage__Abla.ogg",
           "wav": "voix/audio/messages/rappel_deparasitage__Abla.wav",
-          "duree_s": 15.5
+          "duree_s": 16.1
         },
         {
           "prenom": "Mawuli",
@@ -2541,7 +2541,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/rappel_deparasitage__Mawuli.ogg",
           "wav": "voix/audio/messages/rappel_deparasitage__Mawuli.wav",
-          "duree_s": 16.1
+          "duree_s": 16.6
         }
       ]
     },
@@ -2553,7 +2553,7 @@
       "destinataire": "Famille",
       "canal": "WhatsApp vocal",
       "texte_fr": "Conseil de la semaine. Jusqu'à six mois, donnez seulement le sein, jour et nuit, aussi souvent que votre bébé le demande. Pas d'eau, pas de tisane, pas de bouillie : le lait maternel suffit.",
-      "modele_ewe": "Nu si wòle be nàwɔ le kwasiɖa me. Va se ɖe ɣleti ade la, nàna vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo ƒe vidzĩwo",
+      "modele_ewe": "Nu si wòle be nàwɔ le kwasiɖa me. Va se ɖe ɣleti ade la, nàna vidzĩwo na no ano ŋdɔ kple zã, zi alé so wòdia. Miga nè tsi o, gbeɖaɖa o, alo zogbɔ o: ano tsi ɖéɖé su.",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -2563,7 +2563,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/nutrition_0_5.ogg",
           "wav": "voix/audio/messages/nutrition_0_5.wav",
-          "duree_s": 22.1
+          "duree_s": 21.1
         }
       ]
     },
@@ -2575,19 +2575,10 @@
       "destinataire": "Famille",
       "canal": "WhatsApp vocal",
       "texte_fr": "Conseil de la semaine. À six mois, votre bébé commence à manger. Continuez le sein et donnez-lui une bouillie épaisse deux à trois fois par jour. Une bouillie trop liquide ne le nourrit pas assez.",
-      "modele_ewe": "Nu si wòle be nàwɔ le kwasiɖa me: Ne viwòa xɔ ɣleti ade la, eɖua nu, eye nàyi edzi anɔ nu ɖam nɛ zi eve alo zi etɔ̃ gbe sia gbe. Ne ètsɔa tsi fũu akpa na via la, meganɔa nu ɖum o.",
+      "modele_ewe": "Nu si wòle be nàwɔ le kwasiɖa me: Ne viwòa xɔ ɣleti ade la, eɖua nu, eye nàyi edzi anɔ nu ɖam nɛ zi eve alo zi etɔ̃ gbe sia gbe. Ne ètsɔa djogbɔ si wɔtsi fũu lã, masui nyuie ɖe o.",
       "variables": [],
       "boutons": [],
-      "audios": [
-        {
-          "prenom": null,
-          "orthographes": [],
-          "centre": null,
-          "ogg": "voix/audio/messages/nutrition_6_8.ogg",
-          "wav": "voix/audio/messages/nutrition_6_8.wav",
-          "duree_s": 20.8
-        }
-      ]
+      "audios": []
     },
     {
       "id": "nutrition_9_11",
@@ -2597,7 +2588,7 @@
       "destinataire": "Famille",
       "canal": "WhatsApp vocal",
       "texte_fr": "Conseil de la semaine. Votre enfant mange maintenant trois fois par jour, plus une petite collation. Écrasez pour lui le plat de la famille : igname, haricot, légumes verts, avec un peu d'huile rouge.",
-      "modele_ewe": "Ðeviwòa ɖua nu zi etɔ̃ gbe sia gbe fifia, eye wògaɖua nuɖuɖu sue aɖe hã.",
+      "modele_ewe": "Ðeviwòa ɖua nu zi etɔ̃ gbe sia gbe fifia, eye wògaɖua nuɖuɖu sue aɖe hã. Mitu ƒomea ƒe nuɖuɖu nɛ: te, ayi, amawo, kple ami dzĩ ʋɛ aɖe.",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -2607,7 +2598,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/nutrition_9_11.ogg",
           "wav": "voix/audio/messages/nutrition_9_11.wav",
-          "duree_s": 7.5
+          "duree_s": 16.7
         }
       ]
     },
@@ -2641,7 +2632,7 @@
       "destinataire": "Famille",
       "canal": "WhatsApp vocal",
       "texte_fr": "Conseil de la semaine. Votre enfant mange comme la famille : trois repas et deux collations par jour. Donnez-lui des fruits de saison, comme la mangue ou la papaye, et lavez-lui les mains avant chaque repas.",
-      "modele_ewe": "Le kwasiɖa ɖeka me la, mia viwo ɖua nu abe ƒome ene, woɖua nu zi etɔ̃ alo zi eve gbe sia gbe, eye mitsɔ atikutsetse aɖewo na wo, abe mango alo papaya ene, eye miklɔ woƒe asiwo hafi miaɖu nu.",
+      "modele_ewe": "Le kwasiɖa ɖeka me la, mia viwo ɖua nu abe ƒome ene, woɖua nu zi etɔ̃ alo zi eve gbe sia gbe, eye mitsɔ atikutsetse aɖewo na wo, abe mango alo aɖuba ene, eye miklɔ woƒe asiwo hafi miaɖu nu.",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -2663,7 +2654,7 @@
       "destinataire": "Familles de la zone",
       "canal": "WhatsApp vocal + appel",
       "texte_fr": "Campagne de vaccination contre la polio cette semaine. Les vaccinateurs passent dans les maisons et dans les centres de santé. Les gouttes sont gratuites pour tous les enfants de moins de cinq ans, même s'ils sont déjà vaccinés.",
-      "modele_ewe": "Le kwasiɖa sia me la, polio dɔlékuia ɖuɖu ƒe ʋunyaʋunyaʋunya aɖe le edzi yim, eye ame siwo xɔa ʋunyaʋunya la yia aƒewo me kple kɔdziwo me, eye ʋunyaʋunyaʋunya siawo nyea ʋunyaʋunya maɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖumaɖuma",
+      "modele_ewe": "Le kwasiɖa sia me la, polio dɔlékuia ƒe abɔta sisi le edzi yim, eye ame siwo sia abɔta la yia aƒewo me kple kɔdziwo me, eye Ame siwo le ƒe atɔ̃ megbe la katã wòaxɔ abɔta la femaxee, ne eva me be woxɔ dɔlékui ƒe atike hã.",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -2673,7 +2664,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/annonce_polio.ogg",
           "wav": "voix/audio/messages/annonce_polio.wav",
-          "duree_s": 29.0
+          "duree_s": 19.7
         }
       ]
     },
@@ -2685,7 +2676,7 @@
       "destinataire": "Familles de la zone",
       "canal": "WhatsApp vocal + appel",
       "texte_fr": "La saison des pluies arrive, et avec elle le paludisme. Chaque nuit, faites dormir votre enfant sous une moustiquaire. S'il a de la fièvre, allez au centre de santé le jour même.",
-      "modele_ewe": "Ɣeyiɣi si me tsi dzana eye dɔvɔ̃a hã le edzi yim la, ele be nàna wò vidzĩa nanɔ alɔ̃ɖamlɔƒe le zã ɖe sia ɖe me. Ne dzidzi le edzi la, nàyi ɖɔktawo gbɔ gbe ma gbe.",
+      "modele_ewe": "Ɣeyiɣi si me tsi dzana eye dɔvɔ̃a hã le edzi yim la, ele be nàna wò vidzĩa nanɔ mlɔ klabu me le zã ɖe sia ɖe me. Ne dzoxɔxɔ va nɛ la, nàyi ɖɔktawo gbɔ gbe ma gbe.",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -2695,7 +2686,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/annonce_paludisme.ogg",
           "wav": "voix/audio/messages/annonce_paludisme.wav",
-          "duree_s": 16.4
+          "duree_s": 16.7
         }
       ]
     },
@@ -2707,7 +2698,7 @@
       "destinataire": "Familles de la zone",
       "canal": "WhatsApp vocal + appel",
       "texte_fr": "Forte chaleur ces jours-ci. Donnez plus souvent le sein à votre bébé ; après six mois, donnez-lui aussi de l'eau propre. Gardez votre enfant à l'ombre. S'il ne boit plus, vomit ou est très fatigué, allez vite au centre de santé.",
-      "modele_ewe": "Ɣe nye ŋkeke siwo me dzoxɔxɔ le vevie. Na vidzĩa nado nu zi geɖe, eye le ɣleti ade megbe la, na tsi dzadzɛ hãe. Kpɔ egbɔ be vidzĩa mekpɔa tsi o. Ne edoa aha o, ƒoa ƒu alo ɖeɖi ŋutɔ la, yi ɖɔktawo gbɔ kaba.",
+      "modele_ewe": "Ɣe nye ŋkeke siwo me dzoxɔxɔ le vevie. Na vidzĩa nado nu zi geɖe, eye le ɣleti ade megbe la, na tsi dzadzɛ hãe. Kpɔ egbɔ be vidzĩa nanɔ fafa gbe. Ne menoa nu azɔ o, alo etsɔa nu ɖa, alo ŋu le eƒo ŋutɔ la, miyi yi ɖɔktawo gbɔ enumake.",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -2717,7 +2708,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/annonce_chaleur.ogg",
           "wav": "voix/audio/messages/annonce_chaleur.wav",
-          "duree_s": 22.8
+          "duree_s": 25.9
         }
       ]
     },
@@ -2729,7 +2720,7 @@
       "destinataire": "Famille",
       "canal": "Appel vocal",
       "texte_fr": "Bonjour. Ici le carnet ɖevi ƒe agbalẽ, de votre centre de santé. Écoutez ce message pour votre enfant.",
-      "modele_ewe": "Xɔlɔ̃. Esiae nye agbalẽ si nye ɖevi ƒe agbalẽ, si tso miaƒe lãmesẽdɔwɔƒe. Se nuxlɔ̃ame sia na mia vi",
+      "modele_ewe": "Ŋdi na wò. Esiae nye ɖevi ƒe agbalẽ, si tso miaƒe lãmesẽdɔwɔƒe. Se nuxlɔ̃ame sia na mia vi",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -2751,10 +2742,19 @@
       "destinataire": "Famille",
       "canal": "Appel vocal + touches 1 / 2 / 3",
       "texte_fr": "Appuyez sur 1 si vous viendrez. Appuyez sur 2 si vous avez un empêchement. Appuyez sur 3 pour réécouter le message.",
-      "modele_ewe": "Ne èva la, ɖe 1 dzi. Ne èva la ɖe 2 dzi. Ne èkpɔ mɔxeɖenu aɖe la, ɖe 3 dzi. Ne èva la, ɖe 2 dzi. Ne èkpɔ mɔxeɖenu aɖe la, ɖe 3 dzi.",
+      "modele_ewe": "Zi ŋu ŋlɔ-ŋlɔ ɖeka la di, ne mi àva dɔyɔƒe. zi ŋu ŋlɔ-ŋlɔ e-ve, ne nu aɖe xe emɔ na mi. Zi etɔ ŋu ne èdi be nàgase nya la ake.",
       "variables": [],
       "boutons": [],
-      "audios": []
+      "audios": [
+        {
+          "prenom": null,
+          "orthographes": [],
+          "centre": null,
+          "ogg": "voix/audio/messages/appel_menu.ogg",
+          "wav": "voix/audio/messages/appel_menu.wav",
+          "duree_s": 15.9
+        }
+      ]
     },
     {
       "id": "appel_erreur",
@@ -2808,7 +2808,7 @@
       "destinataire": "Famille",
       "canal": "Vocal joué par l'agent ou l'éducatrice",
       "texte_fr": "Le carnet ɖevi ƒe agbalẽ garde le prénom de votre enfant, sa date de naissance, ses vaccins, son poids et votre numéro de téléphone. Ces informations servent seulement à suivre sa santé et à vous envoyer des rappels. Seules les personnes qui soignent ou gardent votre enfant les voient. Vous pouvez demander à tout moment à les voir, à les corriger ou à les supprimer. Êtes-vous d'accord ?",
-      "modele_ewe": "Ðevia ƒe ŋkɔ, dzidziŋkeke, ʋunyaʋunya, eƒe kpekpeme kple wò asitelefon xexlẽdzesi le ɖevi ƒe agbalẽdzraɖoƒea. Nyatakaka siawo dzena ɖe eƒe lãmesẽnyawo dzi eye woɖoa ŋku edzi na wò. Ame siwo kpɔa viwòa dzi alo léa be nɛ koe kpɔa wo. Àte ŋu abia be woakpɔ wo, ada wo ɖo alo aɖe wo ɖa le ɣeyiɣi ɖe sia ɖe me. Èlɔ̃ ɖe edzia?",
+      "modele_ewe": "Ðevia ƒe ŋkɔ, dzidziŋkeke, ʋunyaʋunya, eƒe kpekpeme kple wò asitelefon xexlẽdzesi le ɖevi ƒe agbalẽdzraɖoƒea. Nya mawo li be woanɔ ɖevia ƒe lãmesẽ dzikpɔ me kple be woagatsɔ ŋkuɖodzinyawo aɖo ɖe ŋuwò ko. Ame siwo kpɔa viwòa dzi alo léa be nɛ koe kpɔa wo. Àte ŋu abia be woakpɔ wo, ada wo ɖo alo aɖe wo ɖa le ɣeyiɣi ɖe sia ɖe me. Èlɔ̃ ɖe edzia?",
       "variables": [],
       "boutons": [],
       "audios": [
@@ -2818,7 +2818,7 @@
           "centre": null,
           "ogg": "voix/audio/messages/consentement.ogg",
           "wav": "voix/audio/messages/consentement.wav",
-          "duree_s": 34.2
+          "duree_s": 37.9
         }
       ]
     }
