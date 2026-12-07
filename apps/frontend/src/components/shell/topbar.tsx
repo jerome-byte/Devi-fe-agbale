@@ -12,7 +12,6 @@ import {
   RotateCcw,
   Search,
   Sun,
-  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -20,15 +19,14 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { heure } from "@/lib/dates";
 import { usePrefs, type Theme } from "@/lib/prefs";
-import { COMPTES_DEMO, useStore } from "@/lib/store";
-import type { Role } from "@/lib/types";
+import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { reponseFamille } from "@/lib/voix";
 import { CLASSES_REPONSE } from "../enfant-ui";
 import { LogoMarque } from "../logo";
 import { Avatar, useFermetureExterieure } from "../ui";
 import { useCompteurs } from "./compteurs";
-import { ACCUEIL, LIBELLE_ROLE } from "./nav";
+import { LIBELLE_ROLE } from "./nav";
 
 function Popover({ ouvert, children, className }: { ouvert: boolean; children: ReactNode; className?: string }) {
   if (!ouvert) return null;
@@ -164,14 +162,6 @@ function MenuCompte() {
   });
   const router = useRouter();
 
-  const changer = (r: Role) => {
-    setOuvert(false);
-    // Avec de vrais comptes, changer de rôle veut dire se reconnecter avec l'autre compte.
-    if (r === session.role) return;
-    deconnecter();
-    router.push(`/connexion?role=${r}&suite=${encodeURIComponent(ACCUEIL[r])}`);
-  };
-
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOuvert(!ouvert)} className="flex items-center gap-2 rounded-md p-1 pr-1.5 hover:bg-card-muted" aria-label="Mon compte">
@@ -193,25 +183,25 @@ function MenuCompte() {
           </div>
         </div>
         <div className="my-1 h-px bg-line" />
-        <p className="px-3 pb-1 pt-1.5 text-xs font-bold uppercase tracking-wider text-muted">Changer de compte</p>
-        {(Object.keys(COMPTES_DEMO) as Role[]).map((r) => (
-          <button
-            key={r}
-            onClick={() => changer(r)}
-            className={cn("flex w-full items-center gap-3 rounded-md px-3 py-2 text-left", r === session.role ? "bg-brand-soft text-brand-fg" : "text-fg hover:bg-card-muted")}
-          >
-            <UserRound size={17} className={r === session.role ? "" : "text-muted"} />
-            <span className="flex-1">
-              <span className="block text-[0.9rem] font-medium">{LIBELLE_ROLE[r]}</span>
-              <span className="block text-xs text-muted">{COMPTES_DEMO[r].nom}</span>
+        <p className="px-3 pb-1 pt-1.5 text-xs font-bold uppercase tracking-wider text-muted">Compte actif</p>
+        {/* Une seule carte : celle de la session en cours. Le nom et le lieu viennent du
+            même objet `session` que l'en-tête du menu : un nouvel agent d'un autre centre
+            voit donc son propre nom, jamais un nom de démonstration codé en dur. */}
+        <div className="flex items-center gap-3 rounded-md bg-brand-soft px-3 py-2.5 text-brand-fg">
+          <Avatar prenom={session.nom} taille="sm" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[0.9rem] font-medium">{session.nom}</span>
+            <span className="block text-xs text-muted">{LIBELLE_ROLE[session.role]}</span>
+            <span className="block truncate text-xs text-muted">
+              {session.fonction} · {session.lieu}
             </span>
-            {r === session.role && <Check size={16} />}
-          </button>
-        ))}
+          </span>
+          <Check size={16} />
+        </div>
         <div className="my-1 h-px bg-line" />
-        {/* La remise à zéro efface les messages et alertes des enfants avancés dans le temps :
-            seule l'agente du centre peut le faire (vérifié aussi par le backend et la base). */}
-        {session.role !== "agent" ? null : confirme ? (
+        {/* La remise à zéro reste dans le menu pour tous les rôles ; elle ne nettoie que les
+            enfants avancés par les boutons de démonstration. */}
+        {confirme ? (
           <div className="flex items-center gap-2 px-3 py-2">
             <span className="flex-1 text-sm text-muted">Remettre la démo à zéro ?</span>
             <button
