@@ -1,0 +1,240 @@
+# Mise à jour du 6 décembre : instructions de déploiement
+
+Cette mise à jour ajoute :
+
+- le premier accès (mot de passe provisoire à changer, invitation par e-mail) ;
+- la double authentification du pilotage ;
+- l'enfant reçu dans un autre centre ;
+- l'espace famille ;
+- la réimpression de la carte ;
+- le récapitulatif à 6 ans ;
+- les annonces vocales enregistrées au micro par le pilotage.
+
+Suivre les étapes **dans l'ordre** : la base d'abord, puis le backend, puis le frontend. Si le frontend part avant la base, plus personne ne pourra se connecter : la connexion lit la fonction `etat_session`, créée par le script 30.
+
+---
+
+## 1. Base Supabase : scripts 30 à 33
+
+Les scripts `27` à `29` (WhatsApp) doivent déjà être passés. Les quatre nouveaux scripts sont rejouables : on peut les relancer sans risque.
+
+| Script | Ce qu'il ajoute |
+|---|---|
+| `sql/30_premier_acces_double_auth.sql` | Mot de passe provisoire, double authentification, fonction `etat_session`, nouvelles actions du journal |
+| `sql/31_acces_hors_centre.sql` | Table `acces_hors_centre` (enfant reçu en visite dans un autre centre) |
+| `sql/32_espace_famille.sql` | Table `liens_famille` (liens de l'espace famille) |
+| `sql/33_annonces_enregistrees.sql` | Table `annonces_audio`, tranche d'âge des annonces, nouvelle fonction `familles_cibles` |
+
+### Option A : avec Node (recommandé)
+
+```bash
+cd scripts
+npm install            # une seule fois
+npm run db:6dec
+```
+
+Pour la connexion, il faut, au choix :
+
+- `SUPABASE_DB_URL` : la chaîne complète du pooler, prise dans Supabase > Project Settings > Database > Connection string, mode « Session » ;
+- ou `SUPABASE_DB_PASSWORD` avec `SUPABASE_POOLER_HOST`.
+
+Le détail est en tête de `scripts/apply-sql.mjs`.
+
+```bash
+SUPABASE_DB_URL="postgresql://postgres.<ref>:<mot-de-passe>@<hote-pooler>:5432/postgres" npm run db:6dec
+```
+
+### Option B : dans le SQL Editor de Supabase
+
+Ouvrir chaque fichier, copier tout son contenu dans le SQL Editor, puis cliquer sur « Run ». Respecter l'ordre : `30`, `31`, `32`, `33`.
+
+### Vérifier
+
+Dans le SQL Editor :
+
+```sql
+-- Les trois comptes de démo sont dispensés de double authentification (doit afficher 3 lignes à true).
+select email, role, sans_double_auth from profiles
+ where email in ('agent@example.com', 'educatrice@example.com', 'pilotage@example.com');
+
+-- Familles d'un enfant de moins d'un an (doit afficher un nombre, pas une erreur).
+select count(*) from familles_cibles(null, null, 0, 11);
+
+-- Rôles soumis à la double authentification (doit afficher « pilotage »).
+select valeur from parametres where cle = 'double_auth_roles';
+```
+
+### Réglages possibles
+
+```sql
+-- Exiger aussi la double authentification des agents et des éducatrices :
+update parametres set valeur = 'pilotage,agent,educatrice' where cle = 'double_auth_roles';
+
+-- Durée d'ouverture du carnet d'un enfant reçu dans un autre centre (12 heures par défaut) :
+update parametres set valeur = '24' where cle = 'acces_hors_centre_h';
+
+-- Démo avec un seul compte de pilotage (sinon une autre personne doit valider chaque annonce) :
+update parametres set valeur = 'false' where cle = 'annonces_validation_par_un_autre';
+```
+
+### Authentification Supabase
+
+Dans Supabase, ouvrir Authentication > Multi-Factor (ou Sign In / Providers, selon la version de la console) et vérifier que **TOTP** est activé. C'est le réglage par défaut. Sans lui, le pilotage ne pourra pas enregistrer son application d'authentification.
+
+---
+
+## 2. Gmail : mot de passe d'application
+
+Il sert aux e-mails d'invitation et de nouveau mot de passe provisoire. Utiliser une adresse Gmail dédiée au projet plutôt qu'une adresse personnelle.
+
+1. Se connecter au compte Google qui enverra les e-mails.
+2. Ouvrir Compte Google > Sécurité, puis activer la **validation en deux étapes**. Le mot de passe d'application n'existe pas sans elle.
+3. Ouvrir Compte Google > Sécurité > **Mots de passe des applications** (ou aller directement sur `myaccount.google.com/apppasswords`).
+4. Créer un mot de passe nommé `devi-backend`. Google affiche 16 lettres, une seule fois : les copier tout de suite.
+
+Ne jamais mettre ce mot de passe dans git : seulement dans Render, ou dans `apps/backend/.env` en local, qui est ignoré par git.
+
+Gmail limite les envois à environ 500 e-mails par jour, ce qui suffit pour le pilote.
+
+---
+
+## 3. Backend (Render)
+
+### Variables d'environnement à ajouter
+
+Dans Render, ouvrir le service backend, puis l'onglet Environment.
+
+| Variable | Valeur |
+|---|---|
+| `SMTP_HOTE` | `smtp.gmail.com` |
+| `SMTP_PORT` | `587` |
+| `SMTP_UTILISATEUR` | l'adresse Gmail du projet |
+| `SMTP_MOT_DE_PASSE` | le mot de passe d'application (16 lettres, sans espaces) |
+| `SMTP_EXPEDITEUR` | facultatif, par exemple `ɖevi ƒe agbalẽ <adresse@gmail.com>` |
+| `APP_URL` | l'adresse publique du frontend, par exemple `https://devi-fe-agbale.vercel.app` (sans `/` final) |
+| `MOT_DE_PASSE_PROVISOIRE_H` | facultatif, `72` par défaut |
+| `LIEN_FAMILLE_JOURS` | facultatif, `30` par défaut |
+
+`APP_URL` est indispensable : c'est l'adresse mise dans les e-mails (page de connexion) et dans les liens de l'espace famille envoyés sur WhatsApp. Laissée à `http://localhost:3000`, elle donnerait aux familles un lien qui ne marche pas.
+
+Les variables déjà en place ne changent pas : `DATABASE_URL`, `ADMIN_TOKEN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` et les variables `WHATSAPP_*`.
+
+### Déployer
+
+Lancer « Manual Deploy > Deploy latest commit », ou pousser sur la branche suivie par Render. La nouvelle dépendance `av` (PyAV, conversion des enregistrements en vocal WhatsApp) est dans `apps/backend/requirements.txt` : Render l'installe tout seul. Le paquet contient FFmpeg et libopus, donc rien à installer sur le serveur.
+
+### Vérifier
+
+```bash
+curl https://<backend>.onrender.com/sante
+```
+
+La documentation interactive, sur `https://<backend>.onrender.com/docs`, doit lister les nouvelles routes :
+
+- `/app/hors-centre` ;
+- `/app/enfants/{id}/lien-famille` ;
+- `/famille/{jeton}` ;
+- `/app/annonces/enregistrement`.
+
+### En local
+
+```bash
+cd apps/backend
+cp .env.example .env      # si ce n'est pas déjà fait, puis remplir les variables SMTP et APP_URL
+uv sync
+uv run uvicorn app.main:app --reload
+uv run pytest -q          # 75 tests, dont 7 nouveaux (tests/test_6dec.py)
+```
+
+---
+
+## 4. Frontend (Vercel)
+
+**Aucune nouvelle variable d'environnement.** Les quatre variables existantes suffisent :
+
+- `NEXT_PUBLIC_SUPABASE_URL` ;
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY` ;
+- `BACKEND_URL` ;
+- `BACKEND_TOKEN`.
+
+La page publique de l'espace famille (`/famille/...`) lit le backend avec `BACKEND_URL` et `BACKEND_TOKEN`, côté serveur seulement.
+
+Déployer en poussant sur la branche suivie par Vercel, ou avec « Redeploy ».
+
+En local :
+
+```bash
+cd apps/frontend
+npm install
+npm run dev
+```
+
+L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost` : le navigateur refuse le micro ailleurs.
+
+---
+
+## 5. Essais après le déploiement
+
+À faire dans cet ordre, avec de vrais comptes.
+
+1. **Connexion des comptes de démo** (`agent@`, `educatrice@`, `pilotage@example.com`) : elle doit marcher comme avant, sans code.
+2. **Premier accès** :
+   - en pilotage, ouvrir Comptes et créer un compte agent avec une vraie adresse e-mail ;
+   - l'e-mail d'invitation doit arriver avec le mot de passe provisoire (regarder aussi dans les spams) ;
+   - se connecter avec ce compte : l'application demande de choisir un nouveau mot de passe (10 caractères au moins, des lettres et des chiffres).
+3. **Double authentification** :
+   - créer un compte pilotage, puis s'y connecter ;
+   - après le changement du mot de passe, l'application affiche un QR code à scanner avec Google Authenticator, Microsoft Authenticator ou une application équivalente ;
+   - aux connexions suivantes, elle demande le code à 6 chiffres.
+4. **Enfant d'un autre centre** :
+   - avec un agent d'un autre centre, ouvrir la page Scanner et saisir le code d'une carte ;
+   - choisir le motif, puis ouvrir le carnet ;
+   - un bandeau jaune indique le centre de l'enfant et propose « Transférer le suivi dans mon centre » ;
+   - l'ouverture apparaît dans l'historique du dossier.
+5. **Carte perdue** : sur la page Scanner, utiliser « Carte perdue » et chercher par numéro de téléphone, puis imprimer la carte.
+6. **Espace famille** :
+   - dans le carnet, cliquer sur « Espace famille » ;
+   - si la mère a écrit au numéro du projet dans les dernières 24 heures, le lien part sur WhatsApp ; sinon, envoyer le lien proposé depuis son propre téléphone ;
+   - ouvrir le lien sur un téléphone : on doit voir les vaccins et les courbes ;
+   - écrire « carnet » au numéro WhatsApp du projet : un lien revient pour chaque enfant inscrit avec ce numéro.
+7. **Récapitulatif à 6 ans** : dans le carnet d'un enfant de 5 ans ou plus, cliquer sur « Récapitulatif 6 ans », puis imprimer.
+8. **Annonce enregistrée** :
+   - en pilotage, ouvrir Annonces vocales et choisir « Enregistrer votre message » ;
+   - autoriser le micro, enregistrer, réécouter, puis choisir la zone et l'âge des enfants ;
+   - cliquer sur « Enregistrer l'annonce » ;
+   - avec un **deuxième** compte de pilotage, écouter le vocal dans « Annonces à valider », puis cliquer sur « Valider et envoyer » et confirmer.
+
+   Avec `DESTINATAIRES_AUTORISES`, seuls les numéros de l'équipe reçoivent vraiment le vocal.
+
+---
+
+## 6. Dépannage
+
+| Symptôme | Cause probable |
+|---|---|
+| Plus personne ne peut se connecter, ou « Double authentification requise » partout | Script `30` pas passé, ou passé après le déploiement du frontend. Exécuter `npm run db:6dec`. |
+| Le pilotage ne voit plus rien après la connexion | Session ouverte sans le code à 6 chiffres. Se déconnecter, puis se reconnecter. |
+| Création de compte : « E-mail non configuré sur le serveur » | `SMTP_UTILISATEUR` ou `SMTP_MOT_DE_PASSE` absent sur Render. Le compte est quand même créé : transmettre le mot de passe affiché. |
+| Création de compte : « L'e-mail n'a pas pu partir » | Mot de passe d'application faux, ou validation en deux étapes désactivée sur le compte Google. Voir les journaux Render (`devi.courriel`). |
+| « Mot de passe provisoire expiré » | Plus de 72 heures écoulées. En pilotage, ouvrir Comptes et cliquer sur « Nouveau mot de passe ». |
+| Changement du mot de passe refusé par Supabase | Mot de passe trop faible pour la politique Supabase (Authentication > Policies), ou identique à l'ancien. |
+| Lien de l'espace famille vers `localhost` | `APP_URL` non renseignée sur Render. |
+| Espace famille : « momentanément indisponible » | Backend Render endormi (offre gratuite). Recharger la page au bout d'une minute. |
+| Annonces : `function familles_cibles(...) does not exist` | Script `33` pas passé. |
+| Annonce enregistrée : « Micro refusé » | Autoriser le micro dans le navigateur (icône du cadenas dans la barre d'adresse). |
+| Annonce enregistrée : « enregistrement illisible » | Navigateur trop ancien. Utiliser Chrome, Firefox ou Safari à jour. |
+
+---
+
+## 7. Sécurité, à faire rapidement
+
+- **Régénérer le jeton WhatsApp** qui apparaissait sur la capture d'écran (Meta > WhatsApp > Configuration de l'API), puis mettre le nouveau dans `WHATSAPP_TOKEN` sur Render.
+- **Retirer le mot de passe Supabase du `README.md` racine**, puis le changer dans Supabase > Project Settings > Database > Reset database password. Mettre ensuite à jour `DATABASE_URL` sur Render.
+- Ne jamais committer `apps/backend/.env`, `apps/frontend/.env.local` ni le mot de passe d'application Gmail.
+
+---
+
+## 8. Ce qui reste en attente
+
+- **Appel vocal automatique** pour les mères sans WhatsApp : il faut d'abord choisir le fournisseur (Twilio, Africa's Talking, ou un partenariat avec Yas ou Moov).
+- **Contenu du récapitulatif à 6 ans** : il est provisoire, Gerson doit le valider.
