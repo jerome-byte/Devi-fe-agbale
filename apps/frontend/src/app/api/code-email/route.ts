@@ -7,9 +7,6 @@
 //   à l'adresse du profil.
 import { NextResponse, type NextRequest } from "next/server";
 
-// Buffer est utilisé pour décoder le session_id du jeton : runtime Node obligatoire.
-export const runtime = "nodejs";
-
 /** Décode le session_id du jeton d'accès Supabase (déjà vérifié par /auth/v1/user). */
 function sessionIdDuJeton(jeton: string): string | null {
   const partie = jeton.split(".")[1];
