@@ -155,6 +155,7 @@ async def envoyer_code_email(request: Request, corps: CodeEmail):
 async def verifier_code_email(request: Request, corps: CodeEmailVerification):
     """Valide le code e-mail et marque cette session comme vérifiée (12 heures)."""
     settings = request.app.state.settings
+    erreur: tuple[int, str] | None = None
     async with request.app.state.pool.connection() as conn, conn.transaction():
         await _profil_pour_code(conn, corps.utilisateur)
         ligne = await (
@@ -175,21 +176,26 @@ async def verifier_code_email(request: Request, corps: CodeEmailVerification):
 
         attendu = _hash_code(settings, corps.session_id, corps.code)
         if not compare_digest(ligne["email_code_hash"], attendu):
+            # On incrémente puis on sort normalement de la transaction : si on levait
+            # l'exception ici, le rollback annulerait le compteur et permettrait le bruteforce.
             await conn.execute(
                 "update sessions_2fa set email_code_attempts = email_code_attempts + 1 where session_id = %s",
                 (corps.session_id,),
             )
-            raise HTTPException(400, "code incorrect")
+            erreur = (400, "code incorrect")
+        else:
+            await conn.execute(
+                """update sessions_2fa
+                      set email_verified_at = now(),
+                          email_verified_until = now() + (%s * interval '1 hour'),
+                          email_code_hash = null,
+                          email_code_expires_at = null
+                    where session_id = %s""",
+                (EMAIL_SESSION_HOURS, corps.session_id),
+            )
 
-        await conn.execute(
-            """update sessions_2fa
-                  set email_verified_at = now(),
-                      email_verified_until = now() + (%s * interval '1 hour'),
-                      email_code_hash = null,
-                      email_code_expires_at = null
-                where session_id = %s""",
-            (EMAIL_SESSION_HOURS, corps.session_id),
-        )
+    if erreur is not None:
+        raise HTTPException(erreur[0], erreur[1])
     return {"ok": True}
 
 
