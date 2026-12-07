@@ -14,6 +14,7 @@ Premier accès (sql/30_premier_acces_double_auth.sql) : un mot de passe provisoi
 refusé, et le serveur de l'application signale ici le mot de passe choisi par la personne.
 """
 
+import logging
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from hmac import compare_digest, new as hmac_new
@@ -26,6 +27,8 @@ from pydantic import BaseModel, Field, field_validator
 from .courriel import CourrielNonConfigure, envoyer_code_2fa
 from .journal import journaliser
 from .securite import admin
+
+log = logging.getLogger("devi.courriel")
 
 router = APIRouter(prefix="/connexion", dependencies=[Depends(admin)])
 
@@ -140,10 +143,12 @@ async def envoyer_code_email(request: Request, corps: CodeEmail):
     try:
         await envoyer_code_2fa(settings, p["email"], p["full_name"] or "à vous", code, EMAIL_CODE_MINUTES)
     except CourrielNonConfigure as e:
+        log.warning("code 2FA : SMTP non configuré : %s", e)
         async with request.app.state.pool.connection() as conn:
             await conn.execute("update sessions_2fa set email_code_hash = null where session_id = %s", (corps.session_id,))
         raise HTTPException(503, "envoi d'e-mail non configuré sur le serveur") from e
     except Exception as e:
+        log.exception("code 2FA : échec de l'envoi à %s", p["email"])
         async with request.app.state.pool.connection() as conn:
             await conn.execute("update sessions_2fa set email_code_hash = null where session_id = %s", (corps.session_id,))
         raise HTTPException(503, "l'e-mail n'a pas pu partir, réessayez") from e
