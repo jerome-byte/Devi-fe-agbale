@@ -193,8 +193,14 @@ async function appelCodeEmail(action: "envoyer" | "verifier", code?: string): Pr
     throw new ErreurReseau();
   }
   if (!r.ok) {
-    const corps = (await r.json().catch(() => ({}))) as { detail?: string };
-    throw new Error(corps.detail || "La vérification par e-mail a échoué.");
+    const texte = await r.text().catch(() => "");
+    let detail: string | undefined;
+    try {
+      detail = (JSON.parse(texte) as { detail?: string }).detail;
+    } catch {
+      detail = undefined;
+    }
+    throw new Error(detail || `La vérification par e-mail a échoué (HTTP ${r.status}).`);
   }
 }
 

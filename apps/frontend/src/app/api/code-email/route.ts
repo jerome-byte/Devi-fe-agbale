@@ -7,6 +7,9 @@
 //   à l'adresse du profil.
 import { NextResponse, type NextRequest } from "next/server";
 
+// Buffer est utilisé pour décoder le session_id du jeton : runtime Node obligatoire.
+export const runtime = "nodejs";
+
 /** Décode le session_id du jeton d'accès Supabase (déjà vérifié par /auth/v1/user). */
 function sessionIdDuJeton(jeton: string): string | null {
   const partie = jeton.split(".")[1];
@@ -20,9 +23,17 @@ function sessionIdDuJeton(jeton: string): string | null {
 }
 
 async function reponseBackend(reponse: Response) {
-  const corps = (await reponse.json().catch(() => ({}))) as { detail?: string };
+  const texte = await reponse.text().catch(() => "");
+  let detail: string | undefined;
+  try {
+    detail = (JSON.parse(texte) as { detail?: string }).detail;
+  } catch {
+    detail = undefined;
+  }
+  // Visible dans les logs Vercel : permet de distinguer 404/502/500 sans exposer le jeton.
+  console.error(`[code-email] backend ${reponse.status}: ${texte.slice(0, 300)}`);
   return NextResponse.json(
-    { detail: corps.detail ?? "La vérification par e-mail a échoué." },
+    { detail: detail ?? `La vérification par e-mail a échoué (HTTP ${reponse.status}).` },
     { status: reponse.status, headers: { "cache-control": "no-store" } },
   );
 }
@@ -72,5 +83,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ detail: "Backend injoignable : réessayez dans un instant." }, { status: 502 });
   }
   if (!r.ok) return reponseBackend(r);
-  return NextResponse.json(await r.json(), { headers: { "cache-control": "no-store" } });
+  const texte = await r.text();
+  try {
+    return NextResponse.json(JSON.parse(texte), { headers: { "cache-control": "no-store" } });
+  } catch {
+    console.error(`[code-email] réponse backend non JSON (${r.status}): ${texte.slice(0, 300)}`);
+    return NextResponse.json({ detail: "Réponse inattendue du backend." }, { status: 502 });
+  }
 }

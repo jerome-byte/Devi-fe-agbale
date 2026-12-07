@@ -313,6 +313,7 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
 | Annonce enregistrée : `annonces_audio does not exist` | Script `33` pas passé. Relancer `npm run db:6dec`. |
 | Le QR code 2FA ne s'affiche pas pour un agent/éducatrice | Script `34` pas passé, ou `double_auth_roles` encore à `pilotage`. Exécuter `npm run db:6dec`. |
 | Le code 2FA par e-mail n'arrive pas | Vérifier `SMTP_*` sur Render et les spams ; le code expire en 10 minutes, utiliser « Renvoyer » (60 s entre deux envois). |
+| « La vérification par e-mail a échoué » dès le clic | Le script `35_code_email_2fa.sql` n'a pas été exécuté (table `sessions_2fa` absente). Lancer `npm run db:6dec` ou le script `35`. |
 | « envoi d'e-mail non configuré sur le serveur » | `SMTP_UTILISATEUR` ou `SMTP_MOT_DE_PASSE` absent sur Render. Le QR code reste disponible. |
 | « Session sans identifiant de connexion » | Ancien jeton ouvert avant le déploiement : se déconnecter et se reconnecter. |
 | « code expiré » ou « trop de tentatives » | Demander un nouveau code par e-mail ; 5 essais maximum par code. |
