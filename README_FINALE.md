@@ -14,6 +14,7 @@ git pull origin master
 - Une branche par sujet, par exemple `git checkout -b finale/presences-garderie`, puis une pull request.
 - Cochez vos cases dans ce fichier (`- [x]`) quand une tâche est finie, dans la même pull request.
 - Rappels : aucun secret dans git (`.env`, clés, mots de passe), uniquement des données fictives. Pour le prototype, tout passe par WhatsApp.
+- **Les données fictives ne voyagent pas dans git** : un merge ou un déploiement ne les copie pas. Sur une base neuve, il faut lancer le seed (`npm run db:demo`, ou `npm run db:init` si le schéma manque). Voir `README_MOUNIX.md` §0.
 - Les points marqués **(dossier)** sont promis dans notre dossier de candidature mais n'étaient pas dans le plan. Pour chacun, on choisit ensemble : le construire, le montrer en maquette, ou le présenter comme une étape du pilote.
 
 ## 2. Décisions déjà prises

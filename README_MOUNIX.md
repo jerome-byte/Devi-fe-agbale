@@ -14,6 +14,49 @@ Suivre les étapes **dans l'ordre** : la base d'abord, puis le backend, puis le 
 
 ---
 
+## 0. Avant tout : vérifier la base qui contient la démo
+
+`db:6dec` ne crée **aucune donnée de démonstration** : il ajoute seulement les tables et fonctions des scripts 30 à 33. Une base neuve, ou une base différente de celle utilisée avant, reste vide.
+
+Dans le **même projet Supabase** que `NEXT_PUBLIC_SUPABASE_URL` (Vercel), exécuter :
+
+```sql
+select (select count(*) from public.children)                as enfants,
+       (select count(*) from public.children where is_demo)  as enfants_demo,
+       (select count(*) from public.profiles)                as profils,
+       (select count(*) from public.zones)                   as zones;
+
+select * from public.v_demo_banner;   -- doit afficher 300 enfants de démonstration
+```
+
+- **`enfants_demo = 300`** : la démo est là. Le problème vient plutôt de la session (2FA / premier accès) ou d'une variable d'environnement, pas du seed.
+- **`enfants_demo = 0`** : la base n'a pas le seed. C'est le cas le plus probable si la branche de Mouni a été déployée sur une **nouvelle base**.
+- **`profils = 0`** : les comptes de démo manquent aussi ; voir la section « Comptes de démonstration » du `README.md`.
+
+### Remettre les données de démonstration
+
+Sur une base **de démonstration** (jamais sur une base contenant de vrais dossiers) :
+
+```bash
+cd scripts
+npm install
+npm run db:demo
+```
+
+`db:demo` recharge le seed des 300 enfants, remet l'enfant du pitch dans sa situation, réinstalle les référentiels, les profils de démo (si les trois utilisateurs existent dans Supabase Auth) et rejoue 30 à 33. Le seed supprime uniquement les enfants `is_demo` avant de les recréer.
+
+Si la base n'a même pas le schéma (base neuve), utiliser plutôt :
+
+```bash
+npm run db:init
+```
+
+`db:init` installe tout, du schéma au seed et aux scripts 30 à 33.
+
+**Vérifier avant de lancer** que `scripts/.env.local` pointe bien vers le même projet Supabase que Vercel (`NEXT_PUBLIC_SUPABASE_URL`) et que Render (`SUPABASE_URL`, `DATABASE_URL`). Sinon, les scripts restaurent une base que l'application ne lit pas.
+
+---
+
 ## 1. Base Supabase : scripts 30 à 33
 
 Les scripts `27` à `29` (WhatsApp) doivent déjà être passés. Les quatre nouveaux scripts sont rejouables : on peut les relancer sans risque.
@@ -63,6 +106,26 @@ select count(*) from familles_cibles(null, null, 0, 11);
 -- Rôles soumis à la double authentification (doit afficher « pilotage »).
 select valeur from parametres where cle = 'double_auth_roles';
 ```
+
+### Si les données existent mais ne s'affichent pas
+
+Le script 30 fait passer toutes les lectures par `mon_role()`. Si la session n'est pas autorisée (`must_change_password` encore vrai, ou double authentification non terminée), la base renvoie zéro ligne : on croit que les données ont disparu, alors qu'elles sont encore là.
+
+```sql
+select email, role, active, must_change_password, sans_double_auth
+  from public.profiles
+ where lower(email) in ('agent@example.com', 'educatrice@example.com', 'pilotage@example.com');
+```
+
+Attendu pour les trois comptes de démo : `active = true`, `must_change_password = false`, `sans_double_auth = true`. Sinon :
+
+```sql
+update public.profiles
+   set active = true, must_change_password = false, sans_double_auth = true
+ where lower(email) in ('agent@example.com', 'educatrice@example.com', 'pilotage@example.com');
+```
+
+Puis se déconnecter complètement et se reconnecter. Si le pilotage a déjà enregistré une application d'authentification et demande un code que personne ne peut fournir, supprimer ses facteurs TOTP dans **Authentication → Users** du compte de démo, puis se reconnecter.
 
 ### Réglages possibles
 

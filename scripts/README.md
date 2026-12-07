@@ -7,6 +7,7 @@
 cd scripts
 npm install
 npm run db:init        # 01 schéma, 02 vues, 04 règles, 03 seed, 05 démo, puis référentiels
+npm run db:demo        # recharge uniquement les données fictives (03, 05, référentiels, 30 à 33)
 npm run db:sql -- ../sql/06_securite_roles.sql ../sql/07_comptes_structures.sql
 npm run db:reference   # calendrier PEV, tables OMS, vitamine A / déparasitage
 npm run gerson:check   # 3 enfants de test et docs/verification_gerson_20nov.md

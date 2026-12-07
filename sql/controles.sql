@@ -13,3 +13,7 @@ select cle, valeur from parametres order by cle;       -- demo_active = true ; c
 select count(*) as tables_poids_taille from who_weight_for_height;   -- 484
 
 select count(*) as zones_carte from v_zones_carte;     -- 6 (quartiers de la démo)
+
+select count(*) as enfants_demo from children where is_demo;   -- 300 (données fictives)
+select count(*) as profils_demo from profiles
+ where lower(email) in ('agent@example.com', 'educatrice@example.com', 'pilotage@example.com');  -- 3

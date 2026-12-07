@@ -2,6 +2,7 @@
 // Lue côté serveur avec le jeton du backend, qui ne quitte jamais le serveur Next.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { LogoMarque } from "@/components/logo";
 import { EspaceFamille, type CarnetFamille } from "./espace-famille";
 
@@ -29,9 +30,40 @@ async function lire(jeton: string): Promise<CarnetFamille | null | "indisponible
   }
 }
 
+function SqueletteCarnet() {
+  return (
+    <div className="space-y-3" aria-label="Chargement du carnet">
+      <div className="h-8 w-2/3 animate-pulse rounded-md bg-card-muted" />
+      <div className="h-40 animate-pulse rounded-lg bg-card-muted" />
+      <div className="h-64 animate-pulse rounded-lg bg-card-muted" />
+    </div>
+  );
+}
+
+async function ContenuCarnet({ jeton }: { jeton: string }) {
+  const carnet = await lire(jeton);
+
+  if (carnet === null || carnet === "indisponible") {
+    return (
+      <div className="rounded-lg border border-line bg-card p-6 text-center">
+        <h1 className="text-xl font-semibold">{carnet === null ? "Ce lien n'est plus valable" : "Carnet momentanément indisponible"}</h1>
+        <p className="mt-2 text-muted">
+          {carnet === null
+            ? "Il a expiré ou un lien plus récent l'a remplacé. Écrivez « carnet » au numéro WhatsApp du centre de santé pour en recevoir un nouveau."
+            : "Réessayez dans une minute."}
+        </p>
+        <Link href="/" className="mt-4 inline-block text-[0.9rem] font-medium text-brand-fg hover:underline">
+          Découvrir ɖevi ƒe agbalẽ
+        </Link>
+      </div>
+    );
+  }
+
+  return <EspaceFamille carnet={carnet} />;
+}
+
 export default async function Page({ params }: PageProps<"/famille/[jeton]">) {
   const { jeton } = await params;
-  const carnet = await lire(jeton);
 
   return (
     <div className="min-h-screen bg-app">
@@ -42,21 +74,9 @@ export default async function Page({ params }: PageProps<"/famille/[jeton]">) {
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-6">
-        {carnet === null || carnet === "indisponible" ? (
-          <div className="rounded-lg border border-line bg-card p-6 text-center">
-            <h1 className="text-xl font-semibold">{carnet === null ? "Ce lien n'est plus valable" : "Carnet momentanément indisponible"}</h1>
-            <p className="mt-2 text-muted">
-              {carnet === null
-                ? "Il a expiré ou un lien plus récent l'a remplacé. Écrivez « carnet » au numéro WhatsApp du centre de santé pour en recevoir un nouveau."
-                : "Réessayez dans une minute."}
-            </p>
-            <Link href="/" className="mt-4 inline-block text-[0.9rem] font-medium text-brand-fg hover:underline">
-              Découvrir ɖevi ƒe agbalẽ
-            </Link>
-          </div>
-        ) : (
-          <EspaceFamille carnet={carnet} />
-        )}
+        <Suspense fallback={<SqueletteCarnet />}>
+          <ContenuCarnet jeton={jeton} />
+        </Suspense>
       </main>
     </div>
   );

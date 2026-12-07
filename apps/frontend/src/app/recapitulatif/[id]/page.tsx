@@ -4,12 +4,11 @@ import { Recapitulatif } from "./recapitulatif";
 
 export const metadata: Metadata = { title: "Récapitulatif pour l'entrée à l'école" };
 
-export default function Page({ params }: PageProps<"/recapitulatif/[id]">) {
+export default async function Page({ params }: PageProps<"/recapitulatif/[id]">) {
+  const { id } = await params;
   return (
     <Suspense fallback={null}>
-      {params.then(({ id }) => (
-        <Recapitulatif id={decodeURIComponent(id)} />
-      ))}
+      <Recapitulatif id={decodeURIComponent(id)} />
     </Suspense>
   );
 }
