@@ -21,7 +21,7 @@ from typing import Protocol
 from psycopg_pool import AsyncConnectionPool
 
 from .catalogue import AudioIntrouvable, Catalogue
-from .config import Settings
+from .config import Settings, condition_destinataire
 from .reponses import EvenementAppel, PermissionAppel
 from .webrtc import Session, decouper
 from .whatsapp import (
@@ -118,10 +118,11 @@ where w.last_inbound_at > now() - interval '23 hours 55 minutes'
        or (w.call_permission = 'temporary' and w.call_permission_expires_at <= now())
        or (w.call_permission = 'rejected' and w.call_permission_requested_at < now() - interval '30 days'))
   and (w.call_permission_requested_at is null or w.call_permission_requested_at < now() - interval '7 days')
-  and exists (select 1 from guardians g where regexp_replace(g.phone, '\D', '', 'g') = w.phone)
-  and (%(autorises)s::text[] is null or w.phone = any(%(autorises)s::text[]))
+  and exists (select 1 from guardians g join children c on c.id = g.child_id
+               where regexp_replace(g.phone, '\D', '', 'g') = w.phone
+                 and DESTINATAIRE)
 limit 20
-"""
+""".replace("DESTINATAIRE", condition_destinataire("w.phone", "c.is_demo"))
 
 SQL_PERMISSION_DEMANDEE = """
 update whatsapp_contacts set call_permission_requested_at = now() where phone = %(tel)s
@@ -138,7 +139,7 @@ set call_permission = excluded.call_permission, call_permission_expires_at = exc
 async def demander_permissions(pool: AsyncConnectionPool, telephonie: Telephonie, settings: Settings) -> int:
     async with pool.connection() as conn:
         lignes = await (
-            await conn.execute(SQL_PERMISSIONS_A_DEMANDER, {"autorises": settings.filtre_destinataires})
+            await conn.execute(SQL_PERMISSIONS_A_DEMANDER, settings.params_destinataires)
         ).fetchall()
     demandes = 0
     for ligne in lignes:
@@ -197,12 +198,12 @@ where m.status in ('sent', 'delivered')
   and (w.call_permission = 'permanent'
        or (w.call_permission = 'temporary' and w.call_permission_expires_at > now()))
   and (w.last_call_at is null or w.last_call_at < now() - interval '20 hours')
-  and (%(autorises)s::text[] is null or g.chiffres = any(%(autorises)s::text[]))
+  and DESTINATAIRE
   and m.id <> all(%(deja_vus)s::uuid[])
 order by m.sent_at
 limit 1
 for update of m skip locked
-"""
+""".replace("DESTINATAIRE", condition_destinataire("g.chiffres", "c.is_demo"))
 
 SQL_APPEL_LANCE = """
 update messages set call_id = %(call_id)s, called_at = now(), call_status = 'initiated', call_error = null
@@ -251,7 +252,7 @@ async def relancer_lot(
     params = {
         "exclus": SANS_RELANCE,
         "delai_h": settings.relance_appel_delai_h if delai_h is None else delai_h,
-        "autorises": settings.filtre_destinataires,
+        **settings.params_destinataires,
     }
     deja_vus: list = []
     for _ in range(maximum):

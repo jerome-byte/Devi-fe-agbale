@@ -309,12 +309,13 @@ begin
       select max(w.measured_at) as dernier from weigh_ins w where w.child_id = c.id
     ) lw on true
     where (p_child_id is null or c.id = p_child_id)
+      -- Jamais pesé : on compte depuis l'inscription (8 déc.). Avant, un enfant sans pesée
+      -- recevait le vocal « pesée » le jour même de son inscription, avant la bienvenue.
       and (
-        lw.dernier is null
-        or (c.birth_date > p_as_of - interval '24 months'
-            and lw.dernier <= p_as_of - interval '1 month')
+        (c.birth_date > p_as_of - interval '24 months'
+         and coalesce(lw.dernier, c.created_at::date) <= p_as_of - interval '1 month')
         or (c.birth_date <= p_as_of - interval '24 months'
-            and lw.dernier <= p_as_of - interval '3 months')
+            and coalesce(lw.dernier, c.created_at::date) <= p_as_of - interval '3 months')
       )
       and not exists (
         select 1 from messages m

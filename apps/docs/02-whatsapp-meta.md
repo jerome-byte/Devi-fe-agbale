@@ -187,7 +187,12 @@ Le numéro de test ne convient pas à un vrai service : il est américain et lim
    3. **Manqué +3 j** : le vocal arrive directement (fenêtre ouverte), suivi des boutons « 1 » et « 2 » ;
    4. toucher « 1 », puis refaire l'essai et toucher « 2 » : `reponse_vient`, puis `reponse_empechement` arrivent ;
    5. `GET /admin/messages` : `invited_at` renseigné sur le message de bienvenue, `response_key` sur les relances.
-9. Vider `DESTINATAIRES_AUTORISES` seulement après cet essai, pour ouvrir l'envoi à toutes les familles.
+9. Seulement après cet essai, ouvrir l'envoi à toutes les familles : `ENVOI_FAMILLES=true` sur Render.
+   Garder dans `DESTINATAIRES_AUTORISES` les téléphones de l'équipe : ce sont les seuls numéros que
+   les enfants de démonstration (seed, faux numéros) peuvent joindre ; une vraie maman reçoit sur son
+   numéro sans y figurer. Mettre aussi `REGLES_INTERVALLE_S=3600` (sauf pg_cron) pour que les rappels
+   partent chaque jour. Les messages automatiques partent de 8 h à 19 h (`ENVOI_HEURE_DEBUT`,
+   `ENVOI_HEURE_FIN`) ; la bienvenue et les réponses aux boutons, à toute heure.
 
 ## Relance par appel WhatsApp
 

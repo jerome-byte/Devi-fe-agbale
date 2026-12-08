@@ -22,6 +22,7 @@ Tous sont rejouables.
 | `25_reference_poids_taille.sql` | Tables OMS du poids pour la taille (comme `npm run db:reference`) |
 | `27` à `29` | WhatsApp : fenêtre de 24 h, retours des familles par boutons, relance par appel |
 | `36_demandes_suppression.sql` | Demandes de suppression des données envoyées depuis `/suppression-donnees` (`npm run db:8dec`) |
+| `37_silence_inscription.sql` | Le jour de l'inscription, la maman ne reçoit que la bienvenue ; les messages des règles (acte, nutrition…) partent le lendemain à leur heure (8 déc.). Rejouer aussi `04_rules.sql` (pesée comptée depuis l'inscription) et `06b_demo_envoi.sql` |
 | `controles.sql` | Contrôles après une installation ou une mise en ligne (ne modifie rien) |
 
 ### Mise en ligne du 4 décembre (base en ligne : `01` à `14` déjà passés)

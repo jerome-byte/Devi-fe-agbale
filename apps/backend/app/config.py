@@ -15,6 +15,21 @@ def chiffres(telephone: str) -> str:
     return "".join(c for c in telephone if c.isdigit())
 
 
+def condition_destinataire(telephone: str, demo: str) -> str:
+    """Condition SQL : ce numéro peut-il recevoir ? Paramètres %(autorises)s et %(familles)s
+    (Settings.params_destinataires). `telephone` : colonne des chiffres ; `demo` : colonne is_demo.
+
+    - numéro dans DESTINATAIRES_AUTORISES : oui (démo comprise) ;
+    - ENVOI_FAMILLES=true (live) : oui pour tout enfant réel, jamais pour un enfant de démonstration ;
+    - sinon : oui seulement sans liste (simulation, ou live sans liste comme avant).
+    """
+    return (
+        f"({telephone} = any(coalesce(%(autorises)s::text[], '{{}}'::text[]))"
+        f" or (%(familles)s and not {demo})"
+        f" or (%(autorises)s::text[] is null and not %(familles)s))"
+    )
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -32,6 +47,15 @@ class Settings(BaseSettings):
     whatsapp_modele_langue: str = "fr"
 
     destinataires_autorises: str = ""
+    # Vrai WhatsApp ouvert aux familles (mode live) : chaque maman reçoit sur SON numéro.
+    # Les enfants de démonstration (seed, numéros inventés, is_demo) ne reçoivent alors que si
+    # leur numéro est dans DESTINATAIRES_AUTORISES (téléphones de l'équipe pour la démo).
+    # false : seule la liste DESTINATAIRES_AUTORISES compte (phase d'essai).
+    envoi_familles: bool = False
+    # Heures d'envoi des messages automatiques (rappels, pesée, acte, annonces...), heure de
+    # Lomé (UTC) : rien ne part la nuit. La bienvenue et les réponses aux boutons partent toujours.
+    envoi_heure_debut: int = 8
+    envoi_heure_fin: int = 19
     admin_token: str = ""
 
     # Création des comptes par le pilotage (apps/backend/app/comptes.py).
@@ -45,6 +69,12 @@ class Settings(BaseSettings):
     smtp_utilisateur: str = ""
     smtp_mot_de_passe: str = ""
     smtp_expediteur: str = ""  # vide : smtp_utilisateur
+    # E-mails par l'API Gmail en HTTPS (prioritaire sur le SMTP quand les trois sont remplis) :
+    # nécessaire sur une instance gratuite de Render, qui bloque les ports SMTP.
+    # Voir apps/backend/README.md, « E-mails ».
+    gmail_client_id: str = ""
+    gmail_client_secret: str = ""
+    gmail_refresh_token: str = ""
     # Adresse publique de l'application (liens des e-mails et de l'espace famille).
     app_url: str = "http://localhost:3000"
     mot_de_passe_provisoire_h: int = 72
@@ -81,8 +111,12 @@ class Settings(BaseSettings):
         return [u.strip() for u in self.appel_stun.split(",") if u.strip()]
 
     @property
+    def gmail_api_configuree(self) -> bool:
+        return bool(self.gmail_client_id and self.gmail_client_secret and self.gmail_refresh_token)
+
+    @property
     def courriel_configure(self) -> bool:
-        return bool(self.smtp_utilisateur and self.smtp_mot_de_passe)
+        return self.gmail_api_configuree or bool(self.smtp_utilisateur and self.smtp_mot_de_passe)
 
     @property
     def liste_autorises(self) -> list[str] | None:
@@ -96,6 +130,25 @@ class Settings(BaseSettings):
         sont « envoyés » et s'affichent dans le téléphone simulé de l'application. La liste
         DESTINATAIRES_AUTORISES ne s'applique qu'avec le vrai WhatsApp (mode live)."""
         return None if self.simulation else self.liste_autorises
+
+    @property
+    def familles_ouvertes(self) -> bool:
+        """Envoi réel à toutes les familles (hors enfants de démonstration)."""
+        return self.envoi_familles and not self.simulation
+
+    @property
+    def params_destinataires(self) -> dict:
+        """Paramètres de condition_destinataire()."""
+        return {"autorises": self.filtre_destinataires, "familles": self.familles_ouvertes}
+
+    def destinataire_autorise(self, telephone: str, demo: bool) -> bool:
+        """Même règle que condition_destinataire(), côté Python (telephone : chiffres seuls)."""
+        autorises = self.filtre_destinataires
+        if autorises is not None and telephone in autorises:
+            return True
+        if self.familles_ouvertes:
+            return not demo
+        return autorises is None
 
     def verifier(self) -> None:
         if self.whatsapp_mode == "live":

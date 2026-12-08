@@ -9,7 +9,9 @@ create table children (
   id         uuid primary key default gen_random_uuid(),
   first_name text not null,
   birth_date date not null default current_date,
-  center_id  int references health_centers(id)
+  center_id  int references health_centers(id),
+  is_demo    boolean not null default false,  -- enfants du seed (numéros inventés)
+  created_at timestamptz not null default now()
 );
 
 create table guardians (

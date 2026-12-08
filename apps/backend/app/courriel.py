@@ -1,11 +1,15 @@
-"""E-mails du pilotage : invitation d'un nouveau compte, nouveau mot de passe provisoire.
+"""E-mails du pilotage : invitation d'un nouveau compte, nouveau mot de passe provisoire, code 2FA.
 
-Envoi par le SMTP de Gmail (STARTTLS, port 587) avec un mot de passe d'application.
+Deux façons d'envoyer, choisies selon la configuration :
+- l'API Gmail en HTTPS (GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN), prioritaire.
+  C'est celle qui marche sur une instance gratuite de Render, qui bloque les ports SMTP (25, 465, 587) ;
+- sinon le SMTP de Gmail (STARTTLS, port 587) avec un mot de passe d'application.
 Le mot de passe provisoire n'est valable que MOT_DE_PASSE_PROVISOIRE_H heures, et la
 personne doit en choisir un autre à sa première connexion (sql/30_premier_acces_double_auth.sql).
 """
 
 import asyncio
+import base64
 import logging
 import smtplib
 import ssl
@@ -14,6 +18,8 @@ from email.message import EmailMessage
 from email.utils import formataddr
 from html import escape
 
+import httpx
+
 from .config import Settings
 
 log = logging.getLogger("devi.courriel")
@@ -21,8 +27,19 @@ log = logging.getLogger("devi.courriel")
 EXPEDITEUR_NOM = "ɖevi ƒe agbalẽ"
 
 
+GOOGLE_JETON_URL = "https://oauth2.googleapis.com/token"
+GMAIL_ENVOI_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+
+
 class CourrielNonConfigure(Exception):
-    """SMTP_UTILISATEUR ou SMTP_MOT_DE_PASSE manquant."""
+    """Ni l'API Gmail ni le SMTP ne sont configurés."""
+
+
+class EchecEnvoi(OSError):
+    """L'API Gmail a refusé l'envoi (ou Google n'a pas répondu).
+
+    Hérite d'OSError pour être traitée comme un échec réseau SMTP par les appelants.
+    """
 
 
 @dataclass(frozen=True)
@@ -76,23 +93,63 @@ Si vous n'attendiez pas ce message, ignorez-le.</p>
     return sujet, texte, html
 
 
-def _envoyer(settings: Settings, destinataire: str, sujet: str, texte: str, html: str) -> None:
+def _message(settings: Settings, destinataire: str, sujet: str, texte: str, html: str) -> EmailMessage:
     message = EmailMessage()
-    message["From"] = formataddr((EXPEDITEUR_NOM, settings.smtp_expediteur or settings.smtp_utilisateur))
+    adresse = settings.smtp_expediteur or settings.smtp_utilisateur
+    if adresse:
+        message["From"] = formataddr((EXPEDITEUR_NOM, adresse))
+    # Sans adresse, l'API Gmail met d'elle-même l'adresse du compte autorisé.
     message["To"] = destinataire
     message["Subject"] = sujet
     message.set_content(texte)
     message.add_alternative(html, subtype="html")
+    return message
+
+
+def _envoyer_gmail_api(settings: Settings, message: EmailMessage) -> None:
+    """Envoi par l'API Gmail : jeton d'accès obtenu avec le jeton de renouvellement, puis envoi."""
+    try:
+        with httpx.Client(timeout=20) as http:
+            jeton = http.post(
+                GOOGLE_JETON_URL,
+                data={
+                    "client_id": settings.gmail_client_id,
+                    "client_secret": settings.gmail_client_secret,
+                    "refresh_token": settings.gmail_refresh_token,
+                    "grant_type": "refresh_token",
+                },
+            )
+            if jeton.status_code != 200:
+                # invalid_grant : autorisation retirée, ou expirée (application Google restée en « Testing »).
+                raise EchecEnvoi(f"jeton Google refusé ({jeton.status_code}) : {jeton.text[:300]}")
+            acces = jeton.json()["access_token"]
+            brut = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
+            envoi = http.post(GMAIL_ENVOI_URL, headers={"Authorization": f"Bearer {acces}"}, json={"raw": brut})
+            if envoi.status_code != 200:
+                raise EchecEnvoi(f"API Gmail : envoi refusé ({envoi.status_code}) : {envoi.text[:300]}")
+    except httpx.HTTPError as e:
+        raise EchecEnvoi(f"API Gmail injoignable : {e}") from e
+
+
+def _envoyer_smtp(settings: Settings, message: EmailMessage) -> None:
     with smtplib.SMTP(settings.smtp_hote, settings.smtp_port, timeout=20) as smtp:
         smtp.starttls(context=ssl.create_default_context())
         smtp.login(settings.smtp_utilisateur, settings.smtp_mot_de_passe)
         smtp.send_message(message)
 
 
+def _envoyer(settings: Settings, destinataire: str, sujet: str, texte: str, html: str) -> None:
+    message = _message(settings, destinataire, sujet, texte, html)
+    if settings.gmail_api_configuree:
+        _envoyer_gmail_api(settings, message)
+    else:
+        _envoyer_smtp(settings, message)
+
+
 async def envoyer_acces(settings: Settings, acces: Acces, nouveau_compte: bool) -> None:
-    """Envoie l'e-mail. Lève CourrielNonConfigure, ou smtplib.SMTPException / OSError."""
+    """Envoie l'e-mail. Lève CourrielNonConfigure, ou smtplib.SMTPException / OSError (dont EchecEnvoi)."""
     if not settings.courriel_configure:
-        raise CourrielNonConfigure("SMTP_UTILISATEUR ou SMTP_MOT_DE_PASSE non configuré")
+        raise CourrielNonConfigure("ni l'API Gmail (GMAIL_*) ni le SMTP (SMTP_*) ne sont configurés")
     sujet, texte, html = _corps(acces, settings, nouveau_compte)
     await asyncio.to_thread(_envoyer, settings, acces.email, sujet, texte, html)
     log.info("e-mail d'accès envoyé à %s", acces.email)
@@ -101,10 +158,10 @@ async def envoyer_acces(settings: Settings, acces: Acces, nouveau_compte: bool) 
 async def envoyer_code_2fa(settings: Settings, destinataire: str, nom: str, code: str, minutes: int = 10) -> None:
     """Code à 6 chiffres pour la double authentification par e-mail.
 
-    Lève CourrielNonConfigure si le SMTP n'est pas réglé, ou smtplib.SMTPException / OSError.
+    Lève CourrielNonConfigure si rien n'est réglé, ou smtplib.SMTPException / OSError (dont EchecEnvoi).
     """
     if not settings.courriel_configure:
-        raise CourrielNonConfigure("SMTP_UTILISATEUR ou SMTP_MOT_DE_PASSE non configuré")
+        raise CourrielNonConfigure("ni l'API Gmail (GMAIL_*) ni le SMTP (SMTP_*) ne sont configurés")
 
     sujet = "Votre code de connexion ɖevi ƒe agbalẽ"
     lignes = [

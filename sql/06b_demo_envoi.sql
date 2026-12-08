@@ -44,6 +44,9 @@ begin
     else null end;
   if v_as_of is null then raise exception 'Événement inconnu : %', p_event; end if;
 
+  -- Démo sur un enfant inscrit le jour même : lever le silence d'après inscription
+  -- (sql/37_silence_inscription.sql), pour cet appel seulement (local à la transaction).
+  perform set_config('devi.silence_inscription', 'off', true);
   return query select v_as_of, r.rule, r.n from run_rules(v_as_of, p_child_id, false) r;
 
   -- Les messages décidés pour la date simulée partent maintenant.

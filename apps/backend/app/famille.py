@@ -73,9 +73,10 @@ async def creer_lien(conn, settings: Settings, enfant_id: UUID, guardian_id: UUI
 
 
 SQL_TUTEUR = r"""
-select g.id, g.phone, regexp_replace(g.phone, '\D', '', 'g') as chiffres,
+select g.id, g.phone, regexp_replace(g.phone, '\D', '', 'g') as chiffres, c.is_demo,
        coalesce(w.last_inbound_at > now() - interval '23 hours 55 minutes', false) as fenetre_ouverte
-  from guardians g left join whatsapp_contacts w on w.phone = regexp_replace(g.phone, '\D', '', 'g')
+  from guardians g join children c on c.id = g.child_id
+  left join whatsapp_contacts w on w.phone = regexp_replace(g.phone, '\D', '', 'g')
  where g.child_id = %s
  order by g.is_primary desc
  limit 1
@@ -101,11 +102,10 @@ async def envoyer_lien(request: Request, enfant_id: UUID, utilisateur: Utilisate
 
     url = lien(settings, jeton)
     texte = texte_du_lien(enfant["first_name"], url, settings.lien_famille_jours)
-    autorises = settings.filtre_destinataires
     raison = None
     if settings.simulation:
         raison = "simulation"
-    elif autorises is not None and tuteur["chiffres"] not in autorises:
+    elif not settings.destinataire_autorise(tuteur["chiffres"], tuteur["is_demo"]):
         raison = "non_autorise"
     elif not tuteur["fenetre_ouverte"]:
         raison = "fenetre"
@@ -129,7 +129,7 @@ async def envoyer_lien(request: Request, enfant_id: UUID, utilisateur: Utilisate
 
 
 SQL_ENFANTS_DU_NUMERO = r"""
-select distinct on (c.id) c.id, c.first_name, g.id as guardian_id
+select distinct on (c.id) c.id, c.first_name, c.is_demo, g.id as guardian_id
   from guardians g join children c on c.id = g.child_id
  where regexp_replace(g.phone, '\D', '', 'g') = %s
  order by c.id, g.is_primary desc
@@ -142,12 +142,11 @@ async def repondre_demandes_carnet(
 ) -> int:
     """Envoie un lien par enfant inscrit avec ce numéro. Renvoie le nombre de liens envoyés."""
     envoyes = 0
-    autorises = settings.filtre_destinataires
     for telephone in telephones:
-        if autorises is not None and telephone not in autorises:
-            continue
         async with pool.connection() as conn, conn.transaction():
             enfants = await (await conn.execute(SQL_ENFANTS_DU_NUMERO, (telephone, ENFANTS_PAR_NUMERO))).fetchall()
+            # Même règle que les vocaux : vrais enfants, ou numéro de l'équipe pour la démo.
+            enfants = [e for e in enfants if settings.destinataire_autorise(telephone, e["is_demo"])]
             liens = []
             for e in enfants:
                 jeton, _ = await creer_lien(conn, settings, e["id"], e["guardian_id"], None)

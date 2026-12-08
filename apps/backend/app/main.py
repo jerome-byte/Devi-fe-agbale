@@ -102,7 +102,19 @@ async def lifespan(app: FastAPI):
     app.state.client = client
     # Appels WhatsApp : mode live seulement (la simulation n'a pas de téléphonie).
     app.state.appels = None if settings.simulation else Appels(client, settings.serveurs_stun)
-    log.info("mode %s, destinataires autorisés : %s", settings.whatsapp_mode, settings.filtre_destinataires or "tous")
+    log.info(
+        "mode %s, familles réelles : %s, numéros autorisés (démo) : %s, envois automatiques de %d h à %d h",
+        settings.whatsapp_mode,
+        "oui" if settings.familles_ouvertes else "non",
+        settings.filtre_destinataires or ("aucun" if settings.familles_ouvertes else "tous"),
+        settings.envoi_heure_debut,
+        settings.envoi_heure_fin,
+    )
+    if settings.whatsapp_mode == "live" and settings.familles_ouvertes and not settings.whatsapp_modele_invitation:
+        log.warning(
+            "ENVOI_FAMILLES=true sans WHATSAPP_MODELE_INVITATION : une maman qui n'a jamais écrit au numéro "
+            "ne recevra pas les vocaux (règle des 24 h de WhatsApp, erreur 131047)"
+        )
 
     taches = []
     if settings.envoi_intervalle_s > 0:

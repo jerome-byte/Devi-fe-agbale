@@ -5,6 +5,7 @@ par ici, avec la connexion serveur : la base peut rester fermée à la clé publ
 Les calculs (dates de rendez-vous, z-score, statut, tendance) restent ceux de la base.
 """
 
+import logging
 from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
@@ -20,6 +21,7 @@ from .journal import journaliser, journaliser_consultation
 from .securite import admin, roles_permis
 
 router = APIRouter(prefix="/app", dependencies=[Depends(admin)])
+log = logging.getLogger("devi.inscription")
 
 # En-tête posé par le relais /api/backend : l'utilisateur connecté (défini avant le premier usage).
 Utilisateur = Annotated[UUID | None, Header(alias="x-devi-utilisateur")]
@@ -277,6 +279,7 @@ async def inscrire(
                 {"dossier_existant": True, "choisi_par_l_agent": corps.doublon_de is not None},
             )
             await conn.execute("select * from run_rules(current_date, %s, false, 0)", (existant["id"],))
+            await _tracer_messages_inscription(conn, existant["id"], nouveau=False)
             taches.add_task(envoyer_lot, s.pool, s.catalogue, s.client, s.settings)
             return {"id": str(existant["id"]), "complete": True, "lieu": doublons.resume(existant)["lieu"]}
         # Le déclencheur de la base crée le calendrier vaccinal de l'enfant.
@@ -325,9 +328,11 @@ async def inscrire(
                values (%s, %s, 'WELCOME', 'whatsapp', %s, now(), 'scheduled')""",
             (enfant_id, tuteur["id"], LANGUES.get(corps.langue, "ewe")),
         )
-        # La base décide du reste (acte de naissance...). Lookback 0 : pas de relance
-        # « vaccin manqué » le jour même de l'inscription pour un retard ancien.
+        # La base calcule le reste (alertes pour l'agent : acte de naissance...). Lookback 0 : pas
+        # de relance « vaccin manqué » le jour même pour un retard ancien. Les messages des règles
+        # (acte, rappels...) ne partent pas le jour de l'inscription : sql/37 les décale à demain.
         await conn.execute("select * from run_rules(current_date, %s, false, 0)", (enfant_id,))
+        await _tracer_messages_inscription(conn, enfant_id, nouveau=True)
         await journaliser(
             conn,
             utilisateur,
@@ -344,6 +349,37 @@ async def inscrire(
 
     taches.add_task(envoyer_lot, s.pool, s.catalogue, s.client, s.settings)
     return {"id": str(enfant_id), "complete": False}
+
+
+async def _tracer_messages_inscription(conn, enfant_id: UUID, nouveau: bool) -> None:
+    """Trace ce que l'inscription met en file d'envoi pour cet enfant.
+
+    Nouvel enfant : seul WELCOME doit partir aujourd'hui (la carte de suivi s'affiche avec lui).
+    Les messages des règles sont décalés à demain, à leur heure, par sql/37. Un autre message
+    prévu pour aujourd'hui signifie que sql/37 manque sur la base, ou qu'une nouvelle règle
+    doit être ajoutée à messages_automatiques(). Ne bloque pas l'inscription.
+    """
+    lignes = await (
+        await conn.execute(
+            """select template_code, scheduled_for, scheduled_for < current_date + 1 as aujourd_hui
+                 from messages
+                where child_id = %s and status = 'scheduled' and not is_simulated
+                order by scheduled_for""",
+            (enfant_id,),
+        )
+    ).fetchall()
+    file = [f"{l['template_code']}@{l['scheduled_for']:%d/%m %H:%M}" for l in lignes if l["scheduled_for"]]
+    if not nouveau:
+        log.info("inscription (dossier existant) %s : messages en file %s", enfant_id, file)
+        return
+    log.info("inscription %s : messages en file %s", enfant_id, file)
+    inattendus = [l["template_code"] for l in lignes if l["aujourd_hui"] and l["template_code"] != "WELCOME"]
+    if inattendus:
+        log.warning(
+            "inscription %s : messages prévus aujourd'hui en plus de la bienvenue %s ; "
+            "vérifier que sql/37_silence_inscription.sql est passé sur la base",
+            enfant_id, inattendus,
+        )
 
 
 async def _completer(conn, enfant_id: UUID, corps: Inscription, utilisateur: UUID | None, role: str | None,
