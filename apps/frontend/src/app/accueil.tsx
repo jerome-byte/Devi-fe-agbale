@@ -622,6 +622,12 @@ function Pied() {
             <Link href="/credits" className="transition hover:text-white">
               Crédits photos
             </Link>
+            <Link href="/confidentialite" className="transition hover:text-white">
+              Confidentialité
+            </Link>
+            <Link href="/conditions" className="transition hover:text-white">
+              Conditions
+            </Link>
           </span>
         </div>
       </div>
