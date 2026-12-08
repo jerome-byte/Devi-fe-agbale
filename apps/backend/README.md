@@ -49,14 +49,31 @@ Déploiement sur Render et branchement de WhatsApp : `apps/docs/`.
 
 **`DESTINATAIRES_AUTORISES`** : avec le vrai WhatsApp (`WHATSAPP_MODE=live`), seuls ces numéros reçoivent des messages. Les 300 enfants du seed ont de faux numéros : en démo, mettre ici uniquement les téléphones de l'équipe. En simulation, la liste est ignorée : tous les messages sont « envoyés » et s'affichent dans le téléphone simulé de l'application.
 
-## E-mails (SMTP de Gmail)
+## E-mails (API Gmail, ou SMTP de Gmail)
 
-À la création d'un compte et à chaque nouveau mot de passe provisoire, le backend envoie l'invitation par e-mail : adresse de connexion, mot de passe provisoire (valable `MOT_DE_PASSE_PROVISOIRE_H` heures, 72 par défaut), à changer dès la première connexion.
+Le backend envoie trois sortes d'e-mails : l'invitation à la création d'un compte, le nouveau mot de passe provisoire (valable `MOT_DE_PASSE_PROVISOIRE_H` heures, 72 par défaut, à changer dès la première connexion) et le code de connexion de la double authentification par e-mail.
+
+Deux façons d'envoyer. **Sur une instance gratuite de Render, seule l'API Gmail marche** : Render bloque les ports SMTP (25, 465, 587) des services gratuits depuis septembre 2025, et l'envoi échoue alors avec `Network is unreachable` ou un délai dépassé.
+
+### API Gmail en HTTPS (recommandé, prioritaire quand les trois variables sont remplies)
+
+Une seule fois, connecté au compte Google qui envoie :
+
+1. [console.cloud.google.com](https://console.cloud.google.com) : créer un projet (par exemple `devi-fe-agbale`).
+2. **API et services > Bibliothèque** : activer **Gmail API**.
+3. **Google Auth Platform** (écran de consentement OAuth) : type d'utilisateurs **Externe**, nom de l'application, adresse d'assistance. Puis **Audience > Publier l'application** pour passer en **En production**. En « Test », Google fait expirer l'autorisation au bout de 7 jours.
+4. **Clients > Créer un client** : type **Application Web**, URI de redirection autorisé `https://developers.google.com/oauthplayground`. Noter l'ID client et le code secret.
+5. [OAuth 2.0 Playground](https://developers.google.com/oauthplayground) : roue dentée > cocher **Use your own OAuth credentials** > coller l'ID et le secret. À l'étape 1, saisir le champ d'application `https://www.googleapis.com/auth/gmail.send`, **Authorize APIs**, choisir le compte Google ; à l'avertissement « Google n'a pas validé cette application » : **Paramètres avancés > Accéder à … (non sécurisé)**, autoriser. Étape 2 : **Exchange authorization code for tokens**, copier le **Refresh token**.
+6. Sur Render : `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, et `SMTP_UTILISATEUR` = l'adresse de ce compte Google (adresse d'expédition). `SMTP_MOT_DE_PASSE` n'est plus utile.
+
+Si les e-mails s'arrêtent avec `jeton Google refusé (400) ... invalid_grant` dans les logs : l'autorisation a été retirée (ou l'application était restée en « Test »). Refaire l'étape 5 et remplacer `GMAIL_REFRESH_TOKEN`.
+
+### SMTP de Gmail (instance payante de Render, ou backend lancé en local)
 
 1. Sur le compte Google qui envoie : activer la validation en deux étapes, puis créer un **mot de passe d'application** (Compte Google > Sécurité > Mots de passe des applications).
-2. Sur Render : `SMTP_UTILISATEUR` (l'adresse Gmail), `SMTP_MOT_DE_PASSE` (le mot de passe d'application, 16 lettres), `SMTP_EXPEDITEUR` (facultatif, par exemple `ɖevi ƒe agbalẽ <adresse@gmail.com>`), `APP_URL` (adresse publique de l'application).
+2. Sur Render : `SMTP_UTILISATEUR` (l'adresse Gmail), `SMTP_MOT_DE_PASSE` (le mot de passe d'application, 16 lettres), `SMTP_EXPEDITEUR` (facultatif : une autre adresse autorisée du même compte, l'adresse seule ; le nom affiché est toujours « ɖevi ƒe agbalẽ »).
 
-Sans SMTP configuré, rien ne bloque : la réponse de `/admin/comptes` porte `invitation: "non_configuree"` et l'application affiche le message à transmettre soi-même. Gmail limite à environ 500 envois par jour.
+Dans les deux cas, `APP_URL` = adresse publique de l'application (liens des e-mails). Sans rien de configuré, rien ne bloque : la réponse de `/admin/comptes` porte `invitation: "non_configuree"` et l'application affiche le message à transmettre soi-même. Gmail limite à environ 500 envois par jour.
 
 ## Retours des familles
 
