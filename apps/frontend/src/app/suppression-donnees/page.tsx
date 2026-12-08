@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { FormulaireSuppression } from "./formulaire";
 
 export const metadata: Metadata = { title: "Suppression des données" };
 
@@ -19,19 +20,14 @@ export default function SuppressionDonnees() {
 
         <h2 className="pt-4 font-vitrine text-2xl font-bold tracking-tight">Comment faire</h2>
         <ol className="list-decimal space-y-1 pl-6">
-          <li>
-            Envoyez un e-mail à{" "}
-            <a
-              href="mailto:bmounetchoubou@gmail.com?subject=Suppression%20de%20mes%20donn%C3%A9es"
-              className="text-brand-fg underline"
-            >
-              bmounetchoubou@gmail.com
-            </a>{" "}
-            avec l&apos;objet « Suppression de mes données ».
-          </li>
-          <li>Indiquez le numéro de téléphone WhatsApp ou l&apos;adresse e-mail concerné.</li>
-          <li>Vous recevez une confirmation une fois la suppression faite, sous 7 jours.</li>
+          <li>Remplissez le formulaire ci-dessous avec votre numéro WhatsApp ou votre adresse e-mail.</li>
+          <li>Envoyez la demande.</li>
+          <li>Les données sont supprimées sous 7 jours.</li>
         </ol>
+
+        <div className="pt-2">
+          <FormulaireSuppression />
+        </div>
 
         <h2 className="pt-4 font-vitrine text-2xl font-bold tracking-tight">Ce qui est supprimé</h2>
         <ul className="list-disc space-y-1 pl-6">

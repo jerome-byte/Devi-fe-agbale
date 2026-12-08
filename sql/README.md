@@ -21,6 +21,7 @@ Tous sont rejouables.
 | `24_retrait_mere_relais.sql` | Retire la mère relais si l'ancien script avait été exécuté |
 | `25_reference_poids_taille.sql` | Tables OMS du poids pour la taille (comme `npm run db:reference`) |
 | `27` à `29` | WhatsApp : fenêtre de 24 h, retours des familles par boutons, relance par appel |
+| `36_demandes_suppression.sql` | Demandes de suppression des données envoyées depuis `/suppression-donnees` (`npm run db:8dec`) |
 | `controles.sql` | Contrôles après une installation ou une mise en ligne (ne modifie rien) |
 
 ### Mise en ligne du 4 décembre (base en ligne : `01` à `14` déjà passés)
