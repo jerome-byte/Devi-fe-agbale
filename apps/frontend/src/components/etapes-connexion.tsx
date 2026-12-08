@@ -55,13 +55,27 @@ function useEnvoi() {
   return { envoi, erreur, lancer };
 }
 
-function EtapeCode({ facteurId, onFait }: { facteurId: string; onFait: () => Promise<void> }) {
+/**
+ * Compte qui a déjà une application d'authentification : code de l'application, ou code par e-mail.
+ * Le code e-mail n'est pas proposé tant que le mot de passe provisoire n'est pas changé : Supabase
+ * exige alors le niveau aal2 (application) pour changer le mot de passe.
+ */
+function EtapeCode({ facteurId, emailPossible, onFait }: { facteurId: string; emailPossible: boolean; onFait: () => Promise<void> }) {
   const [code, setCode] = useState("");
+  const [parEmail, setParEmail] = useState(false);
+  const [emailEnvoye, setEmailEnvoye] = useState(false);
   const { envoi, erreur, lancer } = useEnvoi();
+  const envoyer = () =>
+    void lancer(async () => {
+      await envoyerCodeEmail();
+      setParEmail(true);
+      setEmailEnvoye(true);
+    });
   const valider = (e: FormEvent) => {
     e.preventDefault();
     void lancer(async () => {
-      await verifierCode(facteurId, code);
+      if (parEmail) await verifierCodeEmail(code);
+      else await verifierCode(facteurId, code);
       await onFait();
     });
   };
@@ -70,7 +84,25 @@ function EtapeCode({ facteurId, onFait }: { facteurId: string; onFait: () => Pro
       <h1 className="flex items-center gap-2 text-2xl font-semibold">
         <Smartphone size={22} /> Code de vérification
       </h1>
-      <p className="text-muted">Ouvrez votre application d&apos;authentification et entrez le code affiché pour ɖevi ƒe agbalẽ.</p>
+      {parEmail ? (
+        <p className="rounded-md bg-brand-soft px-3 py-2 text-[0.88rem] text-brand-fg">
+          {emailEnvoye
+            ? "Un code à 6 chiffres a été envoyé à l'adresse e-mail de votre compte. Il est valable 10 minutes."
+            : "Envoi du code…"}
+          <button type="button" onClick={envoyer} disabled={envoi} className="ml-2 font-semibold underline disabled:opacity-50">
+            Renvoyer
+          </button>
+        </p>
+      ) : (
+        <>
+          <p className="text-muted">Ouvrez votre application d&apos;authentification et entrez le code affiché pour ɖevi ƒe agbalẽ.</p>
+          {emailPossible && (
+            <button type="button" onClick={envoyer} disabled={envoi} className="text-[0.9rem] font-medium text-brand-fg hover:underline disabled:opacity-50">
+              Je préfère recevoir un code par e-mail
+            </button>
+          )}
+        </>
+      )}
       <ChampCode valeur={code} onChange={setCode} />
       <Erreur texte={erreur} />
       <Valider envoi={envoi}>Vérifier</Valider>
@@ -222,7 +254,7 @@ export function EtapesSecurite({ etapes, onSuivant, onAnnuler }: { etapes: Etape
   return (
     <>
       {etapes.code ? (
-        <EtapeCode facteurId={etapes.code} onFait={onSuivant} />
+        <EtapeCode facteurId={etapes.code} emailPossible={!etapes.motDePasse} onFait={onSuivant} />
       ) : etapes.motDePasse ? (
         <EtapeMotDePasse onFait={onSuivant} />
       ) : (

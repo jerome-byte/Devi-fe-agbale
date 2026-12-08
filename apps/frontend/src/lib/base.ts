@@ -152,7 +152,10 @@ export async function etapesConnexion(): Promise<EtapesConnexion> {
   // empêcher de choisir le code par e-mail.
   const totp = (facteurs.data?.totp ?? []).filter((f) => f.status === "verified");
   const e = etat.error ? null : (etat.data as EtatSession | null); // avant sql/30 : aucune étape
-  const code = niveau.data.nextLevel === "aal2" && niveau.data.currentLevel !== "aal2" ? (totp[0]?.id ?? null) : null;
+  // Une session déjà autorisée par la base (code e-mail validé, sql/35) n'a pas à repasser par
+  // l'application d'authentification, même si le compte en a une.
+  const code =
+    !e?.autorisee && niveau.data.nextLevel === "aal2" && niveau.data.currentLevel !== "aal2" ? (totp[0]?.id ?? null) : null;
   return {
     code,
     motDePasse: !!e?.doit_changer_mot_de_passe,
