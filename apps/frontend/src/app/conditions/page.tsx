@@ -30,8 +30,11 @@ export default function Conditions() {
         <h2 className="pt-4 font-vitrine text-2xl font-bold tracking-tight">Messages WhatsApp</h2>
         <p>
           Seules les personnes qui ont donné leur accord reçoivent les messages et appels de la démonstration. Pour ne
-          plus en recevoir, il suffit de bloquer le numéro dans WhatsApp ou d&apos;écrire à l&apos;adresse de contact
-          ci-dessous.
+          plus en recevoir, il suffit de bloquer le numéro dans WhatsApp ou de remplir le formulaire de{" "}
+          <Link href="/suppression-donnees" className="text-brand-fg underline">
+            suppression des données
+          </Link>
+          .
         </p>
 
         <h2 className="pt-4 font-vitrine text-2xl font-bold tracking-tight">Comptes</h2>
@@ -53,13 +56,6 @@ export default function Conditions() {
         <p>
           Ces conditions peuvent évoluer avec le prototype. La date de mise à jour en haut de page indique la dernière
           version.
-        </p>
-
-        <h2 className="pt-4 font-vitrine text-2xl font-bold tracking-tight">Contact</h2>
-        <p>
-          <a href="mailto:bmounetchoubou@gmail.com" className="text-brand-fg underline">
-            bmounetchoubou@gmail.com
-          </a>
         </p>
       </div>
     </div>

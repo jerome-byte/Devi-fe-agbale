@@ -48,19 +48,11 @@ export default function Confidentialite() {
 
         <h2 className="pt-4 font-vitrine text-2xl font-bold tracking-tight">Vos droits</h2>
         <p>
-          Vous pouvez à tout moment demander l&apos;accès à vos données, leur correction ou leur suppression. La marche à
-          suivre est décrite sur la page{" "}
+          Vous pouvez à tout moment demander la suppression de vos données avec le formulaire de la page{" "}
           <Link href="/suppression-donnees" className="text-brand-fg underline">
             Suppression des données
           </Link>
-          .
-        </p>
-
-        <h2 className="pt-4 font-vitrine text-2xl font-bold tracking-tight">Contact</h2>
-        <p>
-          <a href="mailto:bmounetchoubou@gmail.com" className="text-brand-fg underline">
-            bmounetchoubou@gmail.com
-          </a>
+          . Pour toute autre demande, passez par les organisateurs du Hack4Children.
         </p>
       </div>
     </div>
