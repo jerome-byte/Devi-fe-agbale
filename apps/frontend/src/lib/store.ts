@@ -339,7 +339,12 @@ export const useStore = create<Etat & Actions>()(
           set((s) => ({
             messages: s.messages.map((x) => (x.id === messageId ? { ...x, statut: "ecoute" } : x)),
           }));
-          if (!messageId.startsWith("n")) ecrire(() => backend(`app/messages/${messageId}/ecoute`, "POST"));
+          if (messageId.startsWith("n")) return;
+          // Avec le vrai WhatsApp, le backend refuse (409) : l'écoute vient des accusés de lecture.
+          // L'agent qui écoute l'aperçu ne compte pas, on reprend simplement le statut de la base.
+          backend(`app/messages/${messageId}/ecoute`, "POST")
+            .catch(() => undefined)
+            .finally(() => void get().rafraichir());
         },
 
         traiterEmpechement: (id) => {
