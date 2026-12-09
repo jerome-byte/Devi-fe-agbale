@@ -2,16 +2,14 @@
 
 - L'agent crée le lien depuis le carnet : il part sur WhatsApp si la fenêtre de 24 h est
   ouverte, sinon l'application le lui donne pour l'envoyer lui-même.
+- À l'inscription, le lien et la carte QR partent juste après le message de bienvenue (liens.py).
 - La famille peut aussi écrire « carnet » au numéro du projet : elle reçoit un lien par enfant
   inscrit avec ce numéro (sa fenêtre est forcément ouverte puisqu'elle vient d'écrire).
 - La page publique de l'application (/famille/{jeton}) lit GET /famille/{jeton} avec le jeton
   du backend : seulement le prénom, les vaccins et les mesures.
 """
 
-import hashlib
 import logging
-import secrets
-from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -20,6 +18,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from .config import Settings, chiffres
 from .journal import journaliser
+from .liens import creer_lien, empreinte, lien, texte_du_lien
 from .routes_app import enfant_accessible
 from .securite import admin, roles_permis
 from .whatsapp import ClientWhatsApp, ErreurWhatsApp
@@ -34,39 +33,6 @@ Utilisateur = Annotated[UUID | None, Header(alias="x-devi-utilisateur")]
 # Jeton de 32 caractères (24 octets aléatoires, base64 sans remplissage).
 JETON_LONGUEUR = 32
 ENFANTS_PAR_NUMERO = 5
-
-
-def empreinte(jeton: str) -> str:
-    return hashlib.sha256(jeton.encode()).hexdigest()
-
-
-def lien(settings: Settings, jeton: str) -> str:
-    return f"{settings.app_url.rstrip('/')}/famille/{jeton}"
-
-
-def texte_du_lien(prenom: str, url: str, jours: int) -> str:
-    return (
-        f"Carnet de {prenom} : {url}\n"
-        f"Vaccins et croissance, mis à jour à chaque visite. Lien valable {jours} jours : "
-        "ne le partagez qu'avec la famille."
-    )
-
-
-async def creer_lien(conn, settings: Settings, enfant_id: UUID, guardian_id: UUID | None, cree_par: UUID | None) -> tuple[str, datetime]:
-    """Nouveau lien ; les liens encore valides de cet enfant sont révoqués."""
-    jeton = secrets.token_urlsafe(24)
-    await conn.execute(
-        "update liens_famille set revoque_le = now() where child_id = %s and revoque_le is null", (enfant_id,)
-    )
-    ligne = await (
-        await conn.execute(
-            """insert into liens_famille (empreinte, child_id, guardian_id, cree_par, expire_le)
-               values (%s, %s, %s, (select id from profiles where id = %s), now() + make_interval(days => %s))
-               returning expire_le""",
-            (empreinte(jeton), enfant_id, guardian_id, cree_par, settings.lien_famille_jours),
-        )
-    ).fetchone()
-    return jeton, ligne["expire_le"]
 
 
 # ---------- Agent : envoyer le lien depuis le carnet --------------------------------
