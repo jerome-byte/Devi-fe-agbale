@@ -147,10 +147,10 @@ Rien à coder : Gerson fournit les contenus et valide. Envoyez vos textes à Jé
 - [x] **Urgences à la garderie** : signes d'urgence vitale validés (4 décembre) ; en urgence vitale, les secours d'abord, puis les parents.
 - [x] **Maltraitance** : laissée de côté (4 décembre).
 - [x] **Questionnaire de dépistage** : questions, règle et âges validés, avec corrections (4 décembre).
-- [ ] **Relire les textes français** de `voix/catalogue_messages.xlsx` marqués « à faire relire par Gerson » : déparasitage, vitamine A, conseils de nutrition par âge (aliments locaux), annonces polio, paludisme et chaleur, appel vocal automatique, consentement des parents. Les corriger avant que Jérôme les traduise.
+- [x] **Relire les textes français** de `voix/catalogue_messages.xlsx` : Gerson a validé tous les textes le 9 décembre, y compris le consentement, le déparasitage, la vitamine A, les conseils de nutrition, les annonces et l'appel vocal automatique.
 - [ ] **Réponses validées** pour l'assistant WhatsApp : les questions fréquentes des mères et la bonne réponse.
 - [ ] **Courbes « taille pour l'âge » et « poids pour la taille »** : valider les seuils avec Cherif.
-- [ ] **Consentement des parents** (dossier) : relire le texte proposé dans `voix/catalogue_messages.xlsx` (ligne `consentement` : ce qu'on enregistre, pourquoi, leurs droits : consulter, corriger, supprimer). Jérôme l'enregistre en éwé.
+- [x] **Consentement des parents** (dossier) : fait le 9 décembre. Dans l'écran d'inscription, la mère écoute le vocal en éwé (environ 38 s), lit le texte français, puis une case obligatoire « La mère a donné son accord » bloque l'enregistrement. Le backend refuse l'inscription sans cet accord et remplit `guardians.consent_at` uniquement dans ce cas ; l'accord est noté dans le journal des actions. Aucun message WhatsApp supplémentaire n'est envoyé le jour de l'inscription. Texte validé par Gerson.
 - [ ] **Récapitulatif à 6 ans** (dossier) : ce qu'il doit contenir.
 - [ ] **Tests avec 5 à 10 mères** : préparer les questions et mener les entretiens, avec Jérôme pour l'éwé.
 - [ ] **Relire la partie santé** du pitch de la finale.

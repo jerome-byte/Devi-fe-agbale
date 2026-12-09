@@ -52,6 +52,9 @@ class Inscription(BaseModel):
     vaccins_faits: list[DoseFaite] = []
     poids_kg: float | None = None
     taille_cm: float | None = None
+    # Accord donné par la mère après avoir écouté le vocal de consentement. Obligatoire :
+    # la base ne doit jamais enregistrer un consentement qui n'a pas été demandé.
+    consentement: bool = False
     # Anti-doublon (agent) : dossier existant choisi (« c'est le même enfant »), ou dossiers
     # écartés (« ce n'est pas le même »). L'éducatrice n'envoie jamais ces champs.
     doublon_de: UUID | None = None
@@ -243,6 +246,9 @@ async def inscrire(
     utilisateur: Annotated[UUID | None, Header(alias="x-devi-utilisateur")] = None,
 ):
     s = request.app.state
+    if not corps.consentement:
+        # La mère doit avoir écouté le vocal et donné son accord avant toute écriture.
+        raise HTTPException(422, "L'accord de la mère est obligatoire pour inscrire l'enfant.")
     async with s.pool.connection() as conn, conn.transaction():
         # Un agent inscrit toujours dans son propre centre, y compris un centre créé par le pilotage.
         # Une éducatrice qui n'envoie pas de centre (inscription depuis sa garderie) donne
@@ -276,7 +282,7 @@ async def inscrire(
             await _completer(conn, existant["id"], corps, utilisateur, role, centre_agent, garderie)
             await journaliser(
                 conn, utilisateur, "inscription", existant["id"],
-                {"dossier_existant": True, "choisi_par_l_agent": corps.doublon_de is not None},
+                {"dossier_existant": True, "choisi_par_l_agent": corps.doublon_de is not None, "consentement": True},
             )
             await conn.execute("select * from run_rules(current_date, %s, false, 0)", (existant["id"],))
             await _tracer_messages_inscription(conn, existant["id"], nouveau=False)
@@ -308,8 +314,9 @@ async def inscrire(
         tuteur = await (
             await conn.execute(
                 """insert into guardians (child_id, name, phone, language, channel_pref, is_primary, consent_at)
-                   values (%s, %s, %s, %s, 'whatsapp', true, now()) returning id""",
-                (enfant_id, corps.tuteur_nom, corps.telephone, LANGUES.get(corps.langue, "ewe")),
+                   values (%s, %s, %s, %s, 'whatsapp', true,
+                           case when %s then now() else null end) returning id""",
+                (enfant_id, corps.tuteur_nom, corps.telephone, LANGUES.get(corps.langue, "ewe"), corps.consentement),
             )
         ).fetchone()
         # Vaccins déjà faits (carnet papier) : sans eux, l'enfant serait « en retard » dès l'inscription.
@@ -338,7 +345,7 @@ async def inscrire(
             utilisateur,
             "inscription",
             enfant_id,
-            {"vaccins_faits": len(vaccins_faits), "pesee": bool(corps.poids_kg), "garderie": bool(garderie)},
+            {"vaccins_faits": len(vaccins_faits), "pesee": bool(corps.poids_kg), "garderie": bool(garderie), "consentement": True},
         )
         # Doutes restants : écartés par l'agent, ou à trancher par lui (inscription par l'éducatrice).
         for c in liste:
@@ -406,10 +413,11 @@ async def _completer(conn, enfant_id: UUID, corps: Inscription, utilisateur: UUI
     # Deux numéros différents : les deux sont gardés (le nouveau comme second responsable).
     await conn.execute(
         """insert into guardians (child_id, name, phone, language, channel_pref, is_primary, consent_at)
-           select %s, %s, %s, %s, 'whatsapp', false, now()
+           select %s, %s, %s, %s, 'whatsapp', false,
+                  case when %s then now() else null end
             where not exists (select 1 from guardians g where g.child_id = %s
                                and telephone_cle(g.phone) = telephone_cle(%s))""",
-        (enfant_id, corps.tuteur_nom, corps.telephone, LANGUES.get(corps.langue, "ewe"), enfant_id, corps.telephone),
+        (enfant_id, corps.tuteur_nom, corps.telephone, LANGUES.get(corps.langue, "ewe"), corps.consentement, enfant_id, corps.telephone),
     )
     if role != "educatrice":
         for d in corps.vaccins_faits:

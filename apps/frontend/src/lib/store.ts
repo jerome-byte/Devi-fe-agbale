@@ -20,6 +20,8 @@ export type NouvelEnfant = Omit<Enfant, "id" | "inscritLe" | "vaccins" | "pesees
   /** Doses déjà faites, avec leur date (carnet papier ou vaccins du jour). */
   vaccinsFaits: Record<string, string>;
   poidsNaissance?: number;
+  /** La mère a écouté le vocal et donné son accord avant l'inscription. */
+  consentement: boolean;
 };
 
 const EVENEMENTS_BASE: Record<EtapeSimulation, string> = {
@@ -222,6 +224,7 @@ export const useStore = create<Etat & Actions>()(
             acte_naissance: data.acteNaissance,
             vaccins_faits: Object.entries(vaccinsFaits).map(([dose, date]) => ({ ...doseVersBase(dose), date })),
             poids_kg: poidsNaissance,
+            consentement: data.consentement,
             ...(doublon?.doublonDe ? { doublon_de: doublon.doublonDe } : {}),
             ...(doublon?.pasDoublonDe?.length ? { pas_doublon_de: doublon.pasDoublonDe } : {}),
           });

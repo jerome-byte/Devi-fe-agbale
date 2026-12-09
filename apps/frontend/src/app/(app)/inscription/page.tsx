@@ -64,6 +64,8 @@ type Formulaire = {
   /** Enfant inscrit tard : contacts déjà faits (numéro -> date lue sur le carnet papier). */
   faits: Record<number, string>;
   garderie: string;
+  /** La mère a écouté le vocal de consentement et a donné son accord. */
+  consentement: boolean;
 };
 
 function Choix({ actif, onClick, children, className, disabled }: { actif: boolean; onClick: () => void; children: React.ReactNode; className?: string; disabled?: boolean }) {
@@ -134,6 +136,7 @@ export default function Inscription() {
     vaccinsNaissance: true,
     faits: {},
     garderie: garderieFixe ?? "",
+    consentement: false,
   };
   const [f, setF] = useState<Formulaire>(vide);
   const [etape, setEtape] = useState(0);
@@ -194,6 +197,7 @@ export default function Inscription() {
       acteNaissance: !!f.acte,
       vaccinsFaits: isEducatrice ? {} : vaccinsFaits(),
       poidsNaissance: f.poids ? Number(f.poids.replace(",", ".")) : undefined,
+      consentement: f.consentement,
   });
 
   const envoyer = async (doublon?: { doublonDe?: string; pasDoublonDe?: string[] }) => {
@@ -212,6 +216,8 @@ export default function Inscription() {
   };
 
   const valider = async () => {
+    // L'accord de la mère est indispensable : le backend refuse aussi une inscription sans lui.
+    if (!f.consentement) return;
     // L'agent vérifie d'abord que l'enfant n'est pas déjà inscrit (souvent par une garderie).
     // Les trois critères concordent : le backend complète le dossier existant tout seul.
     // Doute : l'agent tranche. L'éducatrice ne voit jamais cet écran.
@@ -512,6 +518,37 @@ export default function Inscription() {
             )}
           </div>
 
+          {etape === etapes.length - 1 && (
+            <section className="mx-4 mb-3 rounded-lg border border-line bg-card-muted p-4 sm:mx-5">
+              <h2 className="flex items-center gap-2 text-[0.98rem] font-semibold text-fg">
+                <Volume2 size={18} className="text-brand-fg" /> Accord de la mère
+              </h2>
+              <p className="mt-1.5 text-[0.85rem] text-muted">
+                Faites écouter ce vocal en éwé (environ 38 secondes) à la mère, puis lisez-lui le texte. L&apos;accord est obligatoire avant d&apos;enregistrer l&apos;enfant.
+              </p>
+              <audio controls preload="none" src="/voix/audio/messages/consentement.ogg" className="mt-3 w-full">
+                Votre navigateur ne lit pas le vocal de consentement.
+              </audio>
+              <p className="mt-3 rounded-md border border-line bg-card px-3 py-2 text-[0.86rem] leading-relaxed text-fg-soft">
+                « Le carnet ɖevi ƒe agbalẽ garde le prénom de votre enfant, sa date de naissance, ses vaccins, son poids et votre numéro de téléphone. Ces informations servent seulement à suivre sa
+                santé et à vous envoyer des rappels. Seules les personnes qui soignent ou gardent votre enfant les voient. Vous pouvez demander à tout moment à les voir, à les corriger ou à les
+                supprimer. Êtes-vous d&apos;accord ? »
+              </p>
+              <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-md border border-line bg-card p-3">
+                <input
+                  type="checkbox"
+                  checked={f.consentement}
+                  onChange={(e) => maj("consentement", e.target.checked)}
+                  className="mt-0.5 size-4 accent-primary-600"
+                />
+                <span className="text-[0.9rem]">
+                  <span className="block font-medium">La mère a donné son accord</span>
+                  <span className="text-muted">Obligatoire : sans cette case, l&apos;inscription ne part pas.</span>
+                </span>
+              </label>
+            </section>
+          )}
+
           {erreur && (
             <p role="alert" className="mx-4 mb-3 rounded-md bg-clay-50 px-3 py-2 text-[0.88rem] text-clay-800 sm:mx-5">
               {erreur}
@@ -554,7 +591,7 @@ export default function Inscription() {
                 Continuer
               </Bouton>
             ) : (
-              <Bouton onClick={valider} disabled={!valide.every(Boolean) || envoi} icone={UserPlus}>
+              <Bouton onClick={valider} disabled={!valide.every(Boolean) || !f.consentement || envoi} icone={UserPlus}>
                 {envoi ? "Inscription…" : `Inscrire ${f.prenom || "l'enfant"}`}
               </Bouton>
             )}
