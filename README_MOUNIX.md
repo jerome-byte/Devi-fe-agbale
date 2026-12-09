@@ -312,7 +312,7 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
    - avec un **deuxième** compte de pilotage, écouter le vocal dans « Annonces à valider », puis cliquer sur « Valider et envoyer » et confirmer.
 
    Avec `DESTINATAIRES_AUTORISES`, seuls les numéros de l'équipe reçoivent vraiment le vocal.
-9. **Inscription avec le vrai WhatsApp** (numéro de l'équipe) : le vocal de bienvenue arrive seul, sans boutons, puis le PDF `carnet-<code>.pdf` ; aucun autre vocal le même jour.
+9. **Inscription avec le vrai WhatsApp** (numéro de l'équipe) : le vocal de bienvenue arrive seul, sans boutons, puis le PDF `carnet-<code>.pdf` ; aucun autre vocal le même jour. Avant d'enregistrer, l'encadré **« Accord de la mère »** doit être visible : le vocal en éwé se lit, la case « La mère a donné son accord » est obligatoire, et le bouton d'inscription reste désactivé sans elle.
 10. **Suppression des données** : ouvrir `/suppression-donnees`, envoyer une demande de test, puis vérifier dans le SQL Editor : `select * from demandes_suppression order by 1 desc limit 5;`.
 
 ---
