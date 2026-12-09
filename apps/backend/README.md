@@ -155,7 +155,7 @@ Garde-fous :
 | `POST /admin/relance?delai_h=0` | Relance maintenant par appel ; avec `delai_h`, ignore le délai et les heures d'appel |
 | `POST /simulation/reponse` `{"telephone": "...", "cle": 2}` | Simule la maman qui touche « 2 » (mode simulation) ; `cle: 0` : elle ne veut plus d'annonces. Ouvre aussi la fenêtre de 24 h |
 | `POST /simulation/retour` `{"telephone": "...", "retour": "aide"}` | Simule un bouton de retour : `compris`, `question` ou `aide` (mode simulation) |
-| `POST /app/enfants` | Inscription : enfant, tuteur, vaccins déjà faits, première pesée, message de bienvenue. Si l'enfant est déjà inscrit (prénom, date de naissance et téléphone concordent), son dossier est complété (`complete: true`) ; `doublon_de` / `pas_doublon_de` : choix de l'agent en cas de doute |
+| `POST /app/enfants` | Inscription : enfant, tuteur, vaccins déjà faits, première pesée, message de bienvenue. `consentement: true` obligatoire (accord de la mère après le vocal de consentement), sinon 422 ; il remplit `guardians.consent_at` et se note au journal. Si l'enfant est déjà inscrit (prénom, date de naissance et téléphone concordent), son dossier est complété (`complete: true`) ; `doublon_de` / `pas_doublon_de` : choix de l'agent en cas de doute |
 | `POST /app/enfants/{id}/vaccins` | Doses faites ce jour |
 | `POST /app/enfants/doublons` `{"prenom", "naissance", "telephone"}` | Agent : dossiers qui ressemblent à l'enfant avant de l'inscrire (`sur` ou `doute`, numéro masqué) |
 | `GET /app/doublons` | Agent : doutes à trancher dans son centre |

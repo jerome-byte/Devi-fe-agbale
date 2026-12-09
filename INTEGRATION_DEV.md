@@ -319,7 +319,7 @@ Statuts : `open`, `acknowledged`, `resolved`.
 
 ### 8.1 Inscription de l'enfant
 
-Dans l'application : `POST /app/enfants` (backend). Il gère l'anti-doublon (même
+Dans l'application : `POST /app/enfants` (backend), avec l'accord de la mère (`consentement: true`, recueilli après le vocal de consentement ; sans lui, 422). Il gère l'anti-doublon (même
 prénom, date de naissance et téléphone : le dossier existant est complété), les vaccins
 déjà faits, la première pesée, le message `WELCOME` et `run_rules` pour l'enfant. Ce
 qui suit décrit ce que fait la base.

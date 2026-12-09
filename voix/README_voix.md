@@ -6,7 +6,7 @@ Les **31 messages vocaux** du catalogue ont leurs audios : **232 fichiers `.ogg`
 - `appel_menu` (menu « tapez 1, 2 ou 3 » de l'appel automatique) : généré le 7 décembre ; vérifier à l'écoute que les chiffres sont bien dits. L'appel automatique lui-même n'est pas encore construit (fournisseur à choisir).
 - `nutrition_suivi` (« Avez-vous pu le faire ? », règle R14) : **pas encore écrit ni enregistré** ; la règle reste coupée.
 - `orientation` : audios présents, **plus envoyés** depuis le 4 décembre (Gerson : l'éducatrice ou l'agent propose une consultation aux parents).
-- `consentement` : audio présent, **envoyé par aucun code** pour l'instant.
+- `consentement` : joué dans l'écran d'inscription, encadré « Accord de la mère » (9 décembre), avant l'enregistrement de l'enfant ; jamais envoyé sur WhatsApp.
 - `apps/frontend/public/voix/` n'est pas dans git : `npm run audio:sync` le recrée à chaque `npm run dev` ou `npm run build`.
 Ce dossier contient tout ce qu'il faut pour les brancher dans l'application et sur WhatsApp.
 
@@ -78,7 +78,7 @@ Pour ajouter un prénom ou un centre : une ligne dans `prononciation.json`, puis
 | `orientation` | Résultat « à orienter » (plus envoyé depuis le 4 décembre) | — |
 | `nutrition_0_5` … `nutrition_24_59` | Conseil de la semaine par tranche d'âge (règle R13, coupée par défaut) | WhatsApp vocal |
 | `rappel_vitamine_a`, `rappel_deparasitage` | Le mois de la dose | WhatsApp vocal |
-| `consentement` | Lu à l'inscription (aucun envoi pour l'instant) | — |
+| `consentement` | Joué à la mère dans l'écran d'inscription, avant son accord | Application |
 | `appel_accueil`, `appel_menu`, `appel_erreur`, `appel_fin` | Appel vocal automatique (pas encore construit) | Appel |
 | `annonce_vaccination`, `annonce_vitamine_a`, `annonce_journee_sante` | Annonce validée depuis le tableau de bord | WhatsApp vocal |
 

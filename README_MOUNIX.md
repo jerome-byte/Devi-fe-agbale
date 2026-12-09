@@ -188,7 +188,7 @@ Dans Supabase, ouvrir Authentication > Multi-Factor (ou Sign In / Providers, sel
 
 Il sert aux e-mails d'invitation, de nouveau mot de passe provisoire et de code à 6 chiffres pour la double authentification par e-mail. Utiliser une adresse Gmail dédiée au projet plutôt qu'une adresse personnelle.
 
-**État au 9 décembre : l'envoi d'e-mail n'est pas encore confirmé.** L'essai en SMTP a été refusé par Gmail (`535-5.7.8`). Et sur l'offre gratuite de Render, le SMTP est bloqué (ports 25, 465, 587) : il faut l'**API Gmail** (`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`), décrite dans `apps/backend/README.md`. Le mot de passe d'application ci-dessous ne sert qu'au SMTP (backend en local, ou Render payant). Tant qu'aucun e-mail n'est reçu, le pilotage transmet le mot de passe provisoire affiché à l'écran, et la double authentification se fait par QR code.
+**État au 9 décembre : les e-mails partent avec l'API Gmail** (`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, et `SMTP_UTILISATEUR` comme adresse d'expédition), décrite dans `apps/backend/README.md`. C'est la seule méthode possible sur l'offre gratuite de Render, qui bloque le SMTP (ports 25, 465, 587) ; l'essai en SMTP avait d'ailleurs été refusé par Gmail (`535-5.7.8`). Le mot de passe d'application ci-dessous ne sert qu'au SMTP (backend en local, ou Render payant).
 
 1. Se connecter au compte Google qui enverra les e-mails.
 2. Ouvrir Compte Google > Sécurité, puis activer la **validation en deux étapes**. Le mot de passe d'application n'existe pas sans elle.
@@ -359,7 +359,6 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
 
 - **Appel vocal automatique** pour les mères sans WhatsApp : il faut d'abord choisir le fournisseur (Twilio, Africa's Talking, ou un partenariat avec Yas ou Moov).
 - **Contenu du récapitulatif à 6 ans** : il est provisoire, Gerson doit le valider.
-- **E-mail** : pas encore confirmé (section 2).
 - **Scripts 36 et 37** : à vérifier sur Supabase (section 1).
 - **Vrai numéro WhatsApp et modèle approuvé par Meta** : la démo réelle utilise encore le numéro de test.
 
