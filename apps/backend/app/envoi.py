@@ -11,23 +11,33 @@ Dès qu'elle répond, le webhook relance l'envoi et le vocal part.
 
 import logging
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 from psycopg_pool import AsyncConnectionPool
 
 from .audio import MODELE_ENREGISTRE, vocal_annonce
 from .catalogue import Audio, AudioIntrouvable, Catalogue
-from .config import Settings, chiffres
+from .config import Settings, chiffres, condition_destinataire
 from .liens import envoyer_carnet
 from .whatsapp import FENETRE_FERMEE, ClientWhatsApp, ErreurWhatsApp
 
 log = logging.getLogger("devi.envoi")
 
+# Messages automatiques (règles de run_rules, sql/04) : ils partent à leur heure, jamais la nuit
+# (ENVOI_HEURE_DEBUT / ENVOI_HEURE_FIN, heure de Lomé). Les annonces aussi. La bienvenue, les
+# réponses aux boutons et un vocal que la maman vient de demander (« Écouter ») partent tout de suite.
+AUTOMATIQUES = ["J-2", "J-1", "J0", "MISSED_3", "BIRTH_CERT", "PESEE", "CROISSANCE", "VITAMINE_A", "DEPARASITAGE"]
+# Rappels datés : « dans deux jours », « demain », « aujourd'hui ». Le lendemain, ils seraient faux.
+DU_JOUR = ["J-2", "J-1", "J0"]
+
+# La bienvenue passe toujours en premier : un message des règles daté de ce matin (9 h) ne doit
+# jamais arriver avant elle (bug du 8 déc. : vocal « pesée » reçu avant la bienvenue).
 # Un message à la fois, verrouillé pendant l'envoi : deux boucles ne peuvent pas l'envoyer deux fois.
 # Un message déjà invité n'est repris que lorsque la fenêtre est rouverte.
 # Marge de 5 minutes sur les 24 h : un envoi accepté de justesse peut être refusé à la remise.
 SQL_PROCHAIN = r"""
-select m.id, m.child_id, m.template_code, m.annonce_id, m.attempts, g.id as guardian_id, g.phone,
-       c.first_name, hc.name as centre,
+select m.id, m.child_id, m.scheduled_for, m.template_code, m.annonce_id, m.attempts,
+       g.id as guardian_id, g.phone, c.first_name, hc.name as centre,
        coalesce(w.last_inbound_at > now() - interval '23 hours 55 minutes', false) as fenetre_ouverte,
        case when w.last_invitation_at > coalesce(w.last_inbound_at, '-infinity')
              and w.last_invitation_at >= now() - make_interval(hours => %(retard_h)s)
@@ -47,12 +57,18 @@ where m.status = 'scheduled'
   and coalesce(m.scheduled_for, now()) <= now()
   and coalesce(m.scheduled_for, now()) >= now() - make_interval(hours => %(retard_h)s)
   and (m.invited_at is null or w.last_inbound_at > now() - interval '23 hours 55 minutes')
-  and (%(autorises)s::text[] is null or g.chiffres = any(%(autorises)s::text[]))
+  and (m.template_code <> all(%(du_jour)s::text[]) or m.scheduled_for::date = current_date)
+  and (%(heure_d_envoi)s
+       or m.invited_at is not null
+       or not (m.template_code = any(%(automatiques)s::text[])
+               or m.template_code like 'NUTRITION%%'
+               or m.annonce_id is not null))
+  and DESTINATAIRE
   and m.id <> all(%(deja_vus)s::uuid[])
-order by m.scheduled_for nulls first
+order by (m.template_code = 'WELCOME') desc, m.scheduled_for nulls first
 limit 1
 for update of m skip locked
-"""
+""".replace("DESTINATAIRE", condition_destinataire("g.chiffres", "c.is_demo"))
 
 SQL_ENVOYE = """
 update messages
@@ -99,6 +115,12 @@ async def _envoyer_vocal(client: ClientWhatsApp, telephone: str, audio: Audio) -
     return wa_id, boutons_id
 
 
+def heure_d_envoi(settings: Settings, maintenant: datetime | None = None) -> bool:
+    """Heure où les messages automatiques peuvent partir (heure de Lomé = UTC)."""
+    heure = (maintenant or datetime.now(UTC)).hour
+    return settings.envoi_heure_debut <= heure < settings.envoi_heure_fin
+
+
 async def envoyer_lot(
     pool: AsyncConnectionPool,
     catalogue: Catalogue,
@@ -108,7 +130,13 @@ async def envoyer_lot(
 ) -> Rapport:
     rapport = Rapport()
     deja_vus: list = []
-    params = {"retard_h": settings.retard_max_h, "autorises": settings.filtre_destinataires}
+    params = {
+        "retard_h": settings.retard_max_h,
+        "automatiques": AUTOMATIQUES,
+        "du_jour": DU_JOUR,
+        "heure_d_envoi": heure_d_envoi(settings),
+        **settings.params_destinataires,
+    }
     modele = settings.whatsapp_modele_invitation
 
     for _ in range(maximum):
@@ -178,7 +206,11 @@ async def envoyer_lot(
             )
             rapport.envoyes += 1
             rapport.details.append({**detail, "resultat": "envoyé", "audio": audio.relatif})
-            log.info("message %s (%s) envoyé", ligne["id"], ligne["template_code"])
+            log.info(
+                "message %s (%s) envoyé : enfant %s, prévu %s, boutons %s",
+                ligne["id"], ligne["template_code"], ligne["child_id"], ligne["scheduled_for"],
+                "oui" if boutons_id else "non",
+            )
             if ligne["template_code"] == "WELCOME":
                 # La fenêtre de 24 h est ouverte puisque la bienvenue vient de partir.
                 await envoyer_carnet(
