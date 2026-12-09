@@ -43,8 +43,24 @@ REPONSES = {1: "reponse_vient", 2: "reponse_empechement"}
 # Boutons de retour après un vocal d'information : (identifiant, libellé affiché, 20 caractères au plus).
 RETOURS = [("compris", "J'ai compris"), ("question", "J'ai une question"), ("aide", "J'ai besoin d'aide")]
 
-# Messages qui terminent un échange : pas de boutons de retour.
-SANS_RETOUR = {"reponse_vient", "reponse_empechement"}
+# Vocaux qui reçoivent les boutons de retour (8 déc.) : ceux qui demandent quelque chose à la
+# maman (venir, déclarer, peser, nourrir...), où une question ou une demande d'aide a un sens.
+# Liste fermée : un nouveau message n'a pas de boutons tant qu'il n'est pas ajouté ici, et dans
+# AVEC_RETOUR de apps/frontend/src/lib/voix.ts (même liste, pour le téléphone simulé).
+# Sans boutons :
+#   - bienvenue : premier message, il arrive avec la carte de suivi ; rien à répondre ;
+#   - consentement : lu par l'agent à l'inscription, pas envoyé ;
+#   - reponse_vient, reponse_empechement : ils terminent un échange ;
+#   - annonces de masse : la famille y répond « 0 » pour se désabonner ;
+#   - appel_* : messages de l'appel vocal (touches du téléphone, pas de boutons).
+# manque_3j garde ses propres boutons 1 / 2 (champ « boutons » du catalogue).
+AVEC_RETOUR = {
+    "rappel_j2", "rappel_veille", "rappel_jour_j",
+    "acte_naissance", "pesee", "croissance",
+    "depistage", "orientation",
+    "rappel_vitamine_a", "rappel_deparasitage",
+    "nutrition_0_5", "nutrition_6_8", "nutrition_9_11", "nutrition_12_23", "nutrition_24_59", "nutrition_1",
+}
 
 
 class AudioIntrouvable(Exception):
@@ -129,13 +145,10 @@ class Catalogue:
 
     @staticmethod
     def _boutons(message: dict) -> list[tuple[str, str]]:
-        """Boutons propres au message (« 1 » / « 2 »), sinon boutons de retour pour un vocal adressé à une famille.
-
-        Les annonces de masse (« Familles de la zone ») n'en ont pas : elles viennent du pilotage,
-        et la famille y répond « 0 » pour se désabonner.
-        """
+        """Boutons propres au message (« 1 » / « 2 »), sinon boutons de retour pour les vocaux de
+        AVEC_RETOUR, sinon aucun (bienvenue, réponses, annonces de masse, appel vocal)."""
         if message["boutons"]:
             return [(b["bouton"], b["bouton"]) for b in message["boutons"]]
-        if message["id"] in SANS_RETOUR or message.get("destinataire") != "Famille":
-            return []
-        return list(RETOURS)
+        if message["id"] in AVEC_RETOUR and message.get("destinataire") == "Famille":
+            return list(RETOURS)
+        return []

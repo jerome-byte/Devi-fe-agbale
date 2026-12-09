@@ -117,11 +117,21 @@ export const RETOURS: { id: Retour; libelle: string }[] = [
   { id: "aide", libelle: "J'ai besoin d'aide" },
 ];
 
-const SANS_RETOUR = new Set(["reponse_vient", "reponse_empechement"]);
+// Vocaux qui reçoivent les boutons de retour : même liste que AVEC_RETOUR dans
+// apps/backend/app/catalogue.py (le détail des messages sans boutons y est expliqué).
+// Pas de boutons après la bienvenue (premier message, avec la carte de suivi), les réponses,
+// les annonces de masse (« 0 » pour se désabonner) ni les messages de l'appel vocal.
+const AVEC_RETOUR = new Set([
+  "rappel_j2", "rappel_veille", "rappel_jour_j",
+  "acte_naissance", "pesee", "croissance",
+  "depistage", "orientation",
+  "rappel_vitamine_a", "rappel_deparasitage",
+  "nutrition_0_5", "nutrition_6_8", "nutrition_9_11", "nutrition_12_23", "nutrition_24_59", "nutrition_1",
+]);
 
-/** Boutons de retour après un vocal adressé à une famille ; jamais après une annonce de masse. */
+/** Boutons de retour (« J'ai compris »...) : seulement les vocaux de AVEC_RETOUR, adressés à une famille. */
 export function aDesRetours(m: MessageCatalogue) {
-  return !m.boutons.length && !SANS_RETOUR.has(m.id) && m.destinataire === "Famille";
+  return !m.boutons.length && AVEC_RETOUR.has(m.id) && m.destinataire === "Famille";
 }
 
 type CleReponse = NonNullable<MessageEnvoye["reponse"]> | Retour;

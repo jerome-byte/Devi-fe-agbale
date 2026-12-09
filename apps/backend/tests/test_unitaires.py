@@ -51,6 +51,22 @@ def test_boutons():
     assert catalogue.resoudre("annonce_vaccination", None, None).boutons == []
     assert catalogue.resoudre("reponse_vient", None, None).boutons == []
     assert catalogue.resoudre("reponse_empechement", None, None).boutons == []
+    # Le premier message (bienvenue, avec la carte de suivi) arrive seul, sans boutons (8 déc.).
+    assert catalogue.resoudre("WELCOME", None, None).boutons == []
+    assert catalogue.resoudre("PESEE", "Ama", "Centre de santé de Bè-Kpota").boutons == RETOURS
+    assert catalogue.resoudre("BIRTH_CERT", "Ama", "Centre de santé de Bè-Kpota").boutons == RETOURS
+
+
+def test_listes_de_retour_identiques():
+    # Même liste côté backend (vrai WhatsApp) et côté application (téléphone simulé).
+    import re
+    from pathlib import Path
+
+    from app.catalogue import AVEC_RETOUR
+
+    voix_ts = (Path(__file__).parents[2] / "frontend" / "src" / "lib" / "voix.ts").read_text(encoding="utf-8")
+    bloc = re.search(r"const AVEC_RETOUR = new Set\(\[(.*?)\]\)", voix_ts, re.S).group(1)
+    assert set(re.findall(r'"([a-z0-9_]+)"', bloc)) == AVEC_RETOUR
     # WhatsApp limite le libellé d'un bouton à 20 caractères.
     assert all(len(libelle) <= 20 for _, libelle in RETOURS)
 
