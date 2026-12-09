@@ -246,3 +246,14 @@ def test_nutrition_suivi_sans_vocal_echoue_proprement():
     # R14 reste coupée (parametres.suivi_nutrition_actif) tant que ce vocal n'existe pas.
     with pytest.raises(AudioIntrouvable):
         catalogue.resoudre("NUTRITION_SUIVI", None, None)
+
+
+def test_mot_de_passe_oublie_regle():
+    # Même règle que l'écran et que le premier accès (10 caractères, lettres et chiffres).
+    from app.mot_de_passe_oublie import refus_mot_de_passe
+
+    assert refus_mot_de_passe("court1", "a@b.tg") is not None
+    assert refus_mot_de_passe("seulementdeslettres", "a@b.tg") is not None
+    assert refus_mot_de_passe("1234567890123", "a@b.tg") is not None
+    assert refus_mot_de_passe("koffi2026abc", "koffi@b.tg") is not None
+    assert refus_mot_de_passe("Nouveau2026x", "koffi@b.tg") is None

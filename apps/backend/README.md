@@ -40,9 +40,10 @@ psql "$DATABASE_URL" -f ../../sql/35_code_email_2fa.sql     # code de double aut
 psql "$DATABASE_URL" -f ../../sql/36_demandes_suppression.sql  # demandes de suppression (page /suppression-donnees)
 psql "$DATABASE_URL" -f ../../sql/37_silence_inscription.sql   # le jour de l'inscription, seule la bienvenue part
 psql "$DATABASE_URL" -f ../../sql/38_suivi_premier_passage.sql # enfant de garderie : suivi de santé au premier passage au centre
+psql "$DATABASE_URL" -f ../../sql/39_mot_de_passe_oublie.sql   # « Mot de passe oublié ? »
 ```
 
-`37` et `38` se rejouent après `04_rules.sql` et `06b_demo_envoi.sql` (`npm run db:9dec`).
+`37` et `38` se rejouent après `04_rules.sql` et `06b_demo_envoi.sql` ; `npm run db:9dec` passe 37, 38 et 39.
 
 `30` à `33` (6 décembre) passent avant le déploiement de cette version : les comptes, l'espace famille et les annonces lisent leurs nouvelles tables.
 
@@ -195,6 +196,8 @@ Garde-fous :
 | `POST /connexion/resultat` `{"email", "ip", "reussi"}` | Note un essai de connexion |
 | `POST /connexion/code-email` `{"utilisateur", "session_id"}` | Code 2FA à 6 chiffres envoyé à l'adresse du profil (10 min, 60 s entre deux envois) ; appelé par `/api/code-email` |
 | `POST /connexion/code-email/verifier` `{"utilisateur", "session_id", "code"}` | Vérifie le code e-mail et marque la session Supabase comme vérifiée (12 h) |
+| `POST /connexion/mot-de-passe-oublie` `{"email", "ip"}` | « Mot de passe oublié ? » : code à 6 chiffres envoyé si un compte actif existe (15 min ; 1 par minute, 5 par heure pour un compte, 20 demandes par heure pour une IP) ; même réponse sinon. Appelé par `/api/mot-de-passe-oublie` |
+| `POST /connexion/mot-de-passe-oublie/changer` `{"email", "code", "mot_de_passe", "ip"}` | Vérifie le code (5 essais), change le mot de passe dans Supabase Auth (clé d'administration), lève un mot de passe provisoire, débloque la connexion et l'écrit au journal (« mot_de_passe », `oublie`) |
 
 ### Structures et comptes (pilotage)
 

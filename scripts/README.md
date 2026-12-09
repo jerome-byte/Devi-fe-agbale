@@ -6,12 +6,12 @@
 ```powershell
 cd scripts
 npm install
-npm run db:init        # base neuve : tous les scripts de 01 à 38, dans l'ordre de sql/README.md, puis référentiels
-npm run db:demo        # recharge les données fictives (03, 05), les profils de démo, les référentiels, puis 27 à 38
+npm run db:init        # base neuve : tous les scripts de 01 à 39, dans l'ordre de sql/README.md, puis référentiels
+npm run db:demo        # recharge les données fictives (03, 05), les profils de démo, les référentiels, puis 27 à 39
 npm run db:4dec        # mise en ligne du 4 décembre (04, 06b, 02, 15 à 26, 25)
 npm run db:6dec        # scripts 27 à 35 (WhatsApp, retours, relance, premier accès, double authentification...)
 npm run db:8dec        # scripts 36 et 37 (demandes de suppression, silence à l'inscription)
-npm run db:9dec        # scripts 37 et 38 (silence à l'inscription, suivi à partir du premier passage au centre)
+npm run db:9dec        # scripts 37 à 39 (silence à l'inscription, suivi à partir du premier passage au centre, mot de passe oublié)
 npm run db:sql -- ../sql/38_suivi_premier_passage.sql   # un ou plusieurs fichiers au choix
 npm run db:reference   # calendrier PEV, tables OMS, vitamine A / déparasitage
 npm run gerson:check   # 3 enfants de test et docs/verification_gerson_20nov.md

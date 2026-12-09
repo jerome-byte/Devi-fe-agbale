@@ -42,6 +42,7 @@ from .famille import router_app as router_famille_app
 from .famille import router_public as router_famille
 from .hors_centre import router as router_hors_centre
 from .journal import journaliser
+from .mot_de_passe_oublie import router as router_mot_de_passe_oublie
 from .relance import (
     Appels,
     enregistrer_permission,
@@ -140,6 +141,7 @@ app.include_router(router_app)
 app.include_router(router_annonces)
 app.include_router(router_comptes)
 app.include_router(router_connexion)
+app.include_router(router_mot_de_passe_oublie)
 app.include_router(router_hors_centre)
 app.include_router(router_famille_app)
 app.include_router(router_famille)

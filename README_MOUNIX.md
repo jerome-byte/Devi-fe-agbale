@@ -84,8 +84,9 @@ Les scripts `27` à `29` (WhatsApp, retours des familles, relance par appel) son
 | `sql/36_demandes_suppression.sql` | Table `demandes_suppression` et fonction `demander_suppression()` pour la page publique `/suppression-donnees` (8 décembre) |
 | `sql/37_silence_inscription.sql` | Le jour de l'inscription, seule la bienvenue part ; les autres vocaux sont décalés au lendemain (8 décembre) |
 | `sql/38_suivi_premier_passage.sql` | Enfant inscrit par une garderie : pas de rappels de vaccin, d'acte, de croissance, de vitamine A ni de déparasitage avant son rattachement à un centre de santé (9 décembre) |
+| `sql/39_mot_de_passe_oublie.sql` | Table `reinitialisations_mdp` pour « Mot de passe oublié ? » (codes à 6 chiffres, gardés en empreinte) (9 décembre) |
 
-**Attention :** `db:6dec` s'arrête à 35. Passer ensuite 36, 37 et 38 : `npm run db:8dec` (36 et 37) puis `npm run db:sql -- ../sql/38_suivi_premier_passage.sql`, ou les trois dans le SQL Editor (option B), puis vérifier (plus bas).
+**Attention :** `db:6dec` s'arrête à 35. Passer ensuite 36 à 39 : `npm run db:8dec` (36 et 37) puis `npm run db:9dec` (37 à 39), ou les quatre dans le SQL Editor (option B), puis vérifier (plus bas).
 
 ### Option A : avec Node (recommandé)
 
@@ -108,7 +109,7 @@ SUPABASE_DB_URL="postgresql://postgres.<ref>:<mot-de-passe>@<hote-pooler>:5432/p
 
 ### Option B : dans le SQL Editor de Supabase
 
-Ouvrir chaque fichier, copier tout son contenu dans le SQL Editor, puis cliquer sur « Run ». Respecter l'ordre : `27`, `28`, `29`, `30`, `31`, `32`, `33`, `34`, `35`, puis `36`, `37` et `38`.
+Ouvrir chaque fichier, copier tout son contenu dans le SQL Editor, puis cliquer sur « Run ». Respecter l'ordre : `27`, `28`, `29`, `30`, `31`, `32`, `33`, `34`, `35`, puis `36`, `37`, `38` et `39`.
 
 ### Vérifier
 
@@ -146,6 +147,9 @@ select tgname from pg_trigger where tgname = 'silence_inscription';
 
 -- Suivi à partir du premier passage au centre (script 38) : doit renvoyer une ligne.
 select tgname from pg_trigger where tgname = 'suivi_premier_passage';
+
+-- Mot de passe oublié (script 39) : doit afficher reinitialisations_mdp, pas null.
+select to_regclass('public.reinitialisations_mdp') as reinitialisations_mdp;
 ```
 
 ### Si les données existent mais ne s'affichent pas
@@ -291,6 +295,7 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
    - en pilotage, ouvrir Comptes et créer un compte agent avec une vraie adresse e-mail ;
    - l'e-mail d'invitation doit arriver avec le mot de passe provisoire (regarder aussi dans les spams) ;
    - se connecter avec ce compte : l'application demande de choisir un nouveau mot de passe (10 caractères au moins, des lettres et des chiffres).
+   - **mot de passe oublié** : sur la page de connexion, « Mot de passe oublié ? », entrer l'adresse du compte ; le code à 6 chiffres arrive par e-mail ; le saisir avec un nouveau mot de passe ; « Mot de passe changé » s'affiche ; se connecter avec le nouveau mot de passe (la double authentification est toujours demandée). Avec une adresse sans compte, l'écran dit la même chose et aucun e-mail ne part.
 3. **Double authentification** :
    - pour **chaque rôle** (pilotage, agent de santé, éducatrice), se connecter avec un compte ;
    - un compte neuf : après le changement du mot de passe, l'application propose deux choix : QR code à scanner avec Google Authenticator, Microsoft Authenticator ou une application équivalente, **ou** code à 6 chiffres reçu par e-mail ;

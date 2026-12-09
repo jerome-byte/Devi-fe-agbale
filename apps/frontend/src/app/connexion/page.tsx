@@ -8,6 +8,7 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { LogoMarque } from "@/components/logo";
 import { ACCUEIL, LIBELLE_ROLE } from "@/components/shell/nav";
 import { EtapesSecurite } from "@/components/etapes-connexion";
+import { MotDePasseOublie } from "@/components/mot-de-passe-oublie";
 import { EMAILS_DEMO, etapesConnexion, etapesFinies, seConnecter, seDeconnecter, type EtapesConnexion } from "@/lib/base";
 import { COMPTES_DEMO, useStore } from "@/lib/store";
 import type { Role, Session } from "@/lib/types";
@@ -38,6 +39,9 @@ function ConnexionParEspace() {
   const [visible, setVisible] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
+  // « Mot de passe oublié ? » (sql/39) : écran ouvert, puis message après le changement.
+  const [oubli, setOubli] = useState(false);
+  const [avis, setAvis] = useState<string | null>(null);
   // Mot de passe accepté, mais code, nouveau mot de passe ou double authentification à faire.
   const [enCours, setEnCours] = useState<{ session: Session; etapes: EtapesConnexion } | null>(null);
 
@@ -59,12 +63,14 @@ function ConnexionParEspace() {
     setMotDePasse("");
     setVisible(false);
     setErreur(null);
+    setAvis(null);
   };
 
   const valider = async (e: FormEvent) => {
     e.preventDefault();
     if (!choisi) return;
     setErreur(null);
+    setAvis(null);
     setEnvoi(true);
     try {
       const session = await seConnecter(email, motDePasse);
@@ -95,6 +101,23 @@ function ConnexionParEspace() {
           setEnCours(null);
           void seDeconnecter();
           choisir(null);
+        }}
+      />
+    );
+  }
+
+  if (oubli) {
+    return (
+      <MotDePasseOublie
+        emailInitial={email}
+        onRetour={(fait) => {
+          setOubli(false);
+          setErreur(null);
+          if (fait) {
+            setEmail(fait.email);
+            setMotDePasse("");
+            setAvis("Mot de passe changé. Connectez-vous avec le nouveau mot de passe.");
+          }
         }}
       />
     );
@@ -188,6 +211,20 @@ function ConnexionParEspace() {
             </button>
           </span>
         </label>
+        <div className="-mt-2 flex justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              setErreur(null);
+              setAvis(null);
+              setOubli(true);
+            }}
+            className="text-[0.85rem] font-medium text-brand-fg underline-offset-2 hover:underline"
+          >
+            Mot de passe oublié ?
+          </button>
+        </div>
+        {avis && <p className="rounded-md border border-ok/30 bg-ok-soft px-3 py-2 text-[0.88rem] text-ok">{avis}</p>}
         {erreur && <p className="rounded-md border border-danger/20 bg-danger-soft px-3 py-2 text-[0.88rem] text-danger">{erreur}</p>}
         <button type="submit" disabled={envoi} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-md bg-primary-600 font-semibold text-white transition hover:bg-primary-700 disabled:opacity-60">
           <LockKeyhole size={17} /> {envoi ? "Connexion…" : "Se connecter"}

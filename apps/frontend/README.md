@@ -28,7 +28,7 @@ Si Jérôme régénère les audios ou si Gerson met à jour le calendrier, il su
 | Route | Pour qui | Ce qu'on y fait |
 |---|---|---|
 | `/` | Jury, public | Présentation du projet, vocaux à écouter |
-| `/connexion` | Tous | Choix de l'espace (agent, éducatrice, pilotage), puis e-mail et mot de passe ; changement du mot de passe provisoire au premier accès ; double authentification (QR code d'une application d'authentification, ou code par e-mail) ; connexion bloquée 15 minutes après 5 essais ratés |
+| `/connexion` | Tous | Choix de l'espace (agent, éducatrice, pilotage), puis e-mail et mot de passe ; changement du mot de passe provisoire au premier accès ; double authentification (QR code d'une application d'authentification, ou code par e-mail) ; connexion bloquée 15 minutes après 5 essais ratés ; « Mot de passe oublié ? » : code à 6 chiffres par e-mail, puis nouveau mot de passe |
 | `/agent` | Agent | Liste priorisée : à appeler, vaccins du jour, 7 jours, réponses 1 / 2 |
 | `/inscription` | Agent, éducatrice | Inscription en 3 écrans (7 centres et leurs quartiers), QR, calendrier ; « Accord de la mère » obligatoire (vocal de consentement en éwé, texte, case à cocher) ; l'agent voit les dossiers qui ressemblent (anti-doublon) ; la famille reçoit la bienvenue puis le carnet en PDF sur WhatsApp |
 | `/scan` | Agent, éducatrice | Scan caméra (html5-qrcode), saisie du code, cartes de démo ; « Carte perdue » (recherche par téléphone) ; enfant d'un autre centre ou inscrit par une garderie : accès de 12 heures avec un motif, puis transfert ou « Rattacher à mon centre » depuis son carnet |
@@ -52,7 +52,7 @@ Le bouton « Parcours de démo » (barre latérale ou en haut sur mobile) ouvre 
 ```
 src/
 ├── app/                 pages (App Router), groupe (app) = écrans connectés
-│   └── api/             routes serveur : backend (relais vers FastAPI), connexion, code-email, mot-de-passe
+│   └── api/             routes serveur : backend (relais vers FastAPI), connexion, code-email, mot-de-passe, mot-de-passe-oublie
 ├── components/          interface : coquille, carnet, téléphone WhatsApp, lecteur audio, courbe OMS
 ├── data/                fichiers générés par sync-voix (ne pas modifier à la main)
 └── lib/

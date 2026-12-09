@@ -26,14 +26,16 @@ Tous sont rejouables.
 | `36_demandes_suppression.sql` | Demandes de suppression des données envoyées depuis `/suppression-donnees` (`npm run db:8dec`) |
 | `37_silence_inscription.sql` | Le jour de l'inscription, la maman ne reçoit que la bienvenue ; les messages des règles (acte, nutrition…) partent le lendemain à leur heure (8 déc.). Rejouer aussi `04_rules.sql` (pesée comptée depuis l'inscription) et `06b_demo_envoi.sql` |
 | `38_suivi_premier_passage.sql` | Le suivi de santé commence au premier passage au centre : pour un enfant inscrit par une garderie (sans centre), pas de rappels de vaccin, « vaccin manqué », acte, croissance, vitamine A ni déparasitage ; après son rattachement, pas de « vaccin manqué » pour un vaccin dû avant (9 déc.) |
+| `39_mot_de_passe_oublie.sql` | « Mot de passe oublié ? » : table `reinitialisations_mdp` (code à 6 chiffres par e-mail, gardé en empreinte, 15 minutes, 5 essais), lue et écrite par le backend seulement (9 déc.) |
 | `controles.sql` | Contrôles après une installation ou une mise en ligne (ne modifie rien) |
 
-**9 décembre :** `37` et `38` sont dans `db:init` et `db:demo` ; `npm run db:9dec` passe les deux. Dans le SQL Editor : `36`, puis `37`, puis `38`, après `04_rules.sql` et `06b_demo_envoi.sql`. Vérifier :
+**9 décembre :** `37`, `38` et `39` sont dans `db:init` et `db:demo` ; `npm run db:9dec` passe les trois. Dans le SQL Editor : `36`, puis `37`, `38` et `39`, après `04_rules.sql` et `06b_demo_envoi.sql`. Vérifier :
 
 ```sql
 select to_regclass('public.demandes_suppression');                      -- pas null
 select tgname from pg_trigger where tgname = 'silence_inscription';     -- une ligne
 select tgname from pg_trigger where tgname = 'suivi_premier_passage';   -- une ligne
+select to_regclass('public.reinitialisations_mdp');                     -- pas null
 ```
 
 ### Mise en ligne du 4 décembre (base en ligne : `01` à `14` déjà passés)
@@ -70,7 +72,7 @@ npm run db:init
 ```
 
 Ordre appliqué : `01`, `02`, `04`, `03`, `05`, `05b`, `06b`, `07b`, `06`, `07`, `08`, `10` à `24`,
-`26` à `29`, `02` à nouveau, `25`, `30` à `38`, puis `scripts/load-reference.mjs` (référentiels de `donnees_sante/` et
+`26` à `29`, `02` à nouveau, `25`, `30` à `39`, puis `scripts/load-reference.mjs` (référentiels de `donnees_sante/` et
 recalcul des z-scores). `npm run db:reference` recharge seulement les référentiels.
 
 ### Rattrapage des alertes de croissance (21 nov.)

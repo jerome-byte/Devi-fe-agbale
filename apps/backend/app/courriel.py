@@ -207,3 +207,46 @@ async def envoyer_code_2fa(settings: Settings, destinataire: str, nom: str, code
 </body></html>"""
     await asyncio.to_thread(_envoyer, settings, destinataire, sujet, texte, html)
     log.info("code 2FA envoyé à %s", destinataire)
+
+
+async def envoyer_code_reinitialisation(
+    settings: Settings, destinataire: str, nom: str, code: str, minutes: int = 15
+) -> None:
+    """Code à 6 chiffres pour choisir un nouveau mot de passe (« Mot de passe oublié ? »).
+
+    Lève CourrielNonConfigure si rien n'est réglé, ou smtplib.SMTPException / OSError (dont EchecEnvoi).
+    """
+    if not settings.courriel_configure:
+        raise CourrielNonConfigure("ni l'API Gmail (GMAIL_*) ni le SMTP (SMTP_*) ne sont configurés")
+
+    lien = settings.app_url.rstrip("/") + "/connexion"
+    sujet = "Devi fe agbale : code pour changer votre mot de passe"
+    lignes = [
+        f"Bonjour {nom},",
+        "",
+        "Vous avez demandé à changer votre mot de passe. Voici votre code :",
+        "",
+        code,
+        "",
+        f"Il est valable {minutes} minutes et ne peut servir qu'une fois.",
+        f"Entrez-le sur la page de connexion ({lien}), dans « Mot de passe oublié ? », puis choisissez votre nouveau mot de passe.",
+        "",
+        "Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.",
+        "Ne transmettez ce code à personne.",
+        "",
+        PIED_TEXTE,
+    ]
+    texte = "\n".join(lignes)
+    html = f"""<!doctype html>
+<html lang="fr"><body style="font-family:Arial,sans-serif;color:#14211b;line-height:1.5">
+<p>Bonjour {escape(nom)},</p>
+<p>Vous avez demandé à changer votre mot de passe. Voici votre code :</p>
+<p style="font-size:30px;font-weight:bold;letter-spacing:6px;background:#f1f5f2;padding:12px 18px;border-radius:8px;display:inline-block">{escape(code)}</p>
+<p>Il est valable <strong>{minutes} minutes</strong> et ne peut servir qu'une fois.
+Entrez-le sur <a href="{escape(lien)}">la page de connexion</a>, dans « Mot de passe oublié ? », puis choisissez votre nouveau mot de passe.</p>
+<p>Si vous n'avez rien demandé, ignorez ce message : votre mot de passe ne change pas.</p>
+<p style="color:#5b6b63;font-size:13px">Ne transmettez ce code à personne.</p>
+{PIED_HTML}
+</body></html>"""
+    await asyncio.to_thread(_envoyer, settings, destinataire, sujet, texte, html)
+    log.info("code de réinitialisation envoyé à %s", destinataire)

@@ -17,7 +17,7 @@ La base doit avoir tous les scripts de `sql/`, dans l'ordre de `sql/README.md` (
 1. Ouvrir le projet sur supabase.com, puis **SQL Editor > New query**.
 2. Coller le contenu de `sql/05b_whatsapp.sql`, cliquer sur **Run**.
 3. Recommencer avec `sql/06b_demo_envoi.sql`, puis `sql/07b_app.sql`.
-4. Puis `27` à `29` (fenêtre de 24 h, retours des familles, relance par appel), `30` à `35` (premier accès, double authentification, espace famille, annonces enregistrées), `36` (demandes de suppression), `37` (silence à l'inscription) et `38` (enfant de garderie : suivi au premier passage au centre).
+4. Puis `27` à `29` (fenêtre de 24 h, retours des familles, relance par appel), `30` à `35` (premier accès, double authentification, espace famille, annonces enregistrées), `36` (demandes de suppression), `37` (silence à l'inscription), `38` (enfant de garderie : suivi au premier passage au centre) et `39` (mot de passe oublié).
 
 Tous les scripts peuvent être relancés sans risque.
 
