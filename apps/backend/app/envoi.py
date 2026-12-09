@@ -16,9 +16,9 @@ from datetime import UTC, datetime
 from psycopg_pool import AsyncConnectionPool
 
 from .audio import MODELE_ENREGISTRE, vocal_annonce
+from .cartes import envoyer_carte_et_carnet
 from .catalogue import Audio, AudioIntrouvable, Catalogue
 from .config import Settings, chiffres, condition_destinataire
-from .liens import envoyer_carnet
 from .whatsapp import FENETRE_FERMEE, ClientWhatsApp, ErreurWhatsApp
 
 log = logging.getLogger("devi.envoi")
@@ -36,8 +36,8 @@ DU_JOUR = ["J-2", "J-1", "J0"]
 # Un message déjà invité n'est repris que lorsque la fenêtre est rouverte.
 # Marge de 5 minutes sur les 24 h : un envoi accepté de justesse peut être refusé à la remise.
 SQL_PROCHAIN = r"""
-select m.id, m.child_id, m.scheduled_for, m.template_code, m.annonce_id, m.attempts,
-       g.id as guardian_id, g.phone, c.first_name, hc.name as centre,
+select m.id, m.child_id, m.scheduled_for, m.template_code, m.annonce_id, m.attempts, g.phone, c.first_name,
+       hc.name as centre,
        coalesce(w.last_inbound_at > now() - interval '23 hours 55 minutes', false) as fenetre_ouverte,
        case when w.last_invitation_at > coalesce(w.last_inbound_at, '-infinity')
              and w.last_invitation_at >= now() - make_interval(hours => %(retard_h)s)
@@ -46,7 +46,7 @@ from messages m
 join children c on c.id = m.child_id
 left join health_centers hc on hc.id = c.center_id
 join lateral (
-  select g.id, g.phone, regexp_replace(g.phone, '\D', '', 'g') as chiffres from guardians g
+  select g.phone, regexp_replace(g.phone, '\D', '', 'g') as chiffres from guardians g
   where (m.guardian_id is not null and g.id = m.guardian_id)
      or (m.guardian_id is null and g.child_id = m.child_id and g.is_primary)
   limit 1
@@ -213,8 +213,6 @@ async def envoyer_lot(
             )
             if ligne["template_code"] == "WELCOME":
                 # La fenêtre de 24 h est ouverte puisque la bienvenue vient de partir.
-                await envoyer_carnet(
-                    conn, client, settings, ligne["child_id"], ligne["guardian_id"], ligne["first_name"], telephone
-                )
+                await envoyer_carte_et_carnet(conn, client, ligne["child_id"], telephone)
 
     return rapport

@@ -56,6 +56,8 @@ ifaddr==0.2.0
     # via aioice
 opentelemetry-api==1.45.2
     # via fastapi
+pillow==13.0.0
+    # via devi-backend
 psycopg==3.3.9
     # via devi-backend
 psycopg-binary==3.3.9 ; implementation_name != 'pypy'
