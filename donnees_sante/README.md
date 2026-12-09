@@ -35,6 +35,7 @@ et **`INTEGRATION_DEV.md`** (contrats, vues, parcours, WhatsApp).
 - **Mêmes règles de croissance partout**, exactement celles de `regles_croissance.md` (1 mois minimum, une ligne entière de z, seuils −2 et −3).
 - **Inscription d'un enfant déjà né depuis un moment** : permettre de saisir les vaccins déjà faits (avec leur date, d'après le carnet papier). Sinon l'enfant apparaît « en retard » dès son inscription et déclenche des relances par erreur.
 - **Jamais de diagnostic** dans l'application : seulement « normal », « à surveiller » ou « à orienter ».
+- **Courbes réservées à l'agent de santé** (7 décembre) : l'éducatrice saisit la pesée du mois, sans voir la courbe ni le statut de croissance.
 - **Envoi WhatsApp** : la base (Cherif) décide quel message part et quand ; le backend (Blaise) l'envoie et enregistre la réponse. Détail dans `voix/README_voix.md`, partie « Circuit d'un message ».
 - **Uniquement des enfants fictifs.**
 

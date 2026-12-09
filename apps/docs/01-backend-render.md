@@ -12,13 +12,14 @@ Durée : 20 minutes environ.
 
 ## Étape 1 : préparer la base
 
-Les scripts de Cherif (`01_schema.sql`, `02_views.sql`, `04_rules.sql`, `03_seed_demo.sql`) doivent déjà être passés. Il reste trois petits scripts du backend.
+La base doit avoir tous les scripts de `sql/`, dans l'ordre de `sql/README.md` (du schéma `01` au `37`). Pour le backend, les plus importants :
 
 1. Ouvrir le projet sur supabase.com, puis **SQL Editor > New query**.
 2. Coller le contenu de `sql/05b_whatsapp.sql`, cliquer sur **Run**.
 3. Recommencer avec `sql/06b_demo_envoi.sql`, puis `sql/07b_app.sql`.
+4. Puis `27` à `29` (fenêtre de 24 h, retours des familles, relance par appel), `30` à `35` (premier accès, double authentification, espace famille, annonces enregistrées), `36` (demandes de suppression) et `37` (silence à l'inscription).
 
-Les trois scripts peuvent être relancés sans risque : ils n'ajoutent que des colonnes et des fonctions.
+Tous les scripts peuvent être relancés sans risque. Le `37` n'est dans aucun lanceur de `scripts/` : l'exécuter à la main.
 
 ## Étape 2 : récupérer la chaîne de connexion
 
@@ -62,8 +63,13 @@ Dans le même formulaire, section **Environment Variables**, ajouter :
 | `DESTINATAIRES_AUTORISES` | les numéros de l'équipe, chiffres seulement, indicatif compris, séparés par des virgules (ex. `22890112233,22891445566`) |
 | `ENVOI_INTERVALLE_S` | `30` |
 | `REGLES_INTERVALLE_S` | `3600` si la base n'a pas de pg_cron pour `run_rules`, sinon `0` |
+| `WHATSAPP_APP_SECRET` | la clé secrète de l'app Meta (guide 2, étape 7) : le webhook l'exige même en simulation |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | adresse et clé `service_role` de Supabase : création des comptes par le pilotage |
+| `APP_URL` | l'adresse publique de l'application (`https://devi-fe-agbale.vercel.app`, sans `/` final) : liens des e-mails et de l'espace famille |
+| `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `SMTP_UTILISATEUR` | e-mails d'invitation et de code (API Gmail : seule possible sur l'offre gratuite, voir `apps/backend/README.md`) |
+| `ENVOI_HEURE_DEBUT`, `ENVOI_HEURE_FIN` | facultatif, `8` et `19` : heures d'envoi des messages automatiques (heure de Lomé) |
 
-`DESTINATAIRES_AUTORISES` est le garde-fou de la démo. Les 300 enfants du seed ont de faux numéros, et le backend n'écrit qu'aux numéros de cette liste. Vide, il écrirait à tout le monde.
+`DESTINATAIRES_AUTORISES` est le garde-fou de la démo. Les 300 enfants du seed ont de faux numéros, et le backend n'écrit qu'aux numéros de cette liste (avec `ENVOI_FAMILLES=false`, la valeur par défaut). Vide, il écrirait à tout le monde. `ENVOI_FAMILLES=true` ouvre l'envoi aux vraies familles, jamais aux enfants de démonstration : seulement après l'essai complet du guide 2.
 
 ## Étape 5 : réglages avancés
 
@@ -112,7 +118,9 @@ Pour le jour de la démo, deux solutions :
 | `Network is unreachable` vers Supabase | chaîne de connexion directe au lieu du Session pooler |
 | `function demo_envoyer does not exist` | `06b_demo_envoi.sql` n'a pas été passé |
 | `column "wa_message_id" does not exist` | `05b_whatsapp.sql` n'a pas été passé |
-| Messages en `failed` avec `pas d'audio pour le prénom` | l'enfant n'a pas un des 10 prénoms enregistrés par Jérôme |
+| Messages en `failed` avec `pas d'audio pour le prénom` | l'enfant n'a pas un des 10 prénoms enregistrés par Jérôme (ou son centre n'a pas de voix : seuls les 7 centres de la liste en ont) |
+| `function trg_silence_inscription does not exist`, ou plusieurs vocaux le jour de l'inscription | `37_silence_inscription.sql` n'a pas été passé |
+| E-mails : `Network is unreachable` ou délai dépassé | SMTP bloqué sur l'offre gratuite : passer par l'API Gmail |
 
 Les journaux sont dans l'onglet **Logs** du service.
 
@@ -126,4 +134,4 @@ uv lock
 uv export --no-dev --no-hashes --no-emit-project -o requirements.txt
 ```
 
-Puis committer `uv.lock` et `requirements.txt`.
+Puis committer `uv.lock` et `requirements.txt`. Dépendances ajoutées depuis le 6 décembre : `av` (conversion des annonces enregistrées), `aiortc` (appels WhatsApp), `pillow` et `segno` (carnet PDF et QR code envoyés après la bienvenue).

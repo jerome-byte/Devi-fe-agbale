@@ -1,8 +1,9 @@
 # ɖevi ƒe agbalẽ — Hack4Children 2026 (UNICEF Togo)
 
 > **Document historique : état au 22 novembre 2026.**
-> Pour l’état final, la répartition des tâches et la mise en ligne du 4 décembre, voir
-> **[`README_FINALE.md`](README_FINALE.md)**. Les guides techniques à jour sont
+> Pour l’état actuel (9 décembre), la répartition des tâches et les points encore ouverts, voir
+> **[`README_FINALE.md`](README_FINALE.md)** (section 9) ; mise en ligne des scripts 27 à 37 : [`README_MOUNIX.md`](README_MOUNIX.md).
+> Les ⏳ ci-dessous sont l’état au 22 novembre ; leur suite est indiquée entre crochets. Les guides techniques à jour sont
 > [`sql/README.md`](sql/README.md), [`INTEGRATION_DEV.md`](INTEGRATION_DEV.md) et
 > [`apps/backend/README.md`](apps/backend/README.md).
 
@@ -68,7 +69,7 @@ Ce qui a changé depuis la fusion des branches et ce qui reste pour la finale : 
 - ✅ Pages de connexion par rôle, pages Structures et Comptes du pilotage, nouveau logo, application installable sur téléphone
 - ✅ Scan QR corrigé et testé en ligne (garderie et centre de santé), flèche « Retour » sur les pages
 - ✅ Score de risque dans le Pilotage : carte « Enfants à risque élevé » et colonne par zone
-- ⏳ Reporté à la finale : audio du déparasitage (le message est créé par la règle R11, l'envoi échoue sans audio). Chaîne complète dans `docs/Plan_prototype_repartition_taches.pdf`, partie « Pour la finale (10 décembre) ».
+- ⏳ Reporté à la finale : audio du déparasitage (le message est créé par la règle R11, l'envoi échoue sans audio). Chaîne complète dans `docs/Plan_prototype_repartition_taches.pdf`, partie « Pour la finale (10 décembre) ». [Fait le 4 décembre : `rappel_deparasitage`, avec le prénom de l'enfant.]
 - ✅ Présentation PDF, à partir des captures et des notes préparées par Cherif
 - ✅ Dépôt officiel sur U-Events
 
@@ -78,8 +79,8 @@ Ce qui a changé depuis la fusion des branches et ce qui reste pour la finale : 
 - ✅ Espace agent : liste priorisée, scan QR, vaccin prérempli, pesée
 - ✅ Backend FastAPI sur Render : envoi WhatsApp, boutons de réponse 1 / 2, webhook. Il tourne en simulation : les messages s'affichent dans le téléphone simulé de l'application
 - ✅ Comptes de démonstration
-- ⏳ Brancher le vrai WhatsApp (Meta) dès que Meta lève le blocage du compte (voir « WhatsApp réel : bloqué par Meta ») : identifiants et jeton sur Render, webhook, `DESTINATAIRES_AUTORISES` = numéros de l'équipe, `WHATSAPP_MODE=live`, puis un essai complet. En attendant, la démo reste en simulation.Reporté à la finale 
-- ⏳ Essai sur un vrai téléphone Android : installation de l'application, scan d'une carte imprimée avec la caméra (Reporté à la finale .)
+- ⏳ Brancher le vrai WhatsApp (Meta) dès que Meta lève le blocage du compte (voir « WhatsApp réel : bloqué par Meta ») : identifiants et jeton sur Render, webhook, `DESTINATAIRES_AUTORISES` = numéros de l'équipe, `WHATSAPP_MODE=live`, puis un essai complet. En attendant, la démo reste en simulation. Reporté à la finale. [Envoi réel essayé avec le numéro de test de Meta : vocal et carnet en PDF reçus (captures du 9 décembre) ; reste le vrai numéro et le modèle approuvé.]
+- ⏳ Essai sur un vrai téléphone Android : installation de l'application, scan d'une carte imprimée avec la caméra (reporté à la finale). [Fait le 2 décembre.]
 
 ### Cherif Tenga — moteur de règles, données, tableau de bord
 - ✅ Modèle de données, 300 enfants fictifs, référentiels (calendrier PEV, OMS poids, taille et IMC, vitamine A)
@@ -100,6 +101,8 @@ Ce qui a changé depuis la fusion des branches et ce qui reste pour la finale : 
 - ✅ Répétition du parcours de démonstration en ligne, puis « Réinitialiser la démo » dans le menu du compte
 
 ## Voix en éwé (Jérôme) : terminé
+
+> Au 9 décembre : 31 messages, **232 audios**, 10 prénoms et **7 centres** de santé (détail dans `voix/README_voix.md`). Les chiffres ci-dessous sont ceux du 22 novembre.
 
 - Voix Meta MMS éwé réglée : dictionnaire de prononciation (prénoms, centres), pauses entre les phrases, vitesse 1,0.
 - 16 messages traduits et validés à l'écoute (`voix/catalogue_messages.xlsx`).

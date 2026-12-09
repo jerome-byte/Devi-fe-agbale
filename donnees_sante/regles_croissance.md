@@ -71,8 +71,9 @@ ligne est classé dans la catégorie la moins grave. L'allure de la courbe se li
 courbe qui croise une ligne de z (vers la médiane : bon signe ; en s'en éloignant : risque),
 une chute ou une montée brutale, une courbe plate.
 
-Dans l'application : l'agent de santé voit l'interprétation de l'OMS ; l'éducatrice voit la
-position du point et la conduite (à surveiller, à orienter). Les seuils d'action restent ceux
+Dans l'application : l'agent de santé voit les courbes et l'interprétation de l'OMS.
+L'éducatrice saisit la pesée du mois à la garderie, mais ne voit ni la courbe ni le statut
+de croissance (décision du 7 décembre : la croissance est suivie par l'agent de santé). Les seuils d'action restent ceux
 ci-dessus (−2, −3, IMC > +2). Le z-score suit la méthode de l'OMS (au-delà de ±3, pour les
 indicateurs de poids, l'écart entre les lignes 2 et 3 est prolongé) ; les lignes sont tracées
 à partir de L, M et S.

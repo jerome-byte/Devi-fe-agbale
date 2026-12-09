@@ -2,7 +2,7 @@
 
 De Jérôme, le 2 décembre 2026. Cette page répartit entre nous tout ce qui reste à faire avant la finale, et ce qui viendra pendant le pilote.
 
-La liste complète et détaillée est dans `docs/Reste_a_faire_finale.docx`. Le plan du prototype (`docs/Plan_prototype_repartition_taches.docx`) a été mis à jour le même jour.
+La liste complète et détaillée est dans `docs/Reste_a_faire_finale.docx`. Le plan du prototype (`docs/Plan_prototype_repartition_taches.docx`) a été mis à jour le même jour, puis le 9 décembre. **Les points encore ouverts relevés le 9 décembre sont en section 9.**
 
 ## 1. Comment on travaille
 
@@ -57,14 +57,16 @@ git pull origin master
 - [x] **Vocal du déparasitage et rappel de la vitamine A.** Audios générés le 4 décembre ; la base envoie maintenant `rappel_deparasitage` et `rappel_vitamine_a` (avec le prénom de l'enfant) au lieu de l'annonce de campagne (`apps/backend/app/catalogue.py`). Reste l'essai complet après le déploiement.
 - [x] **Voix des 7 centres de santé.** Fait le 4 décembre : audios générés et écoutés pour les 7 centres (Djidjolé avec la voix « Dzidzolé ») ; les 7 centres sont proposés à l'inscription, avec leurs quartiers ; plus de Bè-Kpota mis par défaut quand le centre n'est pas reconnu.
 - [ ] **Centre créé par le pilotage** (pour le pilote) : son nom n'a pas d'audio, donc ses rappels « veille » et « jour J » ne partent pas (jamais avec le nom d'un autre centre) ; à l'inscription, l'agent tape le quartier. Pour qu'il ait sa voix : une ligne dans `prononciation.json`, puis relancer la génération. Voix fabriquée à la demande mise de côté dans `_archive/voix_dynamique/`.
-- [x] **Nouveaux textes traduits et générés** (4 décembre) : nutrition par âge, annonces polio, paludisme et chaleur, appel vocal automatique, consentement, vitamine A. Reste `appel_menu` : la voix ne lit pas les chiffres 1, 2, 3 ; les écrire en éwé dans sa voix (`catalogue_messages.xlsx`), puis relancer la génération.
+- [x] **Nouveaux textes traduits et générés** (4 décembre) : nutrition par âge, annonces polio, paludisme et chaleur, appel vocal automatique, consentement, vitamine A. `appel_menu` généré le 7 décembre (`voix/audio/messages/appel_menu.ogg`) : reste à vérifier à l'écoute que les chiffres 1, 2, 3 sont bien dits.
+  - Reste `nutrition_suivi` (« Avez-vous pu le faire ? ») : pas encore d'audio, la règle R14 reste coupée.
+  - Audios présents mais non envoyés : `orientation` (10 fichiers, le vocal d'orientation automatique est retiré depuis le 4 décembre) et `consentement` (aucun code ne l'envoie ; le consentement reste à décider, section 7).
 - [ ] **Assistant WhatsApp qui répond en vocal aux questions fréquentes** (dossier), avec Cherif. Uniquement à partir de réponses validées par Gerson ; toute question médicale sérieuse va à l'agent.
 - [ ] **Inscription par la famille sur WhatsApp, en vocal** (dossier), avec Blaise : comprendre le prénom, la date de naissance et le centre dits par la mère ; un agent valide ensuite.
 
 ### Coordination
 - [ ] Choisir avec l'équipe, pour chaque point **(dossier)**, s'il est construit, montré en maquette ou présenté comme étape du pilote.
 - [ ] Préparer le pitch de 5 minutes et la démonstration en direct ; répétition générale avec toute l'équipe.
-- [ ] Supprimer la phrase isolée à la fin du plan du prototype (« le frontend ne lit pas directement cette table… »).
+- [x] Supprimer la phrase isolée à la fin du plan du prototype (« le frontend ne lit pas directement cette table… »). Fait le 9 décembre.
 
 - [x] **Mise en ligne le 2 décembre** : scripts `10` à `13` exécutés sur Supabase, version déployée sur Vercel et Render.
 - [x] **Ordre corrigé le 2 décembre** : `sql/14_accord_secours.sql` exécuté, version déployée (parents d'abord, secours avec leur accord). Remplacé le 4 décembre par la règle validée par Gerson : en urgence vitale, les secours d'abord.
@@ -84,12 +86,17 @@ git pull origin master
   - Reste l'essai réel : impossible avec le numéro de test américain ; il faut le vrai numéro et une limite d'envoi Meta d'au moins 2 000 destinataires par jour.
 - [x] **Vocaux du pilotage vers les mères.** Enregistrer dans l'application (démarrer, arrêter, minuteur, pré-écoute, recommencer, supprimer) ; brouillon validé par une deuxième personne ; ciblage par zone et tranche d'âge ; confirmation avec le nombre de familles ; journal des diffusions. Le backend convertit l'enregistrement (WebM/Opus) en OGG/Opus. Fait le 6 décembre (`sql/33_annonces_enregistrees.sql`, `apps/backend/app/audio.py`, page Annonces vocales).
 - [x] **Retours des mères par boutons** : « J'ai compris », « J'ai une question », « J'ai besoin d'aide ». « J'ai besoin d'aide » va à l'agent du centre de la mère, jamais au pilotage.
-  - Fait le 5 décembre : boutons après chaque vocal adressé à une famille (pas après les annonces de masse) ; question et demande d'aide arrivent à l'agent du centre (alerte, filtre « Demandes des mères », carte dans le dossier, « Traitée » noté au journal) ; table `family_requests` lisible seulement par cet agent (`sql/28_retours_familles.sql`).
-- [x] **Premier accès** : changement obligatoire du mot de passe provisoire ; invitation par e-mail. Fait le 6 décembre (`sql/30_premier_acces_double_auth.sql`, SMTP Gmail : variables `SMTP_*` et `APP_URL` du backend). Mot de passe provisoire valable 72 heures.
-- [x] **Double authentification (2FA)** : obligatoire pour les trois rôles (pilotage, agent de santé, éducatrice). Supabase Auth gère le TOTP ; la base vérifie que la session l'a passée. Depuis le 7 décembre, les comptes existants et les trois comptes de démonstration suivent le même processus : QR code à scanner à la prochaine connexion, puis code à 6 chiffres. Depuis le 7 décembre également, une personne qui ne veut pas installer d'application d'authentification peut recevoir son code à 6 chiffres par e-mail (`sql/35_code_email_2fa.sql`, SMTP Gmail). `sql/34_double_auth_tous.sql` applique `parametres.double_auth_roles = 'pilotage,agent,educatrice'` et retire l'exemption `profiles.sans_double_auth`.
+  - Fait le 5 décembre : boutons après les vocaux adressés à une famille ; question et demande d'aide arrivent à l'agent du centre (alerte, filtre « Demandes des mères », carte dans le dossier, « Traitée » noté au journal) ; table `family_requests` lisible seulement par cet agent (`sql/28_retours_familles.sql`).
+  - 9 décembre : liste fermée des vocaux qui ont ces boutons (`AVEC_RETOUR` dans `apps/backend/app/catalogue.py` et `apps/frontend/src/lib/voix.ts`) : rappels de vaccin, acte de naissance, pesée, croissance, dépistage, orientation, vitamine A, déparasitage, nutrition. **Pas de boutons** après la bienvenue (premier message, suivi du carnet en PDF), les réponses « je viens » / « empêchement », les annonces de masse (« 0 » pour se désabonner) ni les messages de l'appel vocal. « Vaccin manqué » garde ses boutons 1 / 2.
+- [x] **Premier accès** : changement obligatoire du mot de passe provisoire. Fait le 6 décembre (`sql/30_premier_acces_double_auth.sql`). Mot de passe provisoire valable 72 heures.
+- [ ] **Invitation par e-mail** : codée le 6 décembre (API Gmail `GMAIL_*` ou SMTP Gmail `SMTP_*`, et `APP_URL` du backend). Relevé le 9 décembre : Gmail refusait encore le mot de passe d'application en SMTP (`535-5.7.8 Username and Password not accepted`). Sur l'offre gratuite de Render, le SMTP est de toute façon bloqué : passer par l'API Gmail (`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, guide dans `apps/backend/README.md`). À cocher quand un e-mail réel est reçu ; d'ici là, ne pas présenter l'e-mail comme opérationnel. Sans e-mail, le pilotage transmet le mot de passe provisoire affiché à l'écran (le compte est créé quand même).
+- [x] **Double authentification (2FA)** : obligatoire pour les trois rôles (pilotage, agent de santé, éducatrice). Supabase Auth gère le TOTP ; la base vérifie que la session l'a passée. Depuis le 7 décembre, les comptes existants et les trois comptes de démonstration suivent le même processus : QR code à scanner à la prochaine connexion, puis code à 6 chiffres. Depuis le 7 décembre également, une personne qui ne veut pas installer d'application d'authentification peut recevoir son code à 6 chiffres par e-mail (`sql/35_code_email_2fa.sql`) : **cette option dépend de l'envoi d'e-mail, pas encore confirmé** (voir « Invitation par e-mail ») ; le QR code fonctionne. `sql/34_double_auth_tous.sql` applique `parametres.double_auth_roles = 'pilotage,agent,educatrice'` et retire l'exemption `profiles.sans_double_auth`.
 - [x] **Enfant reçu dans un autre centre** : accès au carnet par le scan, enregistré, et transfert du suivi entre centres. Fait le 6 décembre (`sql/31_acces_hors_centre.sql`) : accès de 12 heures avec un motif, noté au journal.
 - [x] **Espace famille** ouvert par un lien WhatsApp, avec la courbe et l'historique (dossier). Fait le 6 décembre (`sql/32_espace_famille.sql`) : l'agent l'envoie depuis le carnet, ou la famille écrit « carnet » au numéro du projet. Lien de 30 jours, remplacé par le suivant.
 - [x] **Réimpression de la carte** à partir du numéro de téléphone (dossier). Fait le 6 décembre : « Carte perdue » sur la page Scanner, recherche par numéro dans la liste des enfants ; chaque impression est notée au journal.
+- [x] **Carnet en PDF envoyé après la bienvenue** (9 décembre) : juste après le vocal de bienvenue, la famille reçoit sur WhatsApp un PDF `carnet-<code>.pdf` (carte de suivi recto verso, calendrier des vaccins, prochain rendez-vous dans la légende). `apps/backend/app/cartes.py`, appelé par `envoi.py`. Vu sur un vrai téléphone (captures du 9 décembre, numéro de test de Meta).
+- [x] **Pages légales pour Meta** (8 décembre) : `/confidentialite`, `/conditions` et `/suppression-donnees` avec un formulaire public de demande de suppression (`sql/36_demandes_suppression.sql`). Reste : vérifier que le script 36 est passé sur Supabase (section 9).
+- [x] **Silence à l'inscription** (8 décembre) : le jour de l'inscription, la famille ne reçoit que la bienvenue ; les autres vocaux sont décalés au lendemain, à leur heure (`sql/37_silence_inscription.sql`), et le backend envoie toujours la bienvenue en premier, jamais la nuit pour les messages automatiques (`envoi.py`). Reste : vérifier que le script 37 est passé sur Supabase (section 9).
 - [x] **Récapitulatif à 6 ans** pour l'entrée à l'école (dossier). Le contenu vient de Gerson. Page imprimable faite le 6 décembre (agent, à partir de 5 ans) : vaccins, croissance, dépistages. Contenu provisoire, à valider par Gerson.
 
 ## 6. Cherif : base, règles, tableau de bord, sécurité
@@ -116,6 +123,7 @@ git pull origin master
   - Fait le 3 décembre : vue `v_risque_enfants` (centre de l'agent) ; listes « À appeler en priorité » et « Enfants » classées par score, colonne « Risque ».
 - [x] **Anti-doublon entre garderie et centre de santé** : reconnaître le même enfant (prénom, date de naissance, téléphone de la mère) et compléter le dossier existant. L'agent tranche en cas de doute ; l'éducatrice ne voit jamais cet écran. Si les deux numéros diffèrent, garder les deux.
   - Fait le 3 décembre : `sql/18_doublons.sql`, `apps/backend/app/doublons.py` ; les trois critères concordent : dossier existant complété ; doute : fenêtre « Cet enfant est peut-être déjà inscrit » à l'inscription par l'agent, et carte « Doublons à vérifier » sur son accueil (inscriptions faites par l'éducatrice) ; dossiers réunis dans le plus ancien, deux numéros gardés, ancienne carte QR valable.
+  - **Faille relevée le 9 décembre, à corriger** : `dans_le_perimetre` (`doublons.py`) donne à l'agent, comme candidats, tous les enfants sans centre de santé, quelle que soit leur garderie ou leur district (prénom, date de naissance, sexe, garderie, 2 derniers chiffres du téléphone). Si les trois critères concordent, le dossier est même rattaché à son centre. Limiter les candidats aux garderies partenaires de son centre, ou à son district.
 - [x] **Confidentialité des annonces** : ciblage calculé par le serveur, au moins une vingtaine de familles par envoi, aucune donnée d'enfant dans un message de masse, désabonnement (répondre « 0 »), une à deux annonces par semaine au plus, journal (qui a enregistré, qui a validé, quand, combien de familles).
   - Fait le 3 décembre : `sql/19_annonces.sql`, `apps/backend/app/annonces.py`, page Annonces vocales (brouillon, validation par une autre personne, journal, écoutes) ; réponse « 0 » dans le webhook et dans le téléphone simulé. La validation à deux personnes exige **deux comptes `pilotage`** (même rôle global, par exemple `unicef@...` et `admin@...`).
 - [x] **Carte dans le tableau de bord** de pilotage.
@@ -154,3 +162,21 @@ Rien à coder : Gerson fournit les contenus et valide. Envoyez vos textes à Jé
 - [ ] Partenariats avec les opérateurs (Yas, Moov) pour les appels vocaux. Jérôme.
 - [ ] Conformité avec la loi togolaise de 2019 sur les données personnelles. Jérôme et Cherif.
 - [ ] Connexion à Wezou et au système national d'information sanitaire. Cherif et Blaise.
+
+## 9. Points ouverts relevés le 9 décembre
+
+Vérification du code et des documents faite le 9 décembre. À traiter avant la finale.
+
+- [ ] **Base Supabase : scripts 36 et 37.** Dans le SQL Editor :
+  ```sql
+  select to_regclass('public.demandes_suppression');                              -- null : exécuter sql/36_demandes_suppression.sql
+  select tgname from pg_trigger where tgname = 'silence_inscription';             -- aucune ligne : exécuter sql/37_silence_inscription.sql
+  ```
+  Sans le 36, la page `/suppression-donnees` (exigée par Meta) n'enregistre rien. Sans le 37, la famille peut recevoir plusieurs vocaux le jour de l'inscription.
+- [ ] **Lanceurs Node** (`scripts/package.json`) : le script 37 n'est dans aucun (`db:init`, `db:demo`, `db:6dec`, `db:8dec`). Sans effet si l'on exécute le SQL à la main ; à ajouter pour une base neuve.
+- [ ] **E-mail** : voir « Invitation par e-mail » (section 5). Sur Render gratuit, l'API Gmail ; en SMTP (local ou Render payant), un mot de passe d'application de 16 lettres créé sous le compte Google de `SMTP_UTILISATEUR`.
+- [ ] **Anti-doublon** : candidats hors du périmètre de l'agent (section 6). Cherif.
+- [ ] **WhatsApp réel** : la démo réelle utilise encore le numéro de test de Meta (+1 555…) et le modèle `hello_world`. À présenter comme « test Meta validé », pas comme numéro final, tant que le vrai numéro et le modèle approuvé manquent (section 5).
+- [ ] **Voix** : `nutrition_suivi` à enregistrer ou à retirer du périmètre ; `appel_menu` à écouter (section 4).
+- [ ] **Supprimer un enfant** : aucun écran ne le permet, il faut passer par SQL. À décider : écran pour le pilotage (erreur d'inscription, doublon), ou procédure SQL documentée.
+- [ ] **Lenteur à l'ouverture** : « Lecture des enfants : canceling statement due to statement timeout » vu le 9 décembre. Si l'erreur revient à chaque chargement, alléger la lecture des enfants ou les règles d'accès de la base (`sql/31_acces_hors_centre.sql` ajoute une recherche par ligne).

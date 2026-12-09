@@ -20,10 +20,19 @@ Tous sont rejouables.
 | `15` à `23` | Sécurité, journal, alertes, doublons, annonces, districts, spécialiste, tableau de bord, poids pour la taille |
 | `24_retrait_mere_relais.sql` | Retire la mère relais si l'ancien script avait été exécuté |
 | `25_reference_poids_taille.sql` | Tables OMS du poids pour la taille (comme `npm run db:reference`) |
+| `26_pilotage_global.sql` | Un seul rôle `pilotage`, global (anciens comptes `admin` fusionnés) ; rejouer ensuite `20` et `02` |
 | `27` à `29` | WhatsApp : fenêtre de 24 h, retours des familles par boutons, relance par appel |
+| `30` à `35` | Premier accès et double authentification (`30`, `34`, `35` : code par e-mail), enfant reçu dans un autre centre (`31`), espace famille (`32`), annonces enregistrées au micro (`33`) ; `npm run db:6dec` |
 | `36_demandes_suppression.sql` | Demandes de suppression des données envoyées depuis `/suppression-donnees` (`npm run db:8dec`) |
 | `37_silence_inscription.sql` | Le jour de l'inscription, la maman ne reçoit que la bienvenue ; les messages des règles (acte, nutrition…) partent le lendemain à leur heure (8 déc.). Rejouer aussi `04_rules.sql` (pesée comptée depuis l'inscription) et `06b_demo_envoi.sql` |
 | `controles.sql` | Contrôles après une installation ou une mise en ligne (ne modifie rien) |
+
+**9 décembre :** `37_silence_inscription.sql` n'est dans aucun lanceur Node (`db:init`, `db:demo`, `db:6dec`, `db:8dec`) : l'exécuter dans le SQL Editor, après `04_rules.sql` et `06b_demo_envoi.sql`. Vérifier que 36 et 37 sont passés :
+
+```sql
+select to_regclass('public.demandes_suppression');                    -- pas null
+select tgname from pg_trigger where tgname = 'silence_inscription';   -- une ligne
+```
 
 ### Mise en ligne du 4 décembre (base en ligne : `01` à `14` déjà passés)
 
@@ -59,8 +68,9 @@ npm run db:init
 ```
 
 Ordre appliqué : `01`, `02`, `04`, `03`, `05`, `05b`, `06b`, `07b`, `06`, `07`, `08`, `10` à `24`,
-`26` à `29`, `02` à nouveau, `25`, puis `scripts/load-reference.mjs` (référentiels de `donnees_sante/` et
+`26` à `29`, `02` à nouveau, `25`, `30` à `36`, puis `scripts/load-reference.mjs` (référentiels de `donnees_sante/` et
 recalcul des z-scores). `npm run db:reference` recharge seulement les référentiels.
+`37_silence_inscription.sql` n'y est pas : l'exécuter ensuite (`npm run db:sql -- ../sql/37_silence_inscription.sql`).
 
 ### Rattrapage des alertes de croissance (21 nov.)
 
@@ -216,8 +226,9 @@ Rejouable. À exécuter avant le déploiement du backend.
 - `27` : table `whatsapp_contacts` (dernier message reçu de chaque numéro, dernière invitation).
   Hors de la fenêtre de 24 h, le backend envoie le modèle d'invitation approuvé par Meta ; le
   vocal part quand la famille répond. Table réservée au backend (aucune lecture par l'application) ;
-- `28` : boutons « J'ai compris », « J'ai une question », « J'ai besoin d'aide » après chaque
-  vocal d'information (`messages.feedback`). Une question ou une demande d'aide crée une ligne
+- `28` : boutons « J'ai compris », « J'ai une question », « J'ai besoin d'aide » après les
+  vocaux qui demandent quelque chose à la famille (`messages.feedback` ; liste `AVEC_RETOUR` du
+  backend depuis le 9 décembre : pas sous la bienvenue ni sous les annonces). Une question ou une demande d'aide crée une ligne
   `family_requests`, lue seulement par l'agent du centre de l'enfant (ni l'éducatrice, ni le
   pilotage). L'action « demande » s'ajoute au journal ;
 - `29` : autorisation d'appel de chaque famille et état de l'appel de relance
@@ -305,9 +316,9 @@ a été supprimée le 4 décembre, comme décidé le 2 décembre.
 
 ### Remise à zéro de la démo (avant une répétition)
 
-`09_reset_demo.sql` supprime les annonces vocales du pilotage et les vocaux
-d'orientation de la garderie : les deux seules familles de messages créées en
-dehors du seed. Il ne touche ni aux enfants, ni aux rendez-vous, ni aux alertes.
+`09_reset_demo.sql` supprime les annonces vocales du pilotage et les anciens vocaux
+d'orientation (plus créés depuis le 4 décembre) : les deux seules familles de messages
+créées en dehors du seed. Il ne touche ni aux enfants, ni aux rendez-vous, ni aux alertes.
 Rejouer ensuite `05_demo.sql` (`npm run db:sql -- ../sql/05_demo.sql`) pour
 recaler Kossi sur la date du jour : il le replace à 96 jours avec un
 rendez-vous à J+2 et efface ses messages.
@@ -339,7 +350,7 @@ rendez-vous à J+2 et efface ses messages.
   Akosiwa, Komi, Sena, Abla, Mawuli).
 - Tous les messages partent en **WhatsApp** (`MISSED_3` inclus).
 - **RLS activée** sur toutes les tables (politiques par rôle à écrire avec Blaise).
-- `messages.audio_url` reste **vide** : le backend résout l'audio dans le catalogue.
+- `messages.audio_url` reste **vide** : le backend résout l'audio dans le catalogue (depuis, il y écrit le chemin du `.ogg` envoyé).
 - Une **stagnation** met le statut à `a_surveiller` (et non `normal`).
 - `run_rules` produit aussi **pesée**, **croissance**, **vitamine A** et
   **déparasitage**.
@@ -378,8 +389,10 @@ rendez-vous à J+2 et efface ses messages.
 
 ## Tableau de bord
 
-- `lib/dashboard.ts` lit les vues `v_*` ; `app/dashboard/page.tsx` compose l'écran.
-- `v_message_log` alimente l'écran `/journal` (vue de démonstration, prénoms fictifs).
+- `apps/frontend/src/lib/pilotage.ts` lit les vues agrégées `v_*` ; l'écran est
+  `apps/frontend/src/app/(app)/pilotage/page.tsx` (`/pilotage`).
+- Le journal des messages de l'agent (`/messages`) lit la table `messages` sous RLS ; `v_message_log`
+  reste réservée au serveur.
 - Variables : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 - Le rôle pilotage ne lit pas les tables nominatives des enfants (`children`, `guardians`,
   `appointments`, `weigh_ins`, `messages`, `alerts`) ; il lit les vues agrégées, les structures,
@@ -387,7 +400,7 @@ rendez-vous à J+2 et efface ses messages.
 
 ## Audio
 
-Les audios sont dans `voix/audio/messages/` (99 `.ogg`), décrits par
+Les audios sont dans `voix/audio/messages/` (232 `.ogg` au 9 décembre), décrits par
 `index_messages.json`. La correspondance entre `template_code` et `id` du catalogue
 est dans `voix/README_voix.md`. La convention `.mp3` de la première version est
 abandonnée : le chemin réel vient du champ `ogg` du catalogue.
@@ -396,6 +409,6 @@ abandonnée : le chemin réel vient du champ `ogg` du catalogue.
 
 - Vérification des calculs par Gerson sur 3 enfants de test (20 nov.), avec poids
   **et taille** pour couvrir les trois indicateurs.
-- Rappels vitamine A et déparasitage : calendrier chargé, messages à brancher.
+- Rappels vitamine A et déparasitage : branchés le 4 décembre (`rappel_vitamine_a`, `rappel_deparasitage`).
 - Régénérer le seed juste avant les captures et la démo :
   `python seed/generate_seed.py` puis `npm run db:init`.

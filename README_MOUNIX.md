@@ -10,6 +10,15 @@ Cette mise à jour ajoute :
 - le récapitulatif à 6 ans ;
 - les annonces vocales enregistrées au micro par le pilotage.
 
+Ajouts des 8 et 9 décembre :
+
+- les pages légales pour Meta (`/confidentialite`, `/conditions`, `/suppression-donnees` avec un formulaire de demande de suppression, script 36) ;
+- le silence à l'inscription : le jour même, seule la bienvenue part (script 37) ;
+- le carnet de l'enfant en PDF (carte recto verso et calendrier des vaccins), envoyé sur WhatsApp juste après la bienvenue ;
+- les boutons « J'ai compris / J'ai une question / J'ai besoin d'aide » seulement sous les vocaux qui demandent quelque chose à la famille (pas sous la bienvenue).
+
+Ce qui reste ouvert au 9 décembre est listé dans `README_FINALE.md`, section 9.
+
 Suivre les étapes **dans l'ordre** : la base d'abord, puis le backend, puis le frontend. Si le frontend part avant la base, plus personne ne pourra se connecter : la connexion lit la fonction `etat_session`, créée par le script 30.
 
 ---
@@ -72,6 +81,10 @@ Les scripts `27` à `29` (WhatsApp, retours des familles, relance par appel) son
 | `sql/33_annonces_enregistrees.sql` | Table `annonces_audio`, tranche d'âge des annonces, nouvelle fonction `familles_cibles` |
 | `sql/34_double_auth_tous.sql` | Double authentification pour pilotage, agent et éducatrice ; retrait de l'exemption des comptes de démo |
 | `sql/35_code_email_2fa.sql` | Code à 6 chiffres par e-mail comme alternative au QR code : table `sessions_2fa`, `session_autorisee()` accepte une session vérifiée par e-mail |
+| `sql/36_demandes_suppression.sql` | Table `demandes_suppression` et fonction `demander_suppression()` pour la page publique `/suppression-donnees` (8 décembre) |
+| `sql/37_silence_inscription.sql` | Le jour de l'inscription, seule la bienvenue part ; les autres vocaux sont décalés au lendemain (8 décembre) |
+
+**Attention :** `db:6dec` s'arrête à 35 et le 37 n'est dans aucun lanceur (`db:init`, `db:demo`, `db:8dec`). Exécuter 36 et 37 dans le SQL Editor (option B), puis vérifier (plus bas).
 
 ### Option A : avec Node (recommandé)
 
@@ -94,7 +107,7 @@ SUPABASE_DB_URL="postgresql://postgres.<ref>:<mot-de-passe>@<hote-pooler>:5432/p
 
 ### Option B : dans le SQL Editor de Supabase
 
-Ouvrir chaque fichier, copier tout son contenu dans le SQL Editor, puis cliquer sur « Run ». Respecter l'ordre : `27`, `28`, `29`, `30`, `31`, `32`, `33`, `34`, `35`.
+Ouvrir chaque fichier, copier tout son contenu dans le SQL Editor, puis cliquer sur « Run ». Respecter l'ordre : `27`, `28`, `29`, `30`, `31`, `32`, `33`, `34`, `35`, puis `36` et `37`.
 
 ### Vérifier
 
@@ -123,6 +136,12 @@ select column_name from information_schema.columns
 
 -- Code e-mail (script 35) : la table existe ; elle se remplit à la connexion.
 select to_regclass('public.sessions_2fa') as sessions_2fa;
+
+-- Demandes de suppression (script 36) : doit afficher demandes_suppression, pas null.
+select to_regclass('public.demandes_suppression') as demandes_suppression;
+
+-- Silence à l'inscription (script 37) : doit renvoyer une ligne.
+select tgname from pg_trigger where tgname = 'silence_inscription';
 ```
 
 ### Si les données existent mais ne s'affichent pas
@@ -169,6 +188,8 @@ Dans Supabase, ouvrir Authentication > Multi-Factor (ou Sign In / Providers, sel
 
 Il sert aux e-mails d'invitation, de nouveau mot de passe provisoire et de code à 6 chiffres pour la double authentification par e-mail. Utiliser une adresse Gmail dédiée au projet plutôt qu'une adresse personnelle.
 
+**État au 9 décembre : l'envoi d'e-mail n'est pas encore confirmé.** L'essai en SMTP a été refusé par Gmail (`535-5.7.8`). Et sur l'offre gratuite de Render, le SMTP est bloqué (ports 25, 465, 587) : il faut l'**API Gmail** (`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`), décrite dans `apps/backend/README.md`. Le mot de passe d'application ci-dessous ne sert qu'au SMTP (backend en local, ou Render payant). Tant qu'aucun e-mail n'est reçu, le pilotage transmet le mot de passe provisoire affiché à l'écran, et la double authentification se fait par QR code.
+
 1. Se connecter au compte Google qui enverra les e-mails.
 2. Ouvrir Compte Google > Sécurité, puis activer la **validation en deux étapes**. Le mot de passe d'application n'existe pas sans elle.
 3. Ouvrir Compte Google > Sécurité > **Mots de passe des applications** (ou aller directement sur `myaccount.google.com/apppasswords`).
@@ -199,11 +220,13 @@ Dans Render, ouvrir le service backend, puis l'onglet Environment.
 
 `APP_URL` est indispensable : c'est l'adresse mise dans les e-mails (page de connexion) et dans les liens de l'espace famille envoyés sur WhatsApp. Laissée à `http://localhost:3000`, elle donnerait aux familles un lien qui ne marche pas.
 
+Sur l'offre gratuite de Render, remplacer les variables `SMTP_HOTE`, `SMTP_PORT` et `SMTP_MOT_DE_PASSE` par `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` et `GMAIL_REFRESH_TOKEN` (garder `SMTP_UTILISATEUR` = l'adresse d'expédition) : voir `apps/backend/README.md`.
+
 Les variables déjà en place ne changent pas : `DATABASE_URL`, `ADMIN_TOKEN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` et les variables `WHATSAPP_*`.
 
 ### Déployer
 
-Lancer « Manual Deploy > Deploy latest commit », ou pousser sur la branche suivie par Render. La nouvelle dépendance `av` (PyAV, conversion des enregistrements en vocal WhatsApp) est dans `apps/backend/requirements.txt` : Render l'installe tout seul. Le paquet contient FFmpeg et libopus, donc rien à installer sur le serveur.
+Lancer « Manual Deploy > Deploy latest commit », ou pousser sur la branche suivie par Render. La nouvelle dépendance `av` (PyAV, conversion des enregistrements en vocal WhatsApp) est dans `apps/backend/requirements.txt` : Render l'installe tout seul. Le paquet contient FFmpeg et libopus, donc rien à installer sur le serveur. Depuis le 9 décembre, `pillow` et `segno` (carnet PDF et QR code envoyés après la bienvenue) s'installent de la même façon ; les polices Noto Sans sont dans `apps/backend/app/ressources/`.
 
 ### Vérifier
 
@@ -225,7 +248,7 @@ cd apps/backend
 cp .env.example .env      # si ce n'est pas déjà fait, puis remplir les variables SMTP et APP_URL
 uv sync
 uv run uvicorn app.main:app --reload
-uv run pytest -q          # 75 tests, dont 7 nouveaux (tests/test_6dec.py)
+uv run pytest -q          # tests unitaires ; avec TEST_DATABASE_URL, aussi le circuit complet (apps/backend/README.md)
 ```
 
 ---
@@ -259,7 +282,7 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
 
 À faire dans cet ordre, avec de vrais comptes.
 
-1. **Connexion des comptes de démo** (`agent@`, `educatrice@`, `pilotage@example.com`) : elle doit marcher comme avant, sans code.
+1. **Connexion des comptes de démo** (`agent@`, `educatrice@`, `pilotage@example.com`) : depuis le script 34, elle demande aussi la double authentification (QR code à la première connexion, puis code à 6 chiffres), comme les autres comptes.
 2. **Premier accès** :
    - en pilotage, ouvrir Comptes et créer un compte agent avec une vraie adresse e-mail ;
    - l'e-mail d'invitation doit arriver avec le mot de passe provisoire (regarder aussi dans les spams) ;
@@ -289,6 +312,8 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
    - avec un **deuxième** compte de pilotage, écouter le vocal dans « Annonces à valider », puis cliquer sur « Valider et envoyer » et confirmer.
 
    Avec `DESTINATAIRES_AUTORISES`, seuls les numéros de l'équipe reçoivent vraiment le vocal.
+9. **Inscription avec le vrai WhatsApp** (numéro de l'équipe) : le vocal de bienvenue arrive seul, sans boutons, puis le PDF `carnet-<code>.pdf` ; aucun autre vocal le même jour.
+10. **Suppression des données** : ouvrir `/suppression-donnees`, envoyer une demande de test, puis vérifier dans le SQL Editor : `select * from demandes_suppression order by 1 desc limit 5;`.
 
 ---
 
@@ -325,7 +350,7 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
 ## 7. Sécurité, à faire rapidement
 
 - **Régénérer le jeton WhatsApp** qui apparaissait sur la capture d'écran (Meta > WhatsApp > Configuration de l'API), puis mettre le nouveau dans `WHATSAPP_TOKEN` sur Render.
-- **Retirer le mot de passe Supabase du `README.md` racine**, puis le changer dans Supabase > Project Settings > Database > Reset database password. Mettre ensuite à jour `DATABASE_URL` sur Render.
+- **Mot de passe dans le `README.md` racine** : il n'y est plus dans la version actuelle, mais l'historique git garde les anciennes versions du fichier. Le changer quand même (Supabase > Project Settings > Database > Reset database password), puis mettre à jour `DATABASE_URL` sur Render.
 - Ne jamais committer `apps/backend/.env`, `apps/frontend/.env.local` ni le mot de passe d'application Gmail.
 
 ---
@@ -334,3 +359,8 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
 
 - **Appel vocal automatique** pour les mères sans WhatsApp : il faut d'abord choisir le fournisseur (Twilio, Africa's Talking, ou un partenariat avec Yas ou Moov).
 - **Contenu du récapitulatif à 6 ans** : il est provisoire, Gerson doit le valider.
+- **E-mail** : pas encore confirmé (section 2).
+- **Scripts 36 et 37** : à vérifier sur Supabase (section 1).
+- **Vrai numéro WhatsApp et modèle approuvé par Meta** : la démo réelle utilise encore le numéro de test.
+
+Liste complète : `README_FINALE.md`, section 9.

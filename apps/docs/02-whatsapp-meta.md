@@ -110,6 +110,8 @@ En mode développement, Meta n'envoie pas toujours les webhooks des vrais messag
 1. Déployer le frontend (guide 3) : il contient la page `/confidentialite`.
 2. **App settings > Basic** :
    - **Privacy Policy URL** : `https://<adresse-vercel>/confidentialite` ;
+   - **Terms of Service URL** : `https://<adresse-vercel>/conditions` ;
+   - **User data deletion** : `https://<adresse-vercel>/suppression-donnees` (formulaire ; `sql/36_demandes_suppression.sql` doit être passé) ;
    - **Category** : `Health` ou `Education` ;
    - **App icon** : le logo du projet (1024 × 1024).
 3. **Save changes**.
@@ -119,7 +121,7 @@ Le numéro de test reste limité aux 5 numéros déclarés, même en mode Live.
 
 ## Étape 11 : essai complet
 
-1. Dans l'application (ou avec `curl`), inscrire un enfant fictif avec un des 10 prénoms enregistrés (Ama, Kosi, Yao...), au centre de Bè-Kpota, avec le numéro d'un téléphone de l'équipe. Le message de bienvenue arrive dans la minute.
+1. Dans l'application (ou avec `curl`), inscrire un enfant fictif avec un des 10 prénoms enregistrés (Ama, Kosi, Yao...), dans un des 7 centres, avec le numéro d'un téléphone de l'équipe. Le message de bienvenue arrive dans la minute, sans boutons, suivi du carnet en PDF (`carnet-<code>.pdf`). Aucun autre vocal le même jour (`sql/37_silence_inscription.sql`).
 2. Dans son carnet, bloc **Avance rapide**, cliquer sur **Veille** : le rappel arrive, avec le prénom et le centre.
 3. Cliquer sur **Manqué +3 j** : le vocal arrive, suivi des boutons « 1 » et « 2 ».
 4. Toucher « 2 » sur le téléphone : le vocal `reponse_empechement` arrive en quelques secondes.
@@ -183,7 +185,7 @@ Le numéro de test ne convient pas à un vrai service : il est américain et lim
 7. Passer `sql/27_fenetre_whatsapp.sql` à `sql/29_relance_appel.sql` dans la base si ce n'est pas fait (`cd scripts && npm run db:whatsapp`).
 8. Essai complet, sans écrire au numéro au préalable (fenêtre fermée) :
    1. inscrire un enfant avec un téléphone de l'équipe : le modèle d'invitation arrive, pas le vocal ;
-   2. toucher **Écouter** : le vocal de bienvenue arrive dans les secondes qui suivent ;
+   2. toucher **Écouter** : le vocal de bienvenue arrive dans les secondes qui suivent, puis le carnet en PDF ;
    3. **Manqué +3 j** : le vocal arrive directement (fenêtre ouverte), suivi des boutons « 1 » et « 2 » ;
    4. toucher « 1 », puis refaire l'essai et toucher « 2 » : `reponse_vient`, puis `reponse_empechement` arrivent ;
    5. `GET /admin/messages` : `invited_at` renseigné sur le message de bienvenue, `response_key` sur les relances.

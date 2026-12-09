@@ -52,20 +52,20 @@ Les deux premières commencent par `NEXT_PUBLIC_` : elles sont écrites dans le 
 
 `BACKEND_URL` et `BACKEND_TOKEN` ne sont lues que par le serveur Next (route `app/api/backend/[...chemin]/route.ts`). Le navigateur ne voit jamais le jeton.
 
-Sans les deux variables Supabase, l'application démarre en mode local : enfants fictifs dans le navigateur, aucun message réel. Pratique pour une présentation sans réseau.
+Sans les deux variables Supabase, l'application affiche un écran « Configuration manquante » : elle ne fonctionne qu'avec Supabase.
 
 ## Étape 4 : déployer
 
-Cliquer sur **Deploy**. La construction prend 1 à 2 minutes. Dans le journal, la ligne `[sync-voix] 99 audios .ogg ...` confirme que les audios ont été copiés.
+Cliquer sur **Deploy**. La construction prend 1 à 2 minutes. Dans le journal, la ligne `[sync-voix] 232 audios .ogg ...` confirme que les audios ont été copiés.
 
 Vercel donne une adresse du type `https://devi-fe-agbale.vercel.app`.
 
 ## Étape 5 : vérifier
 
-1. Ouvrir `https://devi-fe-agbale.vercel.app/connexion` et entrer comme agent de santé.
-2. La liste des enfants affiche ceux de la base (centres Bè-Kpota et Sylvanus Olympio). Si elle affiche les enfants fictifs habituels, les variables Supabase n'ont pas été prises en compte : redéployer.
+1. Ouvrir `https://devi-fe-agbale.vercel.app/connexion`, choisir « Agent de santé » et se connecter. La double authentification est demandée à tous les comptes, ceux de démo compris (QR code à la première connexion, puis code à 6 chiffres).
+2. La liste des enfants affiche ceux de la base, pour le centre de l'agent seulement. Si elle reste vide, voir `README_MOUNIX.md` (section « Si les données existent mais ne s'affichent pas »).
 3. Inscrire un enfant de test avec le numéro d'un téléphone de l'équipe. Il doit apparaître dans la table `children` de Supabase.
-4. Ouvrir `/confidentialite` : la page sert à Meta (guide 2, étape 10).
+4. Ouvrir `/confidentialite`, `/conditions` et `/suppression-donnees` : ces pages servent à Meta (guide 2, étape 10).
 
 ## Étape 6 : branche de production
 
@@ -81,7 +81,9 @@ Les erreurs de lecture ou d'écriture s'affichent dans un bandeau rouge en haut 
 | `Backend (401) : jeton invalide` | `BACKEND_TOKEN` différent de `ADMIN_TOKEN` sur Render |
 | `backend injoignable` | le service Render dort : attendre une minute et recommencer |
 | `Lecture des enfants : column weigh_ins.height_cm does not exist` | `sql/07b_app.sql` n'a pas été passé |
-| `Lecture des enfants : permission denied` | la sécurité (RLS) est activée sans droit de lecture pour `anon` : Cherif doit ajouter une règle `select` pour ce rôle |
+| `Lecture des enfants : permission denied` | session sans double authentification, ou scripts `30`/`34` pas passés : se déconnecter et se reconnecter, puis voir `README_MOUNIX.md` |
+| `Lecture des enfants : canceling statement due to statement timeout` | la lecture a dépassé le délai de Supabase (base qui se réveille, ou requête trop lourde) : recharger ; si l'erreur revient à chaque fois, voir `README_FINALE.md` section 9 |
+| Demande de suppression non enregistrée | `sql/36_demandes_suppression.sql` n'a pas été passé |
 | `centre « sylvanus_olympio » absent de la table health_centers` | le seed de Cherif n'a pas encore ce centre |
 | Construction : `[sync-voix] dossier voix introuvable` | option « Include files outside the root directory » désactivée (étape 2) |
 

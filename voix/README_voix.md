@@ -1,7 +1,13 @@
 # Voix en éwé — notice pour l'équipe (Blaise, Cherif)
 
-Les **30 messages vocaux** du prototype sont prêts et validés à l'écoute par Jérôme : **231 audios** (10 prénoms × 7 centres), générés le 4 décembre 2026.
-Seul `appel_menu` (menu « tapez 1, 2 ou 3 » de l'appel automatique) n'a pas encore d'audio : écrire les chiffres en éwé dans sa voix, puis relancer la génération.
+Les **31 messages vocaux** du catalogue ont leurs audios : **232 fichiers `.ogg`** dans `voix/audio/messages/` (10 prénoms, 7 centres), générés le 4 décembre 2026, plus `appel_menu` le 7 décembre.
+
+État au 9 décembre :
+- `appel_menu` (menu « tapez 1, 2 ou 3 » de l'appel automatique) : généré le 7 décembre ; vérifier à l'écoute que les chiffres sont bien dits. L'appel automatique lui-même n'est pas encore construit (fournisseur à choisir).
+- `nutrition_suivi` (« Avez-vous pu le faire ? », règle R14) : **pas encore écrit ni enregistré** ; la règle reste coupée.
+- `orientation` : audios présents, **plus envoyés** depuis le 4 décembre (Gerson : l'éducatrice ou l'agent propose une consultation aux parents).
+- `consentement` : audio présent, **envoyé par aucun code** pour l'instant.
+- `apps/frontend/public/voix/` n'est pas dans git : `npm run audio:sync` le recrée à chaque `npm run dev` ou `npm run build`.
 Ce dossier contient tout ce qu'il faut pour les brancher dans l'application et sur WhatsApp.
 
 ## Ce qu'il y a dans `voix/`
@@ -69,7 +75,11 @@ Pour ajouter un prénom ou un centre : une ligne dans `prononciation.json`, puis
 | `croissance` | Courbe de poids qui stagne | WhatsApp vocal |
 | `nutrition_1` | Conseil hebdomadaire (6-23 mois) | WhatsApp vocal |
 | `depistage` | Âge clé de dépistage atteint | WhatsApp vocal |
-| `orientation` | Résultat « à orienter » | WhatsApp vocal |
+| `orientation` | Résultat « à orienter » (plus envoyé depuis le 4 décembre) | — |
+| `nutrition_0_5` … `nutrition_24_59` | Conseil de la semaine par tranche d'âge (règle R13, coupée par défaut) | WhatsApp vocal |
+| `rappel_vitamine_a`, `rappel_deparasitage` | Le mois de la dose | WhatsApp vocal |
+| `consentement` | Lu à l'inscription (aucun envoi pour l'instant) | — |
+| `appel_accueil`, `appel_menu`, `appel_erreur`, `appel_fin` | Appel vocal automatique (pas encore construit) | Appel |
 | `annonce_vaccination`, `annonce_vitamine_a`, `annonce_journee_sante` | Annonce validée depuis le tableau de bord | WhatsApp vocal |
 
 ## Correspondance avec les codes de la base (pour Cherif)
@@ -87,8 +97,15 @@ Pour ajouter un prénom ou un centre : une ligne dans `prononciation.json`, puis
 | `VITAMINE_A` | `rappel_vitamine_a` | prénom | `rappel_vitamine_a__Ama.ogg` |
 | `DEPARASITAGE` | `rappel_deparasitage` | prénom | `rappel_deparasitage__Ama.ogg` |
 
-Les autres messages (`nutrition_1`, `depistage`, `orientation`, annonces) gardent leur `id` du catalogue s'ils sont ajoutés dans la base.
+Les autres messages (`NUTRITION_0_5` … `NUTRITION_24_59` vers `nutrition_0_5` …, `depistage`, annonces) sont dans `CODES_BASE` de `apps/backend/app/catalogue.py` ou gardent leur `id` du catalogue.
 Pour le prototype, **tous** les messages partent sur **WhatsApp** (canal `whatsapp`, y compris `MISSED_3`). L'appel vocal est réservé à la finale.
+
+## Quels vocaux ont des boutons (9 décembre)
+
+- `manque_3j` : boutons **1** / **2** (voir plus bas).
+- Boutons « J'ai compris », « J'ai une question », « J'ai besoin d'aide » : seulement les vocaux de la liste `AVEC_RETOUR` (`apps/backend/app/catalogue.py`, même liste dans `apps/frontend/src/lib/voix.ts`) : rappels de vaccin, acte de naissance, pesée, croissance, dépistage, orientation, vitamine A, déparasitage, nutrition.
+- Aucun bouton : `bienvenue` (premier message, suivi du carnet en PDF), `reponse_vient`, `reponse_empechement`, `consentement`, messages de l'appel vocal. Les annonces de masse n'ont que « 0 » pour se désabonner.
+- Un nouveau message n'a pas de boutons tant qu'on ne l'ajoute pas aux deux listes.
 
 ## Boutons de réponse (`manque_3j`)
 

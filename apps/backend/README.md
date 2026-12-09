@@ -4,7 +4,10 @@ Envoie sur WhatsApp les messages décidés par la base, et reçoit les réponses
 C'est l'étape « Blaise » du circuit décrit dans `voix/README_voix.md` :
 
 1. **La base décide** (Cherif) : `run_rules` écrit une ligne dans `messages`, statut `scheduled`.
-2. **Le backend envoie** : il trouve le bon `.ogg` dans `index_messages.json` (selon le prénom et le centre), l'envoie, ajoute les boutons « 1 » / « 2 » pour `manque_3j`, puis passe la ligne à `sent`.
+2. **Le backend envoie** : il trouve le bon `.ogg` dans `index_messages.json` (selon le prénom et le centre), l'envoie, puis ses boutons s'il en a (« 1 » / « 2 » pour `manque_3j`, boutons de retour pour les vocaux de la liste `AVEC_RETOUR`, voir « Retours des familles »), et passe la ligne à `sent`. Après la bienvenue, il envoie aussi le carnet de l'enfant en PDF (voir « Inscription »).
+   - Ordre : la bienvenue part toujours en premier ; les autres messages dans l'ordre de leur date prévue.
+   - Heures : les messages automatiques (rappels, relance, acte, pesée, croissance, vitamine A, déparasitage, nutrition, annonces) partent entre `ENVOI_HEURE_DEBUT` et `ENVOI_HEURE_FIN` (8 h et 19 h, heure de Lomé) ; la bienvenue et les réponses aux boutons partent à toute heure.
+   - Les rappels datés (« dans deux jours », « demain », « aujourd'hui » : J-2, J-1, J0) ne partent que le jour prévu.
 3. **Le backend reçoit la réponse** : webhook WhatsApp. « 1 » ou « 2 » est enregistré dans `response_key`, puis `reponse_vient` ou `reponse_empechement` part aussitôt. Les accusés « distribué » et « lu » mettent à jour le statut (`delivered`, `listened`).
 4. **La base alerte** (Cherif) : une réponse « 2 » doit créer l'alerte pour l'agent de santé.
 
@@ -32,7 +35,13 @@ psql "$DATABASE_URL" -f ../../sql/30_premier_acces_double_auth.sql  # premier ac
 psql "$DATABASE_URL" -f ../../sql/31_acces_hors_centre.sql  # enfant reçu dans un autre centre
 psql "$DATABASE_URL" -f ../../sql/32_espace_famille.sql     # liens de l'espace famille
 psql "$DATABASE_URL" -f ../../sql/33_annonces_enregistrees.sql  # annonces enregistrées au micro, ciblage par âge
+psql "$DATABASE_URL" -f ../../sql/34_double_auth_tous.sql   # double authentification pour les trois rôles
+psql "$DATABASE_URL" -f ../../sql/35_code_email_2fa.sql     # code de double authentification par e-mail
+psql "$DATABASE_URL" -f ../../sql/36_demandes_suppression.sql  # demandes de suppression (page /suppression-donnees)
+psql "$DATABASE_URL" -f ../../sql/37_silence_inscription.sql   # le jour de l'inscription, seule la bienvenue part
 ```
+
+`37` se rejoue après `04_rules.sql` et `06b_demo_envoi.sql`. Il n'est dans aucun lanceur de `scripts/` : l'exécuter à la main.
 
 `30` à `33` (6 décembre) passent avant le déploiement de cette version : les comptes, l'espace famille et les annonces lisent leurs nouvelles tables.
 
@@ -47,7 +56,7 @@ Déploiement sur Render et branchement de WhatsApp : `apps/docs/`.
 | `simulation` (par défaut) | Aucun appel à Meta. Les messages passent à `sent` avec `is_simulated = true`. Pour répéter la démo sans compte WhatsApp. |
 | `live` | Envoi réel. Il faut `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` et `WHATSAPP_VERIFY_TOKEN`. |
 
-**`DESTINATAIRES_AUTORISES`** : avec le vrai WhatsApp (`WHATSAPP_MODE=live`), seuls ces numéros reçoivent des messages. Les 300 enfants du seed ont de faux numéros : en démo, mettre ici uniquement les téléphones de l'équipe. En simulation, la liste est ignorée : tous les messages sont « envoyés » et s'affichent dans le téléphone simulé de l'application.
+**`DESTINATAIRES_AUTORISES`** et **`ENVOI_FAMILLES`** : avec le vrai WhatsApp (`WHATSAPP_MODE=live`) et `ENVOI_FAMILLES=false` (par défaut, phase d'essai), seuls les numéros de `DESTINATAIRES_AUTORISES` reçoivent des messages. Avec `ENVOI_FAMILLES=true`, chaque famille réelle reçoit sur son numéro, mais jamais un enfant de démonstration (`is_demo`), sauf si son numéro est dans la liste ; `WHATSAPP_MODELE_INVITATION` devient alors indispensable. Les 300 enfants du seed ont de faux numéros : en démo, mettre ici uniquement les téléphones de l'équipe. En simulation, la liste est ignorée : tous les messages sont « envoyés » et s'affichent dans le téléphone simulé de l'application.
 
 ## E-mails (API Gmail, ou SMTP de Gmail)
 
@@ -77,7 +86,7 @@ Dans les deux cas, `APP_URL` = adresse publique de l'application (liens des e-ma
 
 ## Retours des familles
 
-Après chaque vocal d'information destiné aux familles, le backend envoie trois boutons : « J'ai compris », « J'ai une question », « J'ai besoin d'aide ». Exceptions : `manque_3j` garde ses boutons « 1 » / « 2 », et `reponse_vient` / `reponse_empechement` (fin d'échange) n'en ont pas. Le corps du message à boutons est le texte éwé du vocal, prénom et centre remplis.
+Après les vocaux qui demandent quelque chose à la famille, le backend envoie trois boutons : « J'ai compris », « J'ai une question », « J'ai besoin d'aide ». La liste est fermée (`AVEC_RETOUR` dans `app/catalogue.py`, la même dans `apps/frontend/src/lib/voix.ts` pour le téléphone simulé ; un test vérifie qu'elles sont identiques) : `rappel_j2`, `rappel_veille`, `rappel_jour_j`, `acte_naissance`, `pesee`, `croissance`, `depistage`, `orientation`, `rappel_vitamine_a`, `rappel_deparasitage` et les conseils de nutrition. Pas de boutons après la bienvenue, `reponse_vient` / `reponse_empechement` (fin d'échange), les annonces de masse (réponse « 0 » pour se désabonner) ni les messages de l'appel vocal. `manque_3j` garde ses boutons « 1 » / « 2 ». Le corps du message à boutons est le texte éwé du vocal, prénom et centre remplis.
 
 - Le vocal garde son identifiant dans `wa_message_id` (accusés « lu », « écouté ») ; le message à boutons a le sien dans `buttons_wa_id`.
 - Le bouton touché est enregistré dans `messages.feedback`.
@@ -85,6 +94,12 @@ Après chaque vocal d'information destiné aux familles, le backend envoie trois
 - Le pilotage ne voit jamais ces demandes ni les retours : `family_requests` n'est lisible que par l'agent du centre de l'enfant (RLS, `sql/28_retours_familles.sql`).
 
 Seul un bouton compte : un mot tapé (« aide ») n'est pas pris pour un retour.
+
+## Inscription : bienvenue, puis carnet en PDF
+
+- `POST /app/enfants` écrit le message `WELCOME` et lance `run_rules` pour l'enfant.
+- Le jour de l'inscription, seule la bienvenue part : `sql/37_silence_inscription.sql` décale au lendemain, à leur heure, les messages des règles (acte de naissance, pesée, croissance, vitamine A, déparasitage, nutrition, relance) et n'écrit pas les rappels datés J-2, J-1, J0. La route note dans les journaux ce qui est en file, et un avertissement si un autre message est prévu le jour même (script 37 absent de la base).
+- Juste après la bienvenue, `envoi.py` appelle `envoyer_carte_et_carnet` (`app/cartes.py`) : un PDF `carnet-<code>.pdf` avec la carte de suivi (recto, verso) et le calendrier des vaccins, le prochain rendez-vous dans la légende. Mêmes couleurs que la carte imprimée ; le QR ne porte que l'identifiant de l'enfant. Polices Noto Sans dans `app/ressources/` (ɖ, ƒ, ẽ). Un échec n'annule pas la bienvenue, déjà partie.
 
 ## Relance par appel WhatsApp
 
@@ -146,6 +161,11 @@ Garde-fous :
 | `GET /app/doublons` | Agent : doutes à trancher dans son centre |
 | `POST /app/doublons/{id}` `{"decision": "meme" \| "different"}` | Agent : même enfant (dossiers réunis) ou enfants différents |
 | `POST /app/enfants/{id}/pesees` | Pesée (et taille) ; renvoie le z-score et le statut calculés par la base |
+| `POST /app/enfants/{id}/presences` `{"date", "present"}` | Éducatrice : arrivée de l'enfant à la garderie, ou annulation d'un pointage |
+| `POST /app/enfants/{id}/depistages` `{"age_mois", "resultat", "date", "reponses"}` | Éducatrice ou agent : dépistage à un âge clé (`ok`, `a_surveiller`, `a_orienter`) et réponses au questionnaire ; pas de vocal d'orientation automatique |
+| `POST /app/enfants/{id}/signalements` `{"type", "note", "danger_vital"}` | Éducatrice : problème d'un enfant à la garderie ; urgence vitale : l'UNICEF (pilotage) est alerté |
+| `PATCH /app/signalements/{id}` `{"action", "reponse"}` | Éducatrice : suite du signalement (`grave`, `secours`, `parents`, `reponse`, `clore`) |
+| `POST /app/signalements/{id}/vu` | Pilotage : urgence vitale prise en charge par l'UNICEF |
 | `PATCH /app/enfants/{id}/acte` | Acte de naissance obtenu ou non |
 | `POST /app/alertes/{id}` `{"action": "prise_en_charge" \| "resolue"}` | L'agent (ou l'éducatrice) traite une alerte de la table `alerts` qui lui est destinée |
 | `POST /app/enfants/{id}/specialiste` `{"age_mois", "vu_le", "note"}` | Agent : passage chez le spécialiste après un dépistage « à orienter » ; ferme l'alerte `referral` |
@@ -184,6 +204,7 @@ Garde-fous :
 | `POST /admin/comptes` | Nouveau compte : `nom`, `email`, `role` (`agent`, `educatrice` avec `structure_id` ; `pilotage` sans structure) ; renvoie le mot de passe provisoire, une seule fois, et l'état de l'invitation par e-mail (`envoyee`, `non_configuree`, `echec`) |
 | `PATCH /admin/comptes/{id}` | `{"actif": false}` désactive le compte (plus de connexion, plus de lecture), `true` le réactive |
 | `POST /admin/comptes/{id}/mot-de-passe` | Nouveau mot de passe provisoire |
+| `POST /admin/comptes/{id}/supprimer` | Supprime définitivement un compte d'agent ou d'éducatrice (base et Supabase Auth, dans une même transaction) ; pas son propre compte |
 
 Ces routes créent les comptes dans Supabase Auth avec `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY`, qui ne vivent que sur le serveur du backend. Dans l'application, seul le rôle pilotage peut les appeler. Exécuter d'abord `sql/07_comptes_structures.sql`.
 
@@ -209,7 +230,7 @@ TEST_DATABASE_URL=postgresql://postgres:test@localhost:54329/postgres uv run pyt
 
 ## Points de vigilance
 
-- `sql/05b_whatsapp.sql`, `sql/06b_demo_envoi.sql`, `sql/07b_app.sql` et `sql/27` à `sql/29` sont à appliquer avec les scripts de la base (`scripts/`, `sql/README.md`).
+- `sql/05b_whatsapp.sql`, `sql/06b_demo_envoi.sql`, `sql/07b_app.sql` et `sql/27` à `sql/37` sont à appliquer avec les scripts de la base (`scripts/`, `sql/README.md`).
 - `demo_fast_forward` crée des messages simulés, déjà « envoyés » : rien ne part sur WhatsApp. Pour la démo, utiliser `demo_envoyer` (ou `POST /admin/demo/...`).
 - `messages.audio_url` reçoit le vrai chemin `.ogg` au moment de l'envoi, à la place du chemin `.mp3` calculé par la base.
 - Les tables sont sous RLS depuis le 2 décembre (`sql/06_securite_roles.sql`, `sql/10_garderie.sql`) : l'application ne lit que les lignes de son rôle ; toutes ses écritures passent par le backend.

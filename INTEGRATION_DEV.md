@@ -5,6 +5,13 @@ base Supabase, le moteur de règles et les audios du projet **ɖevi ƒe agbalẽ
 (Hack4Children 2026, UNICEF Togo). Il décrit ce qui existe, ce qu'il faut appeler,
 et dans quel ordre.
 
+> **État au 9 décembre 2026.** Depuis le 2 décembre, l'application lit les tables
+> directement (sous RLS, avec la session de l'utilisateur) et **écrit uniquement par le
+> backend FastAPI** (`apps/backend`), via sa route serveur `/api/backend`. Les exemples
+> d'écriture directe dans Supabase plus bas (sections 8.1 et 8.4) décrivent ce que fait le
+> backend ; la plateforme, elle, appelle les routes du backend (liste dans
+> `apps/backend/README.md`, section « Routes »).
+
 À lire avec :
 
 - `apps/frontend/README.md` : l'application (agent, éducatrice, pilotage).
@@ -28,18 +35,21 @@ et dans quel ordre.
 │ Supabase : Postgres + vues + fonctions RPC           │
 │  tables (RLS) · vues agrégées · run_rules · alertes  │
 └─────────┬────────────────────────────────────────────┘
-          │ service role (serveur uniquement)
+          │ connexion Postgres DATABASE_URL (serveur uniquement)
           ▼
 ┌──────────────────────────────────────────────────────┐
-│ Backend WhatsApp (route serveur / worker)            │
-│  lit messages à envoyer, envoie l'audio, webhook 1/2 │
+│ Backend FastAPI (apps/backend, Render)               │
+│  écritures de l'application, envoi WhatsApp, webhook │
 └──────────────────────────────────────────────────────┘
 ```
 
 Règles de base :
 
-- **Le navigateur ne parle jamais à une table brute.** Il lit des vues et appelle
-  des fonctions RPC. Les écritures passent par des RPC ou par le serveur.
+- **Le navigateur lit, le backend écrit.** Le navigateur lit les tables et les vues
+  que la RLS lui ouvre (centre de l'agent, garderie de l'éducatrice, vues agrégées pour
+  le pilotage). Toutes les écritures passent par le backend, appelé par la route serveur
+  `/api/backend` de l'application (jeton `BACKEND_TOKEN`, rôle vérifié, utilisateur
+  transmis dans `x-devi-utilisateur`).
 - La clé **publishable** peut être exposée. La clé **service role** et le mot de
   passe Postgres restent côté serveur.
 - Les données sont **fictives** pour le prototype.
@@ -55,6 +65,8 @@ Règles de base :
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → API Keys → secret | serveur uniquement |
 | `SUPABASE_DB_PASSWORD` | Project Settings → Database | scripts SQL |
 | `SUPABASE_POOLER_HOST` | Supabase → Connect → Session pooler | scripts SQL |
+| `BACKEND_URL`, `BACKEND_TOKEN` | Render (adresse du backend, `ADMIN_TOKEN`) | serveur Next uniquement |
+| `DATABASE_URL` | Supabase → Connect → Session pooler | backend |
 
 Projet actuel : `https://wcbzjukgelmztvluxrsn.supabase.co`, pooler
 `aws-1-eu-central-2.pooler.supabase.com`.
@@ -88,8 +100,9 @@ Toutes les tables sont dans le schéma `public`.
 | `guardians` | `id`, `child_id`, `name`, `phone`, `language` (`ewe`, `mina`, `kabiye`, `fr`), `channel_pref` (`whatsapp`/`voice`), `is_primary` |
 | `appointments` | `id`, `child_id`, `schedule_id`, `due_date`, `status` (`planned`/`done`/`missed`), `done_at` |
 | `weigh_ins` | `id`, `child_id`, `measured_at`, `weight_kg`, `height_cm`, `age_months`, `z_score`, `height_z`, `bmi`, `bmi_z`, `trend`, `status`, `status_indicator` |
-| `messages` | `id`, `child_id`, `guardian_id`, `appointment_id`, `template_code`, `channel`, `language`, `scheduled_for`, `sent_at`, `status`, `audio_url`, `response_key`, `responded_at`, `is_simulated` |
+| `messages` | `id`, `child_id`, `guardian_id`, `appointment_id`, `template_code`, `channel`, `language`, `scheduled_for`, `sent_at`, `status`, `audio_url`, `response_key`, `responded_at`, `is_simulated` ; envoi WhatsApp : `wa_message_id`, `buttons_wa_id`, `attempts`, `error`, `invited_at` ; retours : `feedback`, `feedback_at` ; appels : `call_status`… ; annonces : `annonce_id` |
 | `alerts` | `id`, `child_id`, `appointment_id`, `type`, `target_role`, `center_id`, `status`, `created_at`, `resolved_at` |
+| Autres tables | `attendances` (présences), `screenings` (dépistages), `daycare_incidents` (problèmes signalés par la garderie), `journal_actions`, `doublons_possibles`, `annonces`, `annonces_audio`, `family_requests` (retours des mères), `whatsapp_contacts` (fenêtre de 24 h, autorisation d'appel), `acces_hors_centre`, `liens_famille`, `sessions_2fa`, `connexions_essais`, `demandes_suppression`, `parametres` |
 
 ### Contraintes à connaître
 
@@ -164,7 +177,9 @@ const { data } = await supabase
 
 ## 5. Fonctions RPC
 
-Toutes s'appellent avec `supabase.rpc(...)`.
+Toutes s'appellent avec `supabase.rpc(...)`. Dans l'application actuelle, seul le backend
+les appelle (fonctions de démonstration, `run_rules` après une inscription ou une pesée) ;
+les alertes se traitent par `POST /app/alertes/{id}`.
 
 ### `run_rules`
 
@@ -178,8 +193,11 @@ Signature SQL :
 → `table(rule text, n int)`.
 
 - Idempotent : peut tourner à chaque heure.
-- Crée les messages `J-2`, `J-1`, `J0`, `MISSED_3`, l'alerte `missed_7d`,
-  `birth_cert_missing`, `growth_stagnation`, `growth_surveiller`, `growth_orient`.
+- Crée les messages `J-2`, `J-1`, `J0`, `MISSED_3`, `BIRTH_CERT`, `PESEE`, `CROISSANCE`,
+  `VITAMINE_A`, `DEPARASITAGE`, `NUTRITION_*` (si activé), et les alertes `missed_7d`,
+  `birth_cert_missing`, `growth_stagnation`, `growth_surveiller`, `growth_orient`, `referral`.
+- Le jour de l'inscription d'un enfant, `sql/37_silence_inscription.sql` décale ses
+  messages au lendemain (sauf la bienvenue) et n'écrit pas les rappels J-2, J-1, J0.
 - En production : appel serveur (cron) plutôt que navigateur.
 
 ### `demo_fast_forward`
@@ -241,6 +259,7 @@ pour BCG / VAA / MENA (affiché « unique » dans le calendrier).
 | `J-1` | `rappel_veille` | prénom + centre |
 | `J0` | `rappel_jour_j` | prénom + centre |
 | `MISSED_3` | `manque_3j` | aucune (+ boutons 1 / 2) |
+| (réponse 1 / 2) | `reponse_vient` / `reponse_empechement` | aucune |
 | `BIRTH_CERT` | `acte_naissance` | prénom |
 | `PESEE` | `pesee` | prénom |
 | `CROISSANCE` | `croissance` | prénom |
@@ -252,6 +271,10 @@ pour BCG / VAA / MENA (affiché « unique » dans le calendrier).
 Statuts d'un message : `scheduled` → `sent` → `delivered` → `listened`, ou
 `failed`. Canaux : `whatsapp` (prototype) et `voice` (finale). `response_key` :
 1 = viendra, 2 = empêchement, 3 = autre.
+
+Boutons : « 1 » / « 2 » sous `manque_3j` ; « J'ai compris », « J'ai une question »,
+« J'ai besoin d'aide » (`messages.feedback` : `compris`, `question`, `aide`) sous les vocaux
+de la liste `AVEC_RETOUR` (`apps/backend/app/catalogue.py`) ; aucun bouton sous la bienvenue.
 
 ### Alertes
 
@@ -282,10 +305,11 @@ Statuts : `open`, `acknowledged`, `resolved`.
 - **Ne pas reconstruire un nom de fichier à la main** : partir de l'`id` du
   catalogue et prendre le champ `ogg`.
 - WhatsApp : téléverser le `.ogg` (endpoint médias) puis envoyer un message
-  `audio` avec l'id du média. Pour `MISSED_3`, envoyer ensuite un message
-  interactif avec les boutons « 1 » et « 2 ».
-- `messages.audio_url` est vide : le backend résout le fichier depuis le
-  catalogue (`template_code` + prénom + centre), pas depuis la base.
+  `audio` avec l'id du média, puis le message à boutons s'il en a (voir section 6).
+  Après la bienvenue, le backend envoie aussi le carnet de l'enfant en PDF.
+- Le backend résout le fichier depuis le catalogue (`template_code` + prénom +
+  centre), pas depuis la base ; il écrit le chemin du `.ogg` envoyé dans
+  `messages.audio_url` au moment de l'envoi.
 - Licence des voix : Meta MMS-TTS (`facebook/mms-tts-ewe`), CC BY-NC 4.0. La
   mention doit apparaître dans les crédits de la plateforme.
 
@@ -294,6 +318,11 @@ Statuts : `open`, `acknowledged`, `resolved`.
 ## 8. Parcours d'intégration, écran par écran
 
 ### 8.1 Inscription de l'enfant
+
+Dans l'application : `POST /app/enfants` (backend). Il gère l'anti-doublon (même
+prénom, date de naissance et téléphone : le dossier existant est complété), les vaccins
+déjà faits, la première pesée, le message `WELCOME` et `run_rules` pour l'enfant. Ce
+qui suit décrit ce que fait la base.
 
 Champs indispensables : `first_name`, `birth_date`, `sex`, `center_id`,
 `zone_id`, `daycare_id` (optionnel), `has_birth_certificate`, un responsable
@@ -347,8 +376,10 @@ sinon à venir.
 
 ### 8.3 Scan QR et vaccin prérempli
 
-Le QR ne contient que `qr_token`. La recherche doit se faire côté serveur (le
-token ne doit pas être exposé dans une vue publique) :
+Dans l'application, la carte imprimée et la carte envoyée en PDF portent dans leur QR
+l'**identifiant de l'enfant** (`children.id`), sans autre donnée ; le scan ouvre le carnet
+parmi les enfants que la RLS laisse voir, ou demande un accès « hors centre » de 12 heures
+(`POST /app/hors-centre`). L'ancienne approche par `qr_token`, côté serveur :
 
 ```ts
 // route serveur
@@ -360,9 +391,14 @@ const { data } = await admin
 ```
 
 Doses dues : rendez-vous `planned` avec `due_date <= today`, triés par date. À la
-confirmation, passer `status = 'done'` et `done_at = today`.
+confirmation, passer `status = 'done'` et `done_at = today` (application :
+`POST /app/enfants/{id}/vaccins`).
 
 ### 8.4 Pesée et courbe
+
+Application : `POST /app/enfants/{id}/pesees` (backend), qui lance aussi `run_rules` pour
+l'enfant. Les quatre courbes OMS ne sont montrées qu'à l'agent de santé ; l'éducatrice
+saisit la pesée du mois sans voir la courbe.
 
 ```ts
 const { data } = await supabase
@@ -388,8 +424,10 @@ sans téléphone. Les réponses 1 / 2 s'affichent depuis `response_key`.
 
 ### 8.6 Alertes
 
-`v_alerts_list` pour la liste, `ack_alert` / `resolve_alert` pour les actions.
-Les alertes de croissance n'existent qu'après un `run_rules` ou une pesée.
+L'application lit la table `alerts` (filtrée par rôle et par centre, `sql/17_alertes_risque.sql`)
+et traite une alerte par `POST /app/alertes/{id}` (`prise_en_charge` ou `resolue`). Les alertes
+se ferment seules quand leur cause disparaît. Les alertes de croissance n'existent qu'après un
+`run_rules` ou une pesée.
 
 ### 8.7 Tableau de bord
 
@@ -415,13 +453,22 @@ au mode démo (voir section 11).
    - passer `status = 'sent'`, `sent_at = now()`.
 3. **Le backend reçoit les réponses.** Webhook boutons :
    - `1` → `response_key = 1`, envoyer `reponse_vient` ;
-   - `2` → `response_key = 2`, envoyer `reponse_empechement` et créer une alerte
-     `referral` ou `missed_7d` selon la règle produit ;
-   - mettre `responded_at`.
+   - `2` → `response_key = 2`, envoyer `reponse_empechement` ; la base crée l'alerte
+     `reply_unavailable` pour l'agent du centre ;
+   - mettre `responded_at` ;
+   - boutons de retour : `feedback` ; « question » et « aide » créent une ligne
+     `family_requests` pour l'agent du centre ;
+   - « 0 » : la famille ne reçoit plus d'annonces.
 4. **Accusés.** Mettre à jour `delivered` / `listened` / `failed` selon les
    événements WhatsApp.
 
-Le backend utilise la clé service role. Aucune clé WhatsApp dans le navigateur.
+Ordre et heures : la bienvenue part toujours en premier ; les messages automatiques
+partent entre 8 h et 19 h (heure de Lomé) ; les rappels J-2, J-1, J0 seulement le jour
+prévu. Fenêtre de 24 h de WhatsApp : modèle d'invitation, puis le vocal (détail dans
+`apps/backend/README.md`).
+
+Le backend se connecte à Postgres (`DATABASE_URL`) et n'utilise la clé service role que
+pour créer les comptes dans Supabase Auth. Aucune clé WhatsApp dans le navigateur.
 
 ---
 
@@ -450,9 +497,9 @@ Le backend utilise la clé service role. Aucune clé WhatsApp dans le navigateur
 
 ## 11. Déploiement
 
-1. **Supabase** : appliquer `sql/01_schema.sql`, `02_views.sql`, `04_rules.sql`,
-   `03_seed_demo.sql`, `05_demo.sql`, puis `npm run db:reference`.
-   En une commande : `cd scripts && npm run db:init`, puis rejouer `06` et `07`.
+1. **Supabase** : appliquer tous les scripts de `sql/`, dans l'ordre de `sql/README.md`
+   (`01` à `37`), puis `npm run db:reference`. En une commande : `cd scripts && npm run db:init`
+   (il s'arrête à `36` : exécuter `37_silence_inscription.sql` à la main).
 2. **Plateforme** : renseigner `NEXT_PUBLIC_SUPABASE_URL` et la clé publishable.
 3. **Serveur** : ajouter `SUPABASE_SERVICE_ROLE_KEY` (jamais dans le client).
 4. **WhatsApp** : variables du fournisseur côté serveur uniquement.
@@ -477,7 +524,7 @@ Le backend utilise la clé service role. Aucune clé WhatsApp dans le navigateur
 - [ ] `v_message_log` affiche le message, l'audio se lit.
 - [ ] `v_alerts_list` affiche l'alerte, `ack_alert` la passe en `acknowledged`,
   `resolve_alert` en `resolved`.
-- [ ] Le dashboard reflète les changements au prochain rafraîchissement (30 s).
+- [ ] Le dashboard reflète les changements au prochain rafraîchissement (15 s).
 
 Enfant de démo : `v_demo_child` (Kossi, Bè-Kpota). Son prochain contact est à J+2,
 contacts 1 à 3 déjà faits, deux pesées avec stagnation.
@@ -486,8 +533,7 @@ contacts 1 à 3 déjà faits, deux pesées avec stagnation.
 
 ## 13. Points ouverts
 
-- `messages.audio_url` reste vide : le backend doit résoudre l'audio depuis le
-  catalogue.
+- `messages.audio_url` est rempli par le backend au moment de l'envoi (chemin du `.ogg`).
 - Le déparasitage et le rappel vitamine A ont leurs audios depuis le 4 décembre
   (`rappel_deparasitage`, `rappel_vitamine_a`) ; `nutrition_suivi` reste à enregistrer,
   et la règle R14 reste coupée en attendant.
@@ -503,7 +549,7 @@ contacts 1 à 3 déjà faits, deux pesées avec stagnation.
 - Les écritures des agents ne sont pas régies par des politiques RLS : elles passent
   toutes par le backend, qui vérifie la session et le rôle. Seules les **lectures**
   sont filtrées, par les politiques de `06_securite_roles.sql`.
-- Le token QR n'a pas encore de route serveur dédiée : la recherche se fait parmi les
-  enfants que la RLS laisse voir au compte connecté.
+- Le QR porte l'identifiant de l'enfant : la recherche se fait parmi les enfants que
+  la RLS laisse voir au compte connecté, ou par un accès « hors centre » noté au journal.
 - `v_child_risk` (score par enfant) n'est pas exposée au navigateur ; le Pilotage ne
   lit que `v_risk_by_zone`, agrégée par zone et sans aucun nom.
