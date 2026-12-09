@@ -39,9 +39,10 @@ psql "$DATABASE_URL" -f ../../sql/34_double_auth_tous.sql   # double authentific
 psql "$DATABASE_URL" -f ../../sql/35_code_email_2fa.sql     # code de double authentification par e-mail
 psql "$DATABASE_URL" -f ../../sql/36_demandes_suppression.sql  # demandes de suppression (page /suppression-donnees)
 psql "$DATABASE_URL" -f ../../sql/37_silence_inscription.sql   # le jour de l'inscription, seule la bienvenue part
+psql "$DATABASE_URL" -f ../../sql/38_suivi_premier_passage.sql # enfant de garderie : suivi de santé au premier passage au centre
 ```
 
-`37` se rejoue après `04_rules.sql` et `06b_demo_envoi.sql`. Il n'est dans aucun lanceur de `scripts/` : l'exécuter à la main.
+`37` et `38` se rejouent après `04_rules.sql` et `06b_demo_envoi.sql` (`npm run db:9dec`).
 
 `30` à `33` (6 décembre) passent avant le déploiement de cette version : les comptes, l'espace famille et les annonces lisent leurs nouvelles tables.
 
@@ -94,6 +95,10 @@ Après les vocaux qui demandent quelque chose à la famille, le backend envoie t
 - Le pilotage ne voit jamais ces demandes ni les retours : `family_requests` n'est lisible que par l'agent du centre de l'enfant (RLS, `sql/28_retours_familles.sql`).
 
 Seul un bouton compte : un mot tapé (« aide ») n'est pas pris pour un retour.
+
+## Enfant inscrit par une garderie
+
+Un enfant inscrit par une éducatrice n'a pas de centre de santé. Son suivi de santé commence à son premier passage au centre : l'agent scanne sa carte (`POST /app/hors-centre`, accès de 12 heures), complète son dossier, puis le rattache à son centre (`POST /app/enfants/{id}/transfert`, qui renvoie `rattachement: true` et le note au journal). Avant, `sql/38_suivi_premier_passage.sql` n'écrit pas ses rappels de vaccin, « vaccin manqué », acte de naissance, croissance, vitamine A ni déparasitage ; après, pas de « vaccin manqué » pour un vaccin dû avant le rattachement.
 
 ## Inscription : bienvenue, puis carnet en PDF
 
@@ -170,8 +175,8 @@ Garde-fous :
 | `POST /app/alertes/{id}` `{"action": "prise_en_charge" \| "resolue"}` | L'agent (ou l'éducatrice) traite une alerte de la table `alerts` qui lui est destinée |
 | `POST /app/enfants/{id}/specialiste` `{"age_mois", "vu_le", "note"}` | Agent : passage chez le spécialiste après un dépistage « à orienter » ; ferme l'alerte `referral` |
 | `POST /app/demandes/{id}/traitee` | Agent du centre : question ou demande d'aide d'une famille traitée (journal « demande ») |
-| `POST /app/hors-centre` `{"code", "motif"}` | Agent : enfant d'un autre centre reçu en visite (code de la carte, 8 caractères au moins ; motif `vaccination`, `pesee`, `consultation`, `autre`) ; ouvre le carnet 12 heures, noté au journal |
-| `POST /app/enfants/{id}/transfert` | Agent, avec un accès hors centre ouvert : le suivi de l'enfant passe dans son centre (journal « transfert ») |
+| `POST /app/hors-centre` `{"code", "motif"}` | Agent : enfant d'un autre centre, ou inscrit par une garderie, reçu en visite (code de la carte, 8 caractères au moins ; motif `vaccination`, `pesee`, `consultation`, `autre`) ; ouvre le carnet 12 heures, noté au journal |
+| `POST /app/enfants/{id}/transfert` | Agent, avec un accès hors centre ouvert : le suivi de l'enfant passe dans son centre (journal « transfert ») ; enfant sans centre (garderie) : rattachement, `rattachement: true` |
 | `POST /app/enfants/{id}/reimpression` | Agent ou éducatrice : carte imprimée (journal « reimpression ») |
 | `POST /app/enfants/{id}/recapitulatif` | Agent : récapitulatif à 6 ans imprimé (journal « recapitulatif ») |
 | `POST /app/enfants/{id}/lien-famille` | Agent : lien de l'espace famille (30 jours, remplace le précédent), envoyé sur WhatsApp si la fenêtre de 24 h est ouverte ; sinon `raison` et le texte à envoyer depuis le téléphone de l'agent |

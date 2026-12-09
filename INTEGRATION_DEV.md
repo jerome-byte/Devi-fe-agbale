@@ -196,6 +196,9 @@ Signature SQL :
 - Crée les messages `J-2`, `J-1`, `J0`, `MISSED_3`, `BIRTH_CERT`, `PESEE`, `CROISSANCE`,
   `VITAMINE_A`, `DEPARASITAGE`, `NUTRITION_*` (si activé), et les alertes `missed_7d`,
   `birth_cert_missing`, `growth_stagnation`, `growth_surveiller`, `growth_orient`, `referral`.
+- Enfant inscrit par une garderie (sans centre) : pas de rappels de vaccin, d'acte,
+  de croissance, de vitamine A ni de déparasitage avant son rattachement à un centre
+  (`sql/38_suivi_premier_passage.sql`).
 - Le jour de l'inscription d'un enfant, `sql/37_silence_inscription.sql` décale ses
   messages au lendemain (sauf la bienvenue) et n'écrit pas les rappels J-2, J-1, J0.
 - En production : appel serveur (cron) plutôt que navigateur.
@@ -499,7 +502,7 @@ pour créer les comptes dans Supabase Auth. Aucune clé WhatsApp dans le navigat
 
 1. **Supabase** : appliquer tous les scripts de `sql/`, dans l'ordre de `sql/README.md`
    (`01` à `37`), puis `npm run db:reference`. En une commande : `cd scripts && npm run db:init`
-   (il s'arrête à `36` : exécuter `37_silence_inscription.sql` à la main).
+   (jusqu'à `38`).
 2. **Plateforme** : renseigner `NEXT_PUBLIC_SUPABASE_URL` et la clé publishable.
 3. **Serveur** : ajouter `SUPABASE_SERVICE_ROLE_KEY` (jamais dans le client).
 4. **WhatsApp** : variables du fournisseur côté serveur uniquement.

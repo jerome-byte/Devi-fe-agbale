@@ -83,8 +83,9 @@ Les scripts `27` à `29` (WhatsApp, retours des familles, relance par appel) son
 | `sql/35_code_email_2fa.sql` | Code à 6 chiffres par e-mail comme alternative au QR code : table `sessions_2fa`, `session_autorisee()` accepte une session vérifiée par e-mail |
 | `sql/36_demandes_suppression.sql` | Table `demandes_suppression` et fonction `demander_suppression()` pour la page publique `/suppression-donnees` (8 décembre) |
 | `sql/37_silence_inscription.sql` | Le jour de l'inscription, seule la bienvenue part ; les autres vocaux sont décalés au lendemain (8 décembre) |
+| `sql/38_suivi_premier_passage.sql` | Enfant inscrit par une garderie : pas de rappels de vaccin, d'acte, de croissance, de vitamine A ni de déparasitage avant son rattachement à un centre de santé (9 décembre) |
 
-**Attention :** `db:6dec` s'arrête à 35 et le 37 n'est dans aucun lanceur (`db:init`, `db:demo`, `db:8dec`). Exécuter 36 et 37 dans le SQL Editor (option B), puis vérifier (plus bas).
+**Attention :** `db:6dec` s'arrête à 35. Passer ensuite 36, 37 et 38 : `npm run db:8dec` (36 et 37) puis `npm run db:sql -- ../sql/38_suivi_premier_passage.sql`, ou les trois dans le SQL Editor (option B), puis vérifier (plus bas).
 
 ### Option A : avec Node (recommandé)
 
@@ -107,7 +108,7 @@ SUPABASE_DB_URL="postgresql://postgres.<ref>:<mot-de-passe>@<hote-pooler>:5432/p
 
 ### Option B : dans le SQL Editor de Supabase
 
-Ouvrir chaque fichier, copier tout son contenu dans le SQL Editor, puis cliquer sur « Run ». Respecter l'ordre : `27`, `28`, `29`, `30`, `31`, `32`, `33`, `34`, `35`, puis `36` et `37`.
+Ouvrir chaque fichier, copier tout son contenu dans le SQL Editor, puis cliquer sur « Run ». Respecter l'ordre : `27`, `28`, `29`, `30`, `31`, `32`, `33`, `34`, `35`, puis `36`, `37` et `38`.
 
 ### Vérifier
 
@@ -142,6 +143,9 @@ select to_regclass('public.demandes_suppression') as demandes_suppression;
 
 -- Silence à l'inscription (script 37) : doit renvoyer une ligne.
 select tgname from pg_trigger where tgname = 'silence_inscription';
+
+-- Suivi à partir du premier passage au centre (script 38) : doit renvoyer une ligne.
+select tgname from pg_trigger where tgname = 'suivi_premier_passage';
 ```
 
 ### Si les données existent mais ne s'affichent pas
@@ -313,7 +317,8 @@ L'enregistrement des annonces au micro demande une page en HTTPS, ou `localhost`
 
    Avec `DESTINATAIRES_AUTORISES`, seuls les numéros de l'équipe reçoivent vraiment le vocal.
 9. **Inscription avec le vrai WhatsApp** (numéro de l'équipe) : le vocal de bienvenue arrive seul, sans boutons, puis le PDF `carnet-<code>.pdf` ; aucun autre vocal le même jour. Avant d'enregistrer, l'encadré **« Accord de la mère »** doit être visible : le vocal en éwé se lit, la case « La mère a donné son accord » est obligatoire, et le bouton d'inscription reste désactivé sans elle.
-10. **Suppression des données** : ouvrir `/suppression-donnees`, envoyer une demande de test, puis vérifier dans le SQL Editor : `select * from demandes_suppression order by 1 desc limit 5;`.
+10. **Enfant de garderie vu au centre** : avec le compte éducatrice, inscrire un enfant ; avec le compte agent, scanner sa carte, « Ouvrir le carnet » : le bandeau dit « inscrit à la garderie …, pas encore rattaché à un centre de santé » ; noter un vaccin, puis « Rattacher à mon centre ». L'enfant apparaît dans la liste de l'agent ; l'éducatrice le voit toujours ; l'onglet Historique montre « rattaché à … ».
+11. **Suppression des données** : ouvrir `/suppression-donnees`, envoyer une demande de test, puis vérifier dans le SQL Editor : `select * from demandes_suppression order by 1 desc limit 5;`.
 
 ---
 

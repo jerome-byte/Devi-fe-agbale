@@ -4,6 +4,8 @@
    pour la journée, et l'écrit au journal (le centre d'origine le voit).
 2. Pendant l'accès, l'agent agit sur le carnet comme sur ceux de son centre (enfant_accessible).
 3. Si la famille s'installe : POST /app/enfants/{id}/transfert passe le suivi dans son centre.
+   Enfant inscrit par une garderie, sans centre de santé : la même route le « rattache » au centre
+   de l'agent ; son suivi de santé commence alors (sql/38_suivi_premier_passage.sql).
 
 Réservé aux agents. Un code incomplet (saisi à la main) doit faire au moins 8 caractères et ne
 désigner qu'un enfant : on ne parcourt pas les dossiers des autres centres.
@@ -109,8 +111,10 @@ async def transferer(request: Request, enfant_id: UUID, utilisateur: Utilisateur
         agent = await _agent(conn, utilisateur)
         e = await (
             await conn.execute(
-                """select c.center_id, h.name as centre from children c
-                     left join health_centers h on h.id = c.center_id where c.id = %s for update of c""",
+                """select c.center_id, h.name as centre, d.name as garderie from children c
+                     left join health_centers h on h.id = c.center_id
+                     left join daycares d on d.id = c.daycare_id
+                    where c.id = %s for update of c""",
                 (enfant_id,),
             )
         ).fetchone()
@@ -126,9 +130,13 @@ async def transferer(request: Request, enfant_id: UUID, utilisateur: Utilisateur
         ).fetchone()
         if acces is None:
             raise HTTPException(403, "scannez d'abord la carte de l'enfant")
-        details = {"de": e["centre"], "vers": agent["centre"]}
+        if e["center_id"] is None:
+            # Premier passage au centre d'un enfant inscrit par une garderie : rattachement.
+            details = {"de": e["garderie"], "vers": agent["centre"], "rattachement": True}
+        else:
+            details = {"de": e["centre"], "vers": agent["centre"]}
         await journaliser(conn, utilisateur, "transfert", enfant_id, details)  # journal du centre d'origine
         await conn.execute("update children set center_id = %s where id = %s", (agent["center_id"], enfant_id))
         await conn.execute("delete from acces_hors_centre where child_id = %s", (enfant_id,))
         await journaliser(conn, utilisateur, "transfert", enfant_id, details)  # journal du nouveau centre
-    return {"ok": True, "centre": agent["centre"]}
+    return {"ok": True, "centre": agent["centre"], "rattachement": e["center_id"] is None}

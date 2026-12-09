@@ -50,6 +50,7 @@ function detail(l: LigneJournal): string {
     case "acces_hors_centre":
       return [d.centre_agent, d.motif].filter(Boolean).join(" · ");
     case "transfert":
+      if (d.rattachement) return d.vers ? `rattaché à ${d.vers}${d.de ? ` (inscrit par ${d.de})` : ""}` : "rattaché à un centre";
       return d.de && d.vers ? `${d.de} → ${d.vers}` : "";
     case "lien_famille":
       return d.demande === "famille" ? "demandé par la famille (« carnet »)" : "";

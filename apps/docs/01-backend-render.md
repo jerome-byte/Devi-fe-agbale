@@ -17,9 +17,9 @@ La base doit avoir tous les scripts de `sql/`, dans l'ordre de `sql/README.md` (
 1. Ouvrir le projet sur supabase.com, puis **SQL Editor > New query**.
 2. Coller le contenu de `sql/05b_whatsapp.sql`, cliquer sur **Run**.
 3. Recommencer avec `sql/06b_demo_envoi.sql`, puis `sql/07b_app.sql`.
-4. Puis `27` à `29` (fenêtre de 24 h, retours des familles, relance par appel), `30` à `35` (premier accès, double authentification, espace famille, annonces enregistrées), `36` (demandes de suppression) et `37` (silence à l'inscription).
+4. Puis `27` à `29` (fenêtre de 24 h, retours des familles, relance par appel), `30` à `35` (premier accès, double authentification, espace famille, annonces enregistrées), `36` (demandes de suppression), `37` (silence à l'inscription) et `38` (enfant de garderie : suivi au premier passage au centre).
 
-Tous les scripts peuvent être relancés sans risque. Le `37` n'est dans aucun lanceur de `scripts/` : l'exécuter à la main.
+Tous les scripts peuvent être relancés sans risque.
 
 ## Étape 2 : récupérer la chaîne de connexion
 
@@ -120,6 +120,7 @@ Pour le jour de la démo, deux solutions :
 | `column "wa_message_id" does not exist` | `05b_whatsapp.sql` n'a pas été passé |
 | Messages en `failed` avec `pas d'audio pour le prénom` | l'enfant n'a pas un des 10 prénoms enregistrés par Jérôme (ou son centre n'a pas de voix : seuls les 7 centres de la liste en ont) |
 | `function trg_silence_inscription does not exist`, ou plusieurs vocaux le jour de l'inscription | `37_silence_inscription.sql` n'a pas été passé |
+| Messages `rappel_veille` / `rappel_jour_j` en `failed` avec « pas d'audio pour le centre None » | enfant de garderie sans centre de santé : passer `38_suivi_premier_passage.sql` |
 | E-mails : `Network is unreachable` ou délai dépassé | SMTP bloqué sur l'offre gratuite : passer par l'API Gmail |
 
 Les journaux sont dans l'onglet **Logs** du service.

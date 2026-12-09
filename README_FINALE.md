@@ -93,6 +93,11 @@ git pull origin master
 - [x] **Invitation par e-mail** : codée le 6 décembre ; **fonctionne depuis le 9 décembre avec l'API Gmail** (`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, et `SMTP_UTILISATEUR` comme adresse d'expédition ; guide dans `apps/backend/README.md`). Le SMTP avec mot de passe d'application n'est plus utilisé : Gmail le refusait (erreur 535) et Render le bloque sur l'offre gratuite. Si un e-mail ne part pas, le compte est quand même créé et le pilotage transmet le mot de passe provisoire affiché à l'écran.
 - [x] **Double authentification (2FA)** : obligatoire pour les trois rôles (pilotage, agent de santé, éducatrice). Supabase Auth gère le TOTP ; la base vérifie que la session l'a passée. Depuis le 7 décembre, les comptes existants et les trois comptes de démonstration suivent le même processus : QR code à scanner à la prochaine connexion, puis code à 6 chiffres. Depuis le 7 décembre également, une personne qui ne veut pas installer d'application d'authentification peut recevoir son code à 6 chiffres par e-mail (`sql/35_code_email_2fa.sql`), envoyé par l'API Gmail (fonctionne depuis le 9 décembre). `sql/34_double_auth_tous.sql` applique `parametres.double_auth_roles = 'pilotage,agent,educatrice'` et retire l'exemption `profiles.sans_double_auth`.
 - [x] **Enfant reçu dans un autre centre** : accès au carnet par le scan, enregistré, et transfert du suivi entre centres. Fait le 6 décembre (`sql/31_acces_hors_centre.sql`) : accès de 12 heures avec un motif, noté au journal.
+- [x] **Enfant inscrit par une garderie, puis vu au centre de santé** (9 décembre). Le suivi de santé commence au premier passage au centre :
+  - l'agent scanne la carte : le dossier de la garderie s'ouvre (accès de 12 heures, noté au journal), sans nouveau dossier ;
+  - il complète ce que la garderie ne note pas (vaccins déjà faits sur le carnet papier, acte de naissance, pesée), puis touche « Rattacher à mon centre » (`POST /app/enfants/{id}/transfert`, détail `rattachement` au journal) ;
+  - la garderie garde la présence, les pesées et les dépistages ; l'enfant a un seul centre de suivi, l'historique des centres est dans le journal ;
+  - avant le rattachement, pas de rappels de vaccin, de « vaccin manqué », d'acte de naissance, de croissance, de vitamine A ni de déparasitage (`sql/38_suivi_premier_passage.sql`) ; la bienvenue, la pesée du mois et les conseils de nutrition partent normalement ; après, les règles reprennent, sans « vaccin manqué » pour un vaccin dû avant le rattachement.
 - [x] **Espace famille** ouvert par un lien WhatsApp, avec la courbe et l'historique (dossier). Fait le 6 décembre (`sql/32_espace_famille.sql`) : l'agent l'envoie depuis le carnet, ou la famille écrit « carnet » au numéro du projet. Lien de 30 jours, remplacé par le suivant.
 - [x] **Réimpression de la carte** à partir du numéro de téléphone (dossier). Fait le 6 décembre : « Carte perdue » sur la page Scanner, recherche par numéro dans la liste des enfants ; chaque impression est notée au journal.
 - [x] **Carnet en PDF envoyé après la bienvenue** (9 décembre) : juste après le vocal de bienvenue, la famille reçoit sur WhatsApp un PDF `carnet-<code>.pdf` (carte de suivi recto verso, calendrier des vaccins, prochain rendez-vous dans la légende). `apps/backend/app/cartes.py`, appelé par `envoi.py`. Vu sur un vrai téléphone (captures du 9 décembre, numéro de test de Meta).
@@ -168,13 +173,14 @@ Rien à coder : Gerson fournit les contenus et valide. Envoyez vos textes à Jé
 
 Vérification du code et des documents faite le 9 décembre. À traiter avant la finale.
 
-- [ ] **Base Supabase : scripts 36 et 37.** Dans le SQL Editor :
+- [ ] **Base Supabase : scripts 36, 37 et 38.** Dans le SQL Editor :
   ```sql
   select to_regclass('public.demandes_suppression');                              -- null : exécuter sql/36_demandes_suppression.sql
   select tgname from pg_trigger where tgname = 'silence_inscription';             -- aucune ligne : exécuter sql/37_silence_inscription.sql
+  select tgname from pg_trigger where tgname = 'suivi_premier_passage';           -- aucune ligne : exécuter sql/38_suivi_premier_passage.sql
   ```
-  Sans le 36, la page `/suppression-donnees` (exigée par Meta) n'enregistre rien. Sans le 37, la famille peut recevoir plusieurs vocaux le jour de l'inscription.
-- [ ] **Lanceurs Node** (`scripts/package.json`) : le script 37 n'est dans aucun (`db:init`, `db:demo`, `db:6dec`, `db:8dec`). Sans effet si l'on exécute le SQL à la main ; à ajouter pour une base neuve.
+  Sans le 36, la page `/suppression-donnees` (exigée par Meta) n'enregistre rien. Sans le 37, la famille peut recevoir plusieurs vocaux le jour de l'inscription. Sans le 38, un enfant de garderie pas encore vu au centre reçoit des rappels de vaccin (et les rappels « veille » et « jour J » échouent, faute de centre).
+- [x] **Lanceurs Node** (`scripts/package.json`) : 37 et 38 ajoutés à `db:init` et `db:demo` ; `db:9dec` passe 37 et 38.
 - [x] **E-mail** : fonctionne depuis le 9 décembre avec l'API Gmail (section 5).
 - [ ] **Anti-doublon** : candidats hors du périmètre de l'agent (section 6). Cherif.
 - [ ] **WhatsApp réel** : la démo réelle utilise encore le numéro de test de Meta (+1 555…) et le modèle `hello_world`. À présenter comme « test Meta validé », pas comme numéro final, tant que le vrai numéro et le modèle approuvé manquent (section 5).

@@ -25,13 +25,15 @@ Tous sont rejouables.
 | `30` à `35` | Premier accès et double authentification (`30`, `34`, `35` : code par e-mail), enfant reçu dans un autre centre (`31`), espace famille (`32`), annonces enregistrées au micro (`33`) ; `npm run db:6dec` |
 | `36_demandes_suppression.sql` | Demandes de suppression des données envoyées depuis `/suppression-donnees` (`npm run db:8dec`) |
 | `37_silence_inscription.sql` | Le jour de l'inscription, la maman ne reçoit que la bienvenue ; les messages des règles (acte, nutrition…) partent le lendemain à leur heure (8 déc.). Rejouer aussi `04_rules.sql` (pesée comptée depuis l'inscription) et `06b_demo_envoi.sql` |
+| `38_suivi_premier_passage.sql` | Le suivi de santé commence au premier passage au centre : pour un enfant inscrit par une garderie (sans centre), pas de rappels de vaccin, « vaccin manqué », acte, croissance, vitamine A ni déparasitage ; après son rattachement, pas de « vaccin manqué » pour un vaccin dû avant (9 déc.) |
 | `controles.sql` | Contrôles après une installation ou une mise en ligne (ne modifie rien) |
 
-**9 décembre :** `37_silence_inscription.sql` n'est dans aucun lanceur Node (`db:init`, `db:demo`, `db:6dec`, `db:8dec`) : l'exécuter dans le SQL Editor, après `04_rules.sql` et `06b_demo_envoi.sql`. Vérifier que 36 et 37 sont passés :
+**9 décembre :** `37` et `38` sont dans `db:init` et `db:demo` ; `npm run db:9dec` passe les deux. Dans le SQL Editor : `36`, puis `37`, puis `38`, après `04_rules.sql` et `06b_demo_envoi.sql`. Vérifier :
 
 ```sql
-select to_regclass('public.demandes_suppression');                    -- pas null
-select tgname from pg_trigger where tgname = 'silence_inscription';   -- une ligne
+select to_regclass('public.demandes_suppression');                      -- pas null
+select tgname from pg_trigger where tgname = 'silence_inscription';     -- une ligne
+select tgname from pg_trigger where tgname = 'suivi_premier_passage';   -- une ligne
 ```
 
 ### Mise en ligne du 4 décembre (base en ligne : `01` à `14` déjà passés)
@@ -68,9 +70,8 @@ npm run db:init
 ```
 
 Ordre appliqué : `01`, `02`, `04`, `03`, `05`, `05b`, `06b`, `07b`, `06`, `07`, `08`, `10` à `24`,
-`26` à `29`, `02` à nouveau, `25`, `30` à `36`, puis `scripts/load-reference.mjs` (référentiels de `donnees_sante/` et
+`26` à `29`, `02` à nouveau, `25`, `30` à `38`, puis `scripts/load-reference.mjs` (référentiels de `donnees_sante/` et
 recalcul des z-scores). `npm run db:reference` recharge seulement les référentiels.
-`37_silence_inscription.sql` n'y est pas : l'exécuter ensuite (`npm run db:sql -- ../sql/37_silence_inscription.sql`).
 
 ### Rattrapage des alertes de croissance (21 nov.)
 

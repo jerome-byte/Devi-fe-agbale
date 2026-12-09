@@ -246,10 +246,15 @@ export default function Scan() {
 
           {horsCentre && (
             <Carte className="border-warn/40">
-              <CarteEntete titre="Enfant suivi dans un autre centre ?" description={`Aucun enfant de votre centre avec le code ${horsCentre.toUpperCase()}`} icone={Building2} />
+              <CarteEntete
+                titre="Enfant d'un autre centre ou d'une garderie ?"
+                description={`Aucun enfant de votre centre avec le code ${horsCentre.toUpperCase()}`}
+                icone={Building2}
+              />
               <div className="space-y-3 p-4">
                 <p className="text-[0.9rem] text-fg-soft">
-                  Si la mère est devant vous avec la carte, vous pouvez ouvrir le carnet pour aujourd&apos;hui. L&apos;ouverture est notée au journal de son centre.
+                  Si la mère est devant vous avec la carte, vous pouvez ouvrir le carnet pour aujourd&apos;hui. L&apos;ouverture est notée au journal. Un enfant inscrit par une garderie
+                  n&apos;est pas encore suivi par un centre de santé : vous pourrez le rattacher au vôtre depuis son carnet.
                 </p>
                 <Champ label="Motif de la visite">
                   <Selecteur value={motif} onChange={(e) => setMotif(e.target.value as MotifHorsCentre)}>
