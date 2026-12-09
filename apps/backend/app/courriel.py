@@ -24,7 +24,18 @@ from .config import Settings
 
 log = logging.getLogger("devi.courriel")
 
-EXPEDITEUR_NOM = "ɖevi ƒe agbalẽ"
+# Sujet et nom d'expéditeur en lettres latines simples : les filtres anti-spam se méfient des
+# lettres comme ɖ, ƒ ou ẽ dans ces champs (elles servent à imiter des noms connus). Le nom éwé
+# reste écrit en entier dans le corps des messages.
+EXPEDITEUR_NOM = "Devi fe agbale"
+PIED_TEXTE = (
+    "Message automatique de l'application ɖevi ƒe agbalẽ (suivi de la santé des enfants), "
+    "envoyé parce qu'un compte existe à votre nom. Pour toute question, répondez à ce message."
+)
+PIED_HTML = (
+    '<hr style="border:none;border-top:1px solid #dfe7e2;margin:20px 0 10px">'
+    f'<p style="color:#5b6b63;font-size:12px">{escape(PIED_TEXTE)}</p>'
+)
 
 
 GOOGLE_JETON_URL = "https://oauth2.googleapis.com/token"
@@ -55,10 +66,10 @@ def _corps(acces: Acces, settings: Settings, nouveau_compte: bool) -> tuple[str,
     lien = settings.app_url.rstrip("/") + "/connexion"
     heures = settings.mot_de_passe_provisoire_h
     if nouveau_compte:
-        sujet = "Votre compte ɖevi ƒe agbalẽ"
+        sujet = "Bienvenue sur Devi fe agbale : votre compte est prêt"
         intro = f"Un compte « {acces.fonction} » a été créé pour vous ({acces.structure})."
     else:
-        sujet = "Votre nouveau mot de passe provisoire ɖevi ƒe agbalẽ"
+        sujet = "Devi fe agbale : vos nouveaux identifiants"
         intro = "Le pilotage a demandé un nouveau mot de passe provisoire pour votre compte."
     lignes = [
         f"Bonjour {acces.nom},",
@@ -73,6 +84,8 @@ def _corps(acces: Acces, settings: Settings, nouveau_compte: bool) -> tuple[str,
         "À la première connexion, vous choisirez votre propre mot de passe.",
         "",
         "Ne transmettez ce mot de passe à personne. Si vous n'attendiez pas ce message, ignorez-le.",
+        "",
+        PIED_TEXTE,
     ]
     texte = "\n".join(lignes)
     html = f"""<!doctype html>
@@ -89,6 +102,7 @@ def _corps(acces: Acces, settings: Settings, nouveau_compte: bool) -> tuple[str,
 <p>À la première connexion, vous choisirez votre propre mot de passe.</p>
 <p style="color:#5b6b63;font-size:13px">Ne transmettez ce mot de passe à personne.
 Si vous n'attendiez pas ce message, ignorez-le.</p>
+{PIED_HTML}
 </body></html>"""
     return sujet, texte, html
 
@@ -98,6 +112,8 @@ def _message(settings: Settings, destinataire: str, sujet: str, texte: str, html
     adresse = settings.smtp_expediteur or settings.smtp_utilisateur
     if adresse:
         message["From"] = formataddr((EXPEDITEUR_NOM, adresse))
+        # Une adresse à laquelle on peut répondre : un message « sans réponse possible » paraît suspect.
+        message["Reply-To"] = adresse
     # Sans adresse, l'API Gmail met d'elle-même l'adresse du compte autorisé.
     message["To"] = destinataire
     message["Subject"] = sujet
@@ -163,7 +179,7 @@ async def envoyer_code_2fa(settings: Settings, destinataire: str, nom: str, code
     if not settings.courriel_configure:
         raise CourrielNonConfigure("ni l'API Gmail (GMAIL_*) ni le SMTP (SMTP_*) ne sont configurés")
 
-    sujet = "Votre code de connexion ɖevi ƒe agbalẽ"
+    sujet = "Votre code de connexion Devi fe agbale"
     lignes = [
         f"Bonjour {nom},",
         "",
@@ -175,6 +191,8 @@ async def envoyer_code_2fa(settings: Settings, destinataire: str, nom: str, code
         "Si vous n'êtes pas à l'origine de cette connexion, changez votre mot de passe.",
         "",
         "Ne transmettez ce code à personne.",
+        "",
+        PIED_TEXTE,
     ]
     texte = "\n".join(lignes)
     html = f"""<!doctype html>
@@ -185,6 +203,7 @@ async def envoyer_code_2fa(settings: Settings, destinataire: str, nom: str, code
 <p>Il est valable <strong>{minutes} minutes</strong> et ne peut servir qu'une fois.</p>
 <p>Si vous n'êtes pas à l'origine de cette connexion, changez votre mot de passe.</p>
 <p style="color:#5b6b63;font-size:13px">Ne transmettez ce code à personne.</p>
+{PIED_HTML}
 </body></html>"""
     await asyncio.to_thread(_envoyer, settings, destinataire, sujet, texte, html)
     log.info("code 2FA envoyé à %s", destinataire)
