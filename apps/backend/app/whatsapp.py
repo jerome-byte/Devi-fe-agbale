@@ -38,7 +38,7 @@ class ClientWhatsApp(Protocol):
 
     async def envoyer_texte(self, telephone: str, texte: str) -> str: ...
 
-    async def envoyer_image(self, telephone: str, png: bytes, legende: str) -> str: ...
+    async def envoyer_document(self, telephone: str, contenu: bytes, nom: str, legende: str) -> str: ...
 
 
 class ClientSimulation:
@@ -62,8 +62,8 @@ class ClientSimulation:
         log.info("[simulation] texte de %d caractères -> %s", len(texte), telephone)
         return f"sim-{uuid.uuid4()}"
 
-    async def envoyer_image(self, telephone: str, png: bytes, legende: str) -> str:
-        log.info("[simulation] image de %d octets -> %s", len(png), telephone)
+    async def envoyer_document(self, telephone: str, contenu: bytes, nom: str, legende: str) -> str:
+        log.info("[simulation] document %s (%d octets) -> %s", nom, len(contenu), telephone)
         return f"sim-{uuid.uuid4()}"
 
 
@@ -155,18 +155,20 @@ class ClientMeta:
         """Texte libre, avec l'aperçu du lien : seulement dans la fenêtre de 24 h."""
         return await self._message(telephone, {"type": "text", "text": {"body": texte[:4096], "preview_url": True}})
 
-    async def envoyer_image(self, telephone: str, png: bytes, legende: str) -> str:
-        """Image PNG générée à la volée (QR code de la carte) : pas de cache, elle change par enfant."""
+    async def envoyer_document(self, telephone: str, contenu: bytes, nom: str, legende: str) -> str:
+        """PDF généré à la volée (carnet de l'enfant) : pas de cache, il change par enfant."""
         try:
             reponse = await self.http.post(
                 f"{self.base}/media",
-                data={"messaging_product": "whatsapp", "type": "image/png"},
-                files={"file": ("carte.png", png, "image/png")},
+                data={"messaging_product": "whatsapp", "type": "application/pdf"},
+                files={"file": (nom, contenu, "application/pdf")},
             )
         except httpx.HTTPError as e:
             raise ErreurWhatsApp(f"téléversement impossible : {e}", definitive=False) from e
         media_id = self._verifier(reponse)["id"]
-        return await self._message(telephone, {"type": "image", "image": {"id": media_id, "caption": legende[:1024]}})
+        return await self._message(
+            telephone, {"type": "document", "document": {"id": media_id, "filename": nom, "caption": legende[:1024]}}
+        )
 
     # ---------- Appels WhatsApp (Cloud API Calling) ----------
 

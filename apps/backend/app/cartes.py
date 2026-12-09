@@ -1,4 +1,4 @@
-"""Carte de suivi et carnet de vaccination, dessinés en PNG et envoyés sur WhatsApp après la bienvenue.
+"""Carnet de l'enfant en PDF (carte recto, verso, calendrier), envoyé sur WhatsApp après la bienvenue.
 
 Mêmes couleurs et même contenu que la carte imprimée (apps/frontend/src/app/carte/[id]/carte.tsx) :
 le QR ne porte que l'identifiant de l'enfant. Police Noto Sans (OFL, ressources/) pour ɖ, ƒ, ẽ.
@@ -107,13 +107,13 @@ def couper(d: ImageDraw.ImageDraw, texte: str, f: ImageFont.FreeTypeFont, largeu
     return [*lignes, ligne]
 
 
-def png(img: Image.Image) -> bytes:
+def pdf(pages: list[Image.Image]) -> bytes:
     tampon = io.BytesIO()
-    img.save(tampon, format="PNG", optimize=True)
+    pages[0].save(tampon, format="PDF", save_all=True, append_images=pages[1:], resolution=150)
     return tampon.getvalue()
 
 
-def dessiner_carte(e: Enfant) -> bytes:
+def dessiner_carte(e: Enfant) -> Image.Image:
     marge, l, h = 40, 1200, 757
     img = Image.new("RGB", (l + 2 * marge, h + 2 * marge), FOND)
     carte = Image.new("RGBA", (l, h), BLEU)
@@ -146,10 +146,44 @@ def dessiner_carte(e: Enfant) -> bytes:
     masque = Image.new("L", (l, h), 0)
     ImageDraw.Draw(masque).rounded_rectangle((0, 0, l, h), radius=44, fill=255)
     img.paste(carte.convert("RGB"), (marge, marge), masque)
-    return png(img)
+    return img
 
 
-def dessiner_carnet(e: Enfant) -> bytes:
+def dessiner_verso(e: Enfant) -> Image.Image:
+    """Comme le verso imprimé : les rendez-vous sur deux colonnes, le centre et la consigne."""
+    marge, l, h = 40, 1200, 757
+    img = Image.new("RGB", (l + 2 * marge, h + 2 * marge), FOND)
+    verso = Image.new("RGBA", (l, h), "white")
+    verso.alpha_composite(image("filigrane-sombre.png", 640, 0.1), ((l - 640) // 2, (h - 640) // 2))
+    d = ImageDraw.Draw(verso)
+    espace(d, (56, 52), "RENDEZ-VOUS DE VACCINATION", police(22, True), GRIS, 4)
+
+    par_colonne = (len(e.rendezvous) + 1) // 2
+    largeur = (l - 2 * 56 - 64) // 2
+    for i, r in enumerate(e.rendezvous):
+        x = 56 + (i // par_colonne) * (largeur + 64)
+        y = 120 + (i % par_colonne) * 78
+        d.text((x, y + 36), r.libelle, font=police(30, True), fill=ENCRE, anchor="ls")
+        d.text((x + largeur, y + 36), date_courte(r.date), font=police(30), fill=GRIS, anchor="rs")
+        for tx in range(x, x + largeur, 14):
+            d.line((tx, y + 54, tx + 6, y + 54), fill=TRAIT, width=2)
+
+    note = " · ".join(
+        x for x in (e.centre, "Montrez cette carte à chaque visite. Le code ne contient aucune donnée personnelle.") if x
+    )
+    ny = h - 56 - 36 * 2
+    for ligne in couper(d, note, police(26), l - 112)[:2]:
+        d.text((56, ny), ligne, font=police(26), fill=GRIS)
+        ny += 36
+
+    masque = Image.new("L", (l, h), 0)
+    ImageDraw.Draw(masque).rounded_rectangle((0, 0, l, h), radius=44, fill=255)
+    img.paste(verso.convert("RGB"), (marge, marge), masque)
+    ImageDraw.Draw(img).rounded_rectangle((marge, marge, marge + l, marge + h), radius=44, outline=TRAIT, width=2)
+    return img
+
+
+def dessiner_carnet(e: Enfant) -> Image.Image:
     l, marge = 1200, 56
     col_age, col_date, col_vaccins, col_statut = marge, 290, 560, 1000
     f, fg = police(28), police(28, True)
@@ -194,7 +228,7 @@ def dessiner_carnet(e: Enfant) -> bytes:
 
     d.text((marge, y + 56), "Montrez la carte de suivi à chaque visite au centre de santé.", font=f, fill=GRIS, anchor="lm")
     d.text((marge, y + 100), "Les rappels de vaccination arrivent sur ce numéro WhatsApp.", font=f, fill=GRIS, anchor="lm")
-    return png(img.convert("RGB"))
+    return img.convert("RGB")
 
 
 SQL_ENFANT = """
@@ -242,19 +276,18 @@ async def envoyer_carte_et_carnet(conn, client: ClientWhatsApp, enfant_id: UUID,
         async with conn.transaction():
             e = await lire_enfant(conn, enfant_id)
     except psycopg.Error as err:
-        log.warning("carte de l'enfant %s non lue : %s", enfant_id, err)
+        log.warning("carnet de l'enfant %s non lu : %s", enfant_id, err)
         return
     if e is None:
         return
+    pages = [dessiner_carte(e)]
+    if e.rendezvous:
+        pages += [dessiner_verso(e), dessiner_carnet(e)]
+    legende = f"Carnet de {e.prenom} : carte de suivi recto verso et calendrier des vaccins."
     suite = prochain(e)
-    legende_carnet = f"Carnet de vaccination de {e.prenom}."
     if suite:
-        legende_carnet += f" Prochain rendez-vous : {date_courte(suite.date)} ({suite.libelle.lower()})."
+        legende += f" Prochain rendez-vous : {date_courte(suite.date)} ({suite.libelle.lower()})."
     try:
-        await client.envoyer_image(
-            telephone, dessiner_carte(e), f"Carte de suivi de {e.prenom}. Montrez-la à chaque visite au centre de santé."
-        )
-        if e.rendezvous:
-            await client.envoyer_image(telephone, dessiner_carnet(e), legende_carnet)
+        await client.envoyer_document(telephone, pdf(pages), f"carnet-{e.code}.pdf", legende)
     except ErreurWhatsApp as err:
-        log.warning("carte de l'enfant %s non envoyée : %s", enfant_id, err)
+        log.warning("carnet de l'enfant %s non envoyé : %s", enfant_id, err)
